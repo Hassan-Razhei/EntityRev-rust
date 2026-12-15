@@ -40,8 +40,51 @@ pub fn routes(route: &mut Router) {
         resource!(collections);
 
         route
-            .get("/studio/resume", studio::resume)
-            .middleware(ensure_user_has_role("transcriber,editor,chief_editor,super_admin"));
+            .middleware(ensure_user_has_role("transcriber,editor,chief_editor,super_admin"))
+            .group(|route| {
+                route.get("/studio/resume", studio::resume);
+
+                route.get("/studio/{type}/{slug}/{child_id?}", studio::editor::show);
+                route.post("/studio/{type}/{slug}/save", studio::editor::save_full);
+                route.post("/studio/{type}/{slug}/{child_id}/save", studio::editor::save);
+                route.get("/studio/{type}/{slug}/{child_id}/versions", studio::editor::versions);
+                route.get(
+                    "/studio/{type}/{slug}/{child_id}/versions/{version_number}",
+                    studio::editor::show_version,
+                );
+                route.post(
+                    "/studio/{type}/{slug}/{child_id}/versions/{version_number}/restore",
+                    studio::editor::restore,
+                );
+                route.post("/studio/{type}/{slug}/nodes", studio::nodes::store);
+
+                route.post("/api/book-children/{id}/save", studio::book_contents::save);
+                route.post(
+                    "/api/book-children/{id}/restore/{version?}",
+                    studio::book_contents::restore,
+                );
+
+                route.post("/api/segments", studio::segments::store);
+                route.put("/api/segments/{id}", studio::segments::update);
+                route.delete("/api/segments/{id}", studio::segments::destroy);
+
+                route.post("/api/studio/locks", studio::locks::acquire_studio_lock);
+                route.post(
+                    "/api/studio/locks/{node_id}/heartbeat",
+                    studio::locks::heartbeat_studio_lock,
+                );
+                route.delete("/api/studio/locks/{node_id}", studio::locks::release_studio_lock);
+
+                route.post("/api/document-locks", studio::locks::acquire_document_lock);
+                route.post(
+                    "/api/document-locks/{entity_type}/{entity_id}/heartbeat",
+                    studio::locks::heartbeat_document_lock,
+                );
+                route.delete(
+                    "/api/document-locks/{entity_type}/{entity_id}",
+                    studio::locks::release_document_lock,
+                );
+            });
 
         route.middleware(ensure_user_has_role("super_admin")).group(|route| {
             route.get("/superadmin/dashboard", dashboard::admin);

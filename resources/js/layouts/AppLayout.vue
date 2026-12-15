@@ -49,21 +49,33 @@ import { computed } from 'vue';
 
 defineProps<{ title: string }>();
 
-const navigation = [
-    { href: '/dashboard', label: 'لوحة التحكم' },
-    { href: '/categories', label: 'التصنيفات' },
-    { href: '/authors', label: 'المؤلفون' },
-    { href: '/publishers', label: 'دور النشر' },
-    { href: '/topics', label: 'الموضوعات' },
-    { href: '/series', label: 'السلاسل' },
-    { href: '/collections', label: 'المجموعات' },
-    { href: '/books', label: 'الكتب' },
-    { href: '/manuscripts', label: 'المخطوطات' },
-    { href: '/audios', label: 'الصوتيات' },
-    { href: '/videos', label: 'المرئيات' },
-    { href: '/search', label: 'البحث الشامل' },
-];
+interface SharedAuth {
+    user?: { can?: { access_studio?: boolean } } | null;
+}
 
-const page = usePage<{ status?: string | null }>();
+const page = usePage<{ status?: string | null; auth?: SharedAuth }>();
 const status = computed(() => page.props.status);
+
+const navigation = computed(() => {
+    const items = [
+        { href: '/dashboard', label: 'لوحة التحكم' },
+        { href: '/categories', label: 'التصنيفات' },
+        { href: '/authors', label: 'المؤلفون' },
+        { href: '/publishers', label: 'دور النشر' },
+        { href: '/topics', label: 'الموضوعات' },
+        { href: '/series', label: 'السلاسل' },
+        { href: '/collections', label: 'المجموعات' },
+        { href: '/books', label: 'الكتب' },
+        { href: '/manuscripts', label: 'المخطوطات' },
+        { href: '/audios', label: 'الصوتيات' },
+        { href: '/videos', label: 'المرئيات' },
+        { href: '/search', label: 'البحث الشامل' },
+    ];
+
+    if (page.props.auth?.user?.can?.access_studio) {
+        items.splice(1, 0, { href: '/studio/resume', label: 'الاستوديو' });
+    }
+
+    return items;
+});
 </script>

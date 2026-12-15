@@ -1,3 +1,10 @@
+pub mod book_contents;
+pub mod editor;
+pub mod locks;
+pub mod nodes;
+pub mod responses;
+pub mod segments;
+
 use laravel::prelude::*;
 
 /// Placeholder for the studio's resume screen, which only studio staff may reach.

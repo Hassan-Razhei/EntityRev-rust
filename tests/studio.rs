@@ -1,0 +1,557 @@
+use app::models::{Audio, Book, ContentNode, NodeRevision, StudioEntityType, User, UserRole};
+use laravel::model::update;
+use laravel::testing::prelude::*;
+
+fn studio_url(kind: &str, slug: &str) -> String {
+    format!("/studio/{kind}/{slug}")
+}
+
+fn node_url(kind: &str, slug: &str, node: &ContentNode) -> String {
+    format!("/studio/{kind}/{slug}/{}", node.id)
+}
+
+async fn acquire_node_lock(app: &Application, user: &User, node: &ContentNode) -> String {
+    let response = app
+        .post("/api/studio/locks")
+        .acting_as(user)
+        .json(json!({ "node_id": node.id }))
+        .await;
+    let data = response.assert_ok().json();
+
+    data["lock_token"].as_str().expect("the lock has a token").to_owned()
+}
+
+async fn acquire_document_lock(
+    app: &Application,
+    user: &User,
+    entity_type: &str,
+    entity_id: laravel::str::Uuid,
+) -> String {
+    let response = app
+        .post("/api/document-locks")
+        .acting_as(user)
+        .json(json!({ "entity_type": entity_type, "entity_id": entity_id }))
+        .await;
+    let data = response.assert_ok().json();
+
+    data["lock_token"].as_str().expect("the lock has a token").to_owned()
+}
+
+#[laravel::test]
+async fn a_guest_is_redirected_from_the_studio(app: Application) -> laravel::Result<()> {
+    let book = Book::factory().create().await?;
+
+    app.get(studio_url("book", &book.slug))
+        .await
+        .assert_redirect_to("/login");
+    app.post("/api/studio/locks")
+        .json(json!({ "node_id": book.id }))
+        .await
+        .assert_status(401);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_studio_roles_may_open_the_editor(app: Application) -> laravel::Result<()> {
+    let book = Book::factory().create().await?;
+    let url = studio_url("book", &book.slug);
+
+    for role in [UserRole::Researcher, UserRole::Cataloger, UserRole::Guest] {
+        let user = User::factory().with_role(role).create().await?;
+        app.get(&url).acting_as(&user).await.assert_status(403);
+    }
+
+    for role in [
+        UserRole::Transcriber,
+        UserRole::Editor,
+        UserRole::ChiefEditor,
+        UserRole::SuperAdmin,
+    ] {
+        let user = User::factory().with_role(role).create().await?;
+        app.get(&url).acting_as(&user).await.assert_ok().assert_inertia();
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_editor_renders_the_entity_and_its_tree(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Transcriber).create().await?;
+    let book = Book::factory().titled("Al-Shifa").create().await?;
+    let first = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .titled("الباب الأول")
+        .ordered(1)
+        .create()
+        .await?;
+    ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .titled("الباب الثاني")
+        .ordered(2)
+        .create()
+        .await?;
+
+    let url = studio_url("book", &book.slug);
+    let response = app.get(&url).acting_as(&user).await;
+    response
+        .assert_ok()
+        .assert_inertia()
+        .component("Studio/Show")
+        .equals("entity.title", "Al-Shifa")
+        .equals("entity.entity_type", "book")
+        .equals("is_full_view", true)
+        .equals("nodes.0.title", "الباب الأول")
+        .equals("nodes.1.title", "الباب الثاني")
+        .equals("content_node", serde_json::Value::Null)
+        .has("full_content");
+
+    // A specific node opens in single-node mode, by id and by slug.
+    for identifier in [first.id.to_string(), first.slug.clone()] {
+        let response = app.get(format!("{url}/{identifier}")).acting_as(&user).await;
+        response
+            .assert_ok()
+            .assert_inertia()
+            .equals("is_full_view", false)
+            .equals("content_node.id", first.id.to_string())
+            .equals("active_child_id", first.id.to_string());
+    }
+
+    app.get(format!("{url}/missing"))
+        .acting_as(&user)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_unknown_type_or_slug_is_not_found(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+
+    app.get("/studio/poem/anything")
+        .acting_as(&user)
+        .await
+        .assert_not_found();
+    app.get(studio_url("book", "does-not-exist"))
+        .acting_as(&user)
+        .await
+        .assert_not_found();
+    app.get(studio_url("manuscript", &book.slug))
+        .acting_as(&user)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn media_nodes_are_listed_in_recording_order(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let audio = Audio::factory().create().await?;
+    ContentNode::factory()
+        .for_entity(StudioEntityType::Audio, audio.id)
+        .titled("الثاني زمنياً")
+        .with_time(9_000, 12_000)
+        .ordered(1)
+        .create()
+        .await?;
+    ContentNode::factory()
+        .for_entity(StudioEntityType::Audio, audio.id)
+        .titled("الأول زمنياً")
+        .with_time(1_000, 4_000)
+        .ordered(2)
+        .create()
+        .await?;
+
+    app.get(studio_url("audio", &audio.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("nodes.0.title", "الأول زمنياً")
+        .equals("nodes.1.title", "الثاني زمنياً");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn saving_a_node_requires_its_lock(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .titled("فصل")
+        .create()
+        .await?;
+
+    app.post(format!("{}/save", node_url("book", &book.slug, &node)))
+        .acting_as(&user)
+        .json(json!({ "content": { "html": "<p>نص</p>" } }))
+        .await
+        .assert_status(423)
+        .assert_json_path("code", "lock_conflict");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_holder_saves_content_and_creates_milestone_revisions(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .titled("فصل")
+        .create()
+        .await?;
+    let token = acquire_node_lock(&app, &user, &node).await;
+    let url = format!("{}/save", node_url("book", &book.slug, &node));
+
+    app.post(&url)
+        .acting_as(&user)
+        .json(json!({
+            "content": { "html": "<p>مرحبا بالعالم</p>" },
+            "save_mode": "milestone",
+            "summary": "أول حفظ",
+            "lock_token": token,
+        }))
+        .await
+        .assert_ok()
+        .assert_json_path("message", "تم الحفظ بنجاح");
+
+    let saved = ContentNode::find(node.id).await?.expect("the node still exists");
+    assert_eq!(saved.content_html.as_deref(), Some("<p>مرحبا بالعالم</p>"));
+    assert_eq!(saved.plain_text.as_deref(), Some("مرحبا بالعالم"));
+    assert_eq!(saved.word_count, 2);
+    assert!(saved.is_manually_edited);
+    assert_eq!(saved.last_editor_id, Some(user.id));
+    assert_eq!(saved.content_hash.as_deref().map(str::len), Some(64));
+
+    let revisions = NodeRevision::query()
+        .filter(NodeRevision::node_id.eq(node.id))
+        .get()
+        .await?;
+    assert_eq!(revisions.len(), 1);
+    assert_eq!(revisions[0].version_number, 1);
+    assert_eq!(revisions[0].change_summary.as_deref(), Some("أول حفظ"));
+
+    // An unchanged milestone does not duplicate the hash.
+    app.post(&url)
+        .acting_as(&user)
+        .json(json!({
+            "content": { "html": "<p>مرحبا بالعالم</p>" },
+            "save_mode": "milestone",
+            "lock_token": token,
+        }))
+        .await
+        .assert_ok();
+
+    assert_eq!(
+        NodeRevision::query()
+            .filter(NodeRevision::node_id.eq(node.id))
+            .count()
+            .await?,
+        1
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn another_users_lock_token_is_refused(app: Application) -> laravel::Result<()> {
+    let holder = User::factory().with_role(UserRole::Editor).create().await?;
+    let intruder = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .create()
+        .await?;
+    let token = acquire_node_lock(&app, &holder, &node).await;
+
+    app.post(format!("{}/save", node_url("book", &book.slug, &node)))
+        .acting_as(&intruder)
+        .json(json!({ "content": { "html": "<p>خلسة</p>" }, "lock_token": token }))
+        .await
+        .assert_status(423)
+        .assert_json_path("locked_by", holder.id.to_string());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn versions_are_listed_previewed_and_restored(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .create()
+        .await?;
+    let token = acquire_node_lock(&app, &user, &node).await;
+    let save_url = format!("{}/save", node_url("book", &book.slug, &node));
+
+    for html in ["<p>الإصدار الأول</p>", "<p>الإصدار الثاني</p>"] {
+        app.post(&save_url)
+            .acting_as(&user)
+            .json(json!({
+                "content": { "html": html },
+                "save_mode": "milestone",
+                "lock_token": token,
+            }))
+            .await
+            .assert_ok();
+    }
+
+    let versions_url = format!("{}/versions", node_url("book", &book.slug, &node));
+    app.get(&versions_url)
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_json_path("contentVersionsCount", 2)
+        .assert_json_path("contentVersions.0.version_number", 2)
+        .assert_json_path("contentVersions.1.version_number", 1);
+
+    app.get(format!("{versions_url}/1"))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_json_path("content_html", "<p>الإصدار الأول</p>");
+
+    app.get(format!("{versions_url}/99"))
+        .acting_as(&user)
+        .await
+        .assert_not_found();
+
+    app.post(format!("{versions_url}/1/restore"))
+        .acting_as(&user)
+        .json(json!({ "lock_token": token }))
+        .await
+        .assert_ok()
+        .assert_json_path("version_number", 1);
+
+    let restored = ContentNode::find(node.id).await?.expect("the node still exists");
+    assert_eq!(restored.content_html.as_deref(), Some("<p>الإصدار الأول</p>"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_full_view_save_is_split_back_over_the_nodes(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let first = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .titled("الأول")
+        .ordered(1)
+        .create()
+        .await?;
+    let second = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .titled("الثاني")
+        .ordered(2)
+        .create()
+        .await?;
+    let document_token = acquire_document_lock(&app, &user, "book", book.id).await;
+    let url = format!("{}/save", studio_url("book", &book.slug));
+
+    let html = format!(
+        "<h4 class=\"structure-marker\" data-id=\"{}\">الأول</h4><p>متن أول</p><p><br/></p>\
+         <h4 class=\"structure-marker\" data-id=\"{}\">الثاني</h4><p>متن ثانٍ</p>",
+        first.id, second.id
+    );
+
+    app.post(&url)
+        .acting_as(&user)
+        .json(json!({
+            "content": { "html": html },
+            "document_lock_token": document_token,
+        }))
+        .await
+        .assert_ok()
+        .assert_json_path("updated_count", 2);
+
+    assert_eq!(
+        ContentNode::find(first.id)
+            .await?
+            .expect("the first node exists")
+            .content_html
+            .as_deref(),
+        Some("<p>متن أول</p>")
+    );
+    assert_eq!(
+        ContentNode::find(second.id)
+            .await?
+            .expect("the second node exists")
+            .content_html
+            .as_deref(),
+        Some("<p>متن ثانٍ</p>")
+    );
+
+    // Stale base hashes are refused with the list of changed nodes.
+    app.post(&url)
+        .acting_as(&user)
+        .json(json!({
+            "content": { "html": "<h4 class=\"structure-marker\" data-id=\"x\">x</h4>" },
+            "document_lock_token": document_token,
+            "base_content_hashes": { first.id.to_string(): "not-the-current-hash" },
+        }))
+        .await
+        .assert_status(409)
+        .assert_json_path("code", "stale_content")
+        .assert_json_path("stale_nodes.0", first.id.to_string());
+
+    // A document with several nodes and no markers is rejected.
+    app.post(&url)
+        .acting_as(&user)
+        .json(json!({
+            "content": { "html": "<p>بلا علامات</p>" },
+            "document_lock_token": document_token,
+        }))
+        .await
+        .assert_status(422)
+        .assert_json_path("code", "no_segments");
+
+    // A document lock is mandatory for the full view.
+    app.post(&url)
+        .acting_as(&user)
+        .json(json!({ "content": { "html": "<p>بلا قفل</p>" } }))
+        .await
+        .assert_status(423);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn book_children_are_saved_and_restored_through_the_api(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .create()
+        .await?;
+    let token = acquire_node_lock(&app, &user, &node).await;
+    let save_url = format!("/api/book-children/{}/save", node.id);
+
+    app.post(&save_url)
+        .acting_as(&user)
+        .json(json!({
+            "content_html": "<p>أول محتوى</p>",
+            "save_mode": "milestone",
+            "lock_token": token,
+        }))
+        .await
+        .assert_ok();
+
+    app.post(&save_url)
+        .acting_as(&user)
+        .json(json!({
+            "content_html": "<p>ثاني محتوى</p>",
+            "lock_token": token,
+        }))
+        .await
+        .assert_ok();
+
+    app.post(format!("/api/book-children/{}/restore/1", node.id))
+        .acting_as(&user)
+        .json(json!({ "lock_token": token }))
+        .await
+        .assert_ok()
+        .assert_json_path("version_number", 1);
+
+    assert_eq!(
+        ContentNode::find(node.id)
+            .await?
+            .expect("the node exists")
+            .content_html
+            .as_deref(),
+        Some("<p>أول محتوى</p>")
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn content_nodes_are_added_with_the_next_order(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let url = format!("{}/nodes", studio_url("book", &book.slug));
+
+    app.post(&url)
+        .acting_as(&user)
+        .json(json!({ "type": "chapter", "title": "الفصل الأول" }))
+        .await
+        .assert_ok();
+
+    app.post(&url)
+        .acting_as(&user)
+        .json(json!({ "type": "bab", "title": "الباب الثاني" }))
+        .await
+        .assert_ok();
+
+    let nodes = ContentNode::query()
+        .filter(ContentNode::entity_id.eq(book.id))
+        .order_by(ContentNode::order)
+        .get()
+        .await?;
+    assert_eq!(nodes.len(), 2);
+    assert_eq!(nodes[0].order, 1);
+    assert_eq!(nodes[0].node_type, app::models::ContentNodeKind::Chapter);
+    assert_eq!(nodes[1].order, 2);
+
+    // A manuscript page is not a valid book node.
+    app.post(&url)
+        .acting_as(&user)
+        .json(json!({ "type": "page", "title": "صفحة" }))
+        .await
+        .assert_status(422);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_segment_cannot_start_after_the_recording_ends(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let mut audio = Audio::factory().create().await?;
+    update!(audio { duration_ms: 5_000 }).await?;
+
+    app.post("/api/segments")
+        .acting_as(&user)
+        .json(json!({
+            "entity_id": audio.id,
+            "entity_type": "audio",
+            "title": "مقطع متأخر",
+            "start_time": 10,
+        }))
+        .await
+        .assert_status(422);
+
+    app.post(format!("{}/nodes", studio_url("audio", &audio.slug)))
+        .acting_as(&user)
+        .json(json!({ "type": "segment", "title": "عقدة متأخرة", "time": 10 }))
+        .await
+        .assert_status(422);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_editor_records_the_last_studio_position(app: Application) -> laravel::Result<()> {
+    let mut user = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .create()
+        .await?;
+
+    app.get(node_url("book", &book.slug, &node))
+        .acting_as(&user)
+        .await
+        .assert_ok();
+
+    user.refresh().await?;
+    assert_eq!(user.last_studio_type.as_deref(), Some("book"));
+    assert_eq!(user.last_studio_slug.as_deref(), Some(book.slug.as_str()));
+    assert_eq!(user.last_studio_child_id.as_deref(), Some(node.id.to_string().as_str()));
+
+    Ok(())
+}
