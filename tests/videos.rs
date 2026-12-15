@@ -1,0 +1,295 @@
+use app::models::{Audio, Author, Category, MediaStatus, User, UserRole, Video};
+use laravel::model::update;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn a_guest_is_redirected_to_login_from_videos(app: Application) {
+    app.get("/videos").await.assert_redirect_to("/login");
+    app.post("/videos")
+        .form([("title", "Hidden")])
+        .await
+        .assert_redirect_to("/login");
+}
+
+#[laravel::test]
+async fn the_index_lists_visible_videos_and_filters_by_search_and_status(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Researcher).create().await?;
+    Video::factory().titled("Al-Shifa").create().await?;
+    Video::factory()
+        .titled("Al-Qanun")
+        .with_status(MediaStatus::Published)
+        .create()
+        .await?;
+    let mut deleted = Video::factory().titled("Deleted").create().await?;
+    update!(deleted {
+        deleted_at: laravel::now()
+    })
+    .await?;
+
+    let response = app.get("/videos").acting_as(&user).await;
+    let page = response.assert_ok().assert_inertia();
+    page.component("Videos/Index")
+        .equals("videos.total", 2)
+        .equals("videos.data.0.title", "Al-Qanun")
+        .equals("videos.data.1.title", "Al-Shifa")
+        .missing("videos.data.2");
+
+    app.get("/videos?q=Shifa")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("videos.total", 1)
+        .equals("videos.data.0.title", "Al-Shifa");
+
+    app.get("/videos?status=published")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("videos.total", 1)
+        .equals("videos.data.0.title", "Al-Qanun");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_curators_can_open_the_video_create_form(app: Application) -> laravel::Result<()> {
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let cataloger = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    app.get("/videos/create")
+        .acting_as(&researcher)
+        .await
+        .assert_status(403);
+
+    app.get("/videos/create")
+        .acting_as(&cataloger)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Videos/Create")
+        .equals("statuses.0.value", "draft")
+        .equals("transcription_statuses.0.value", "not_started");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_create_a_video(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let audio = Audio::factory().titled("Lesson One").create().await?;
+
+    let response = app
+        .post("/videos")
+        .acting_as(&user)
+        .form(vec![
+            ("title", "Lecture One".to_owned()),
+            ("subtitle", "Introduction".to_owned()),
+            ("speaker", "Ibn Sina".to_owned()),
+            ("status", "verified".to_owned()),
+            ("duration_ms", "90000".to_owned()),
+            ("resolution", "1080p".to_owned()),
+            ("recording_date", "2024-05-01".to_owned()),
+            ("audio_id", audio.id.to_string()),
+            ("description", "A first lecture.".to_owned()),
+        ])
+        .await;
+
+    let video = Video::first_where(Video::title.eq("Lecture One"))
+        .await?
+        .expect("the video was stored");
+
+    response.assert_redirect_to(format!("/videos/{}", video.id));
+    assert_eq!(video.slug, "lecture-one");
+    assert_eq!(video.status, MediaStatus::Verified);
+    assert_eq!(video.duration_ms, 90_000);
+    assert_eq!(video.resolution.as_deref(), Some("1080p"));
+    assert!(video.recording_date.is_some());
+    assert_eq!(video.audio_id, Some(audio.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_repeated_video_title_gets_a_unique_slug(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+
+    for _ in 0..2 {
+        app.post("/videos")
+            .acting_as(&user)
+            .form([("title", "Lecture")])
+            .await
+            .assert_redirect();
+    }
+
+    let slugs = Video::query()
+        .filter(Video::title.eq("Lecture"))
+        .order_by(Video::slug)
+        .pluck(Video::slug)
+        .await?;
+
+    assert_eq!(slugs, ["lecture", "lecture-1"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn creating_a_video_validates_its_fields(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    app.post("/videos")
+        .acting_as(&user)
+        .form([("title", ""), ("duration_ms", "-1")])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["title", "duration_ms"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_link_authors_and_categories_to_a_video(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let author = Author::factory().named("Ibn Sina").create().await?;
+    let category = Category::factory().named("Philosophy").create().await?;
+
+    app.post("/videos")
+        .acting_as(&user)
+        .form(vec![
+            ("title", "Lecture".to_owned()),
+            ("author_ids[]", author.id.to_string()),
+            ("category_ids[]", category.id.to_string()),
+        ])
+        .await
+        .assert_redirect();
+
+    let video = Video::first_where(Video::title.eq("Lecture"))
+        .await?
+        .expect("the video was stored");
+
+    let authors = video.authors().get().await?;
+    assert_eq!(authors.len(), 1);
+    assert_eq!(authors[0].full_name, "Ibn Sina");
+
+    let categories = video.categories().get().await?;
+    assert_eq!(categories.len(), 1);
+    assert_eq!(categories[0].name, "Philosophy");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn linking_a_missing_author_to_a_video_is_rejected(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let ghost = laravel::str::Uuid::from_u128(1);
+
+    app.post("/videos")
+        .acting_as(&user)
+        .form(vec![
+            ("title", "Lecture".to_owned()),
+            ("author_ids[]", ghost.to_string()),
+        ])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["author_ids.0"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_show_page_displays_a_video(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let video = Video::factory().titled("Lecture One").create().await?;
+
+    app.get(format!("/videos/{}", video.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Videos/Show")
+        .equals("video.title", "Lecture One")
+        .equals("video.slug", video.slug);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_edit_form_is_filled_with_the_video(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let video = Video::factory().titled("Lecture One").create().await?;
+
+    app.get(format!("/videos/{}/edit", video.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Videos/Edit")
+        .equals("video.title", "Lecture One")
+        .equals("statuses.0.value", "draft");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_update_a_video(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let video = Video::factory().titled("Old").create().await?;
+    let original_slug = video.slug.clone();
+
+    app.patch(format!("/videos/{}", video.id))
+        .acting_as(&user)
+        .form([("title", "New"), ("status", "published"), ("is_featured", "1")])
+        .await
+        .assert_redirect_to(format!("/videos/{}", video.id));
+
+    let updated = Video::find_or_fail(video.id).await?;
+    assert_eq!(updated.title, "New");
+    assert_eq!(updated.status, MediaStatus::Published);
+    assert!(updated.is_featured);
+    assert_eq!(updated.slug, original_slug);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_soft_delete_a_video(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let video = Video::factory().create().await?;
+
+    app.delete(format!("/videos/{}", video.id))
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("/videos");
+
+    let deleted = Video::find_or_fail(video.id).await?;
+    assert!(deleted.deleted_at.is_some());
+
+    app.get(format!("/videos/{}", video.id))
+        .acting_as(&user)
+        .await
+        .assert_status(404);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_researcher_cannot_change_videos(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Researcher).create().await?;
+    let video = Video::factory().create().await?;
+    let uri = format!("/videos/{}", video.id);
+
+    app.post("/videos")
+        .acting_as(&user)
+        .form([("title", "Nope")])
+        .await
+        .assert_status(403);
+    app.patch(&uri)
+        .acting_as(&user)
+        .form([("title", "Nope")])
+        .await
+        .assert_status(403);
+    app.delete(&uri).acting_as(&user).await.assert_status(403);
+
+    Ok(())
+}

@@ -6,6 +6,7 @@ use laravel::str::Uuid;
 use laravel::validation::{Sometimes, Valid};
 use serde::Serialize;
 
+use crate::http::handlers::options::{author_options, category_options, status_options};
 use crate::models::{Author, Book, BookStatus, Category, User, UserPolicy};
 
 #[laravel::query]
@@ -39,7 +40,7 @@ pub async fn create(user: Authenticated<User>) -> laravel::Result<Page> {
     Ok(inertia::render(
         "Books/Create",
         props! {
-            statuses => status_options(),
+            statuses => status_options(BookStatus::ALL, BookStatus::label),
             authors => author_options().await?,
             categories => category_options().await?,
         },
@@ -119,7 +120,7 @@ pub async fn edit(user: Authenticated<User>, mut book: Book) -> laravel::Result<
         "Books/Edit",
         props! {
             book,
-            statuses => status_options(),
+            statuses => status_options(BookStatus::ALL, BookStatus::label),
             authors => author_options().await?,
             categories => category_options().await?,
         },
@@ -203,58 +204,4 @@ fn ensure_visible(book: &Book) -> laravel::Result<()> {
 
 fn one_volume() -> i32 {
     1
-}
-
-#[derive(Serialize)]
-pub struct StatusOption {
-    pub value: BookStatus,
-    pub label: &'static str,
-}
-
-fn status_options() -> Vec<StatusOption> {
-    BookStatus::ALL
-        .into_iter()
-        .map(|status| StatusOption {
-            value: status,
-            label: status.label(),
-        })
-        .collect()
-}
-
-#[derive(Serialize)]
-pub struct SelectOption {
-    pub id: Uuid,
-    pub label: String,
-}
-
-async fn author_options() -> laravel::Result<Vec<SelectOption>> {
-    let authors = Author::query()
-        .filter(Author::is_visible())
-        .order_by(Author::full_name)
-        .get()
-        .await?;
-
-    Ok(authors
-        .into_iter()
-        .map(|author| SelectOption {
-            id: author.id,
-            label: author.full_name,
-        })
-        .collect())
-}
-
-async fn category_options() -> laravel::Result<Vec<SelectOption>> {
-    let categories = Category::query()
-        .filter(Category::is_visible())
-        .order_by(Category::name)
-        .get()
-        .await?;
-
-    Ok(categories
-        .into_iter()
-        .map(|category| SelectOption {
-            id: category.id,
-            label: category.name,
-        })
-        .collect())
 }

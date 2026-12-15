@@ -1,0 +1,143 @@
+use laravel::db::Condition;
+use laravel::model::{BelongsTo, Faker, IntoCreate, MorphToMany, create, factory, model};
+use laravel::prelude::Str;
+use laravel::str::Uuid;
+use laravel::time::Timestamp;
+use laravel::time::civil::Date;
+
+use crate::models::media::{MediaStatus, TranscriptionStatus};
+use crate::models::relations::{Authorable, Categorizable};
+use crate::models::{Author, Book, Category, Series};
+
+/// A recorded audio item of the archive.
+///
+/// `serial_number` is assigned by the table's sequence and the media counters fall back to
+/// database defaults, so they may be omitted when creating a recording.
+#[model(table = "audios")]
+pub struct Audio {
+    pub id: Uuid,
+    #[default]
+    pub serial_number: i64,
+    pub canonical_urn: Option<String>,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub slug: String,
+    pub code: Option<String>,
+    #[default]
+    pub status: MediaStatus,
+    #[default]
+    pub is_restricted: bool,
+    #[default]
+    pub content_type: String,
+    pub speaker: Option<String>,
+    pub series_id: Option<Uuid>,
+    pub episode_number: Option<i32>,
+    pub event_name: Option<String>,
+    pub recording_date: Option<Date>,
+    pub recording_hijri_year: Option<i32>,
+    pub recording_location: Option<String>,
+    pub recording_city: Option<String>,
+    pub recording_country: Option<String>,
+    #[default]
+    pub duration_ms: i64,
+    pub file_path: Option<String>,
+    pub cover_path: Option<String>,
+    pub stream_url: Option<String>,
+    pub external_id: Option<String>,
+    #[default]
+    pub file_size_bytes: i64,
+    #[default]
+    pub format: String,
+    pub bitrate: Option<i32>,
+    pub sample_rate: Option<i32>,
+    #[default]
+    pub channels: String,
+    pub file_checksum: Option<String>,
+    pub waveform_data: Option<serde_json::Value>,
+    #[default]
+    pub transcription_status: TranscriptionStatus,
+    pub transcriber_id: Option<Uuid>,
+    pub transcription_completed_at: Option<Timestamp>,
+    #[default]
+    pub segments_count: i32,
+    pub book_id: Option<Uuid>,
+    pub language_id: Option<Uuid>,
+    #[column("abstract")]
+    pub abstract_text: Option<String>,
+    pub description: Option<String>,
+    #[default]
+    pub metadata: serde_json::Value,
+    #[default]
+    pub license_type: String,
+    #[default]
+    pub copyright_status: String,
+    pub created_by: Option<Uuid>,
+    #[default]
+    pub is_featured: bool,
+    #[default]
+    pub views_count: i32,
+    #[default]
+    pub plays_count: i32,
+    #[default]
+    pub downloads_count: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+    pub deleted_at: Option<Timestamp>,
+
+    #[belongs_to]
+    pub book: BelongsTo<Option<Book>>,
+    #[belongs_to]
+    pub series: BelongsTo<Option<Series>>,
+    #[morph_to_many(Authorable::authorable)]
+    pub authors: MorphToMany<Author>,
+    #[morph_to_many(Categorizable::entity)]
+    pub categories: MorphToMany<Category>,
+}
+
+impl Audio {
+    /// Audio recordings that haven't been soft-deleted.
+    pub fn is_visible() -> Condition {
+        Audio::deleted_at.is_null()
+    }
+
+    /// A slug for `title` that no recording, deleted or not, is using yet.
+    pub async fn unique_slug(title: &str) -> laravel::Result<String> {
+        let base = if title.slug().is_empty() {
+            "audio".to_owned()
+        } else {
+            title.slug()
+        };
+
+        let mut slug = base.clone();
+        let mut suffix = 1;
+
+        while Audio::query().filter(Audio::slug.eq(&slug)).exists().await? {
+            slug = format!("{base}-{suffix}");
+            suffix += 1;
+        }
+
+        Ok(slug)
+    }
+}
+
+#[factory(Audio)]
+pub struct AudioFactory;
+
+impl AudioFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Audio> {
+        let title = fake.sentence();
+        let slug = fake.unique().slug();
+
+        create!(Audio { title, slug })
+    }
+
+    pub fn titled(self, title: &str) -> Self {
+        let title = title.to_owned();
+
+        self.state(move |audio, _| audio.title(title.clone()))
+    }
+
+    pub fn with_status(self, status: MediaStatus) -> Self {
+        self.state(move |audio, _| audio.status(status))
+    }
+}

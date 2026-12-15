@@ -1,11 +1,12 @@
 use laravel::Enum;
 use laravel::db::Condition;
-use laravel::model::{Faker, IntoCreate, MorphKey, MorphToMany, create, factory, join_row, model, morph};
+use laravel::model::{Faker, IntoCreate, MorphToMany, create, factory, model};
 use laravel::prelude::Str;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
+use crate::models::relations::{Authorable, Categorizable};
 use crate::models::{Author, Category};
 
 /// The editorial status of a book, matching the table's check constraint.
@@ -131,28 +132,6 @@ impl Book {
 
         Ok(slug)
     }
-}
-
-/// The entity types the `authorables` join table can point at.
-#[morph]
-pub enum AuthorableEntity {
-    Book(Book),
-}
-
-#[join_row(table = "authorables")]
-pub struct Authorable {
-    pub authorable: MorphKey<AuthorableEntity>,
-}
-
-/// The entity types the `categorizables` join table can point at.
-#[morph]
-pub enum CategorizableEntity {
-    Book(Book),
-}
-
-#[join_row(table = "categorizables")]
-pub struct Categorizable {
-    pub entity: MorphKey<CategorizableEntity>,
 }
 
 #[factory(Book)]

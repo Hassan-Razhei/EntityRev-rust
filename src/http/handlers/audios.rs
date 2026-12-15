@@ -1,0 +1,282 @@
+use laravel::auth::Authenticated;
+use laravel::inertia::{self, Page, props};
+use laravel::model::{create, update};
+use laravel::prelude::*;
+use laravel::str::Uuid;
+use laravel::time::civil::Date;
+use laravel::validation::{Sometimes, Valid};
+use serde::Serialize;
+
+use crate::http::handlers::options::{author_options, book_options, category_options, series_options, status_options};
+use crate::models::{Audio, Author, Book, Category, MediaStatus, Series, TranscriptionStatus, User, UserPolicy};
+
+#[laravel::query]
+#[derive(Serialize)]
+pub struct AudioFilters {
+    #[default]
+    #[validate(max_length(100))]
+    pub q: String,
+    pub status: Option<MediaStatus>,
+}
+
+pub async fn index(Query(filters): Query<AudioFilters>) -> laravel::Result<Page> {
+    let mut query = Audio::query().filter(Audio::is_visible());
+
+    if !filters.q.is_empty() {
+        query = query.filter(
+            Audio::title.contains(&filters.q)
+                | Audio::subtitle.contains(&filters.q)
+                | Audio::code.contains(&filters.q)
+                | Audio::speaker.contains(&filters.q)
+                | Audio::event_name.contains(&filters.q)
+                | Audio::description.contains(&filters.q),
+        );
+    }
+
+    if let Some(status) = filters.status {
+        query = query.filter(Audio::status.eq(status));
+    }
+
+    let audios = query.order_by(Audio::title).order_by(Audio::id).paginate(12).await?;
+
+    Ok(inertia::render(
+        "Audios/Index",
+        props! {
+            audios,
+            filters,
+            statuses => status_options(MediaStatus::ALL, MediaStatus::label),
+        },
+    ))
+}
+
+pub async fn create(user: Authenticated<User>) -> laravel::Result<Page> {
+    user.authorize(UserPolicy::curate_metadata, ()).await?;
+
+    Ok(inertia::render(
+        "Audios/Create",
+        props! {
+            statuses => status_options(MediaStatus::ALL, MediaStatus::label),
+            transcription_statuses => status_options(TranscriptionStatus::ALL, TranscriptionStatus::label),
+            authors => author_options().await?,
+            categories => category_options().await?,
+            books => book_options().await?,
+            series => series_options().await?,
+        },
+    ))
+}
+
+#[laravel::input(fills = Audio)]
+#[validate(authorize(UserPolicy::curate_metadata))]
+pub struct NewAudio {
+    #[validate(required, max_length(500))]
+    pub title: String,
+    #[validate(max_length(500))]
+    pub subtitle: Option<String>,
+    #[validate(max_length(50))]
+    pub code: Option<String>,
+    #[serde(default)]
+    pub status: MediaStatus,
+    #[serde(default)]
+    pub is_restricted: bool,
+    #[serde(default = "lecture")]
+    #[validate(max_length(50))]
+    pub content_type: String,
+    #[validate(max_length(255))]
+    pub speaker: Option<String>,
+    #[validate(exists(Series::id))]
+    pub series_id: Option<Uuid>,
+    #[validate(min_value(0))]
+    pub episode_number: Option<i32>,
+    #[validate(max_length(255))]
+    pub event_name: Option<String>,
+    #[validate(date)]
+    pub recording_date: Option<Date>,
+    #[validate(min_value(1), max_value(1500))]
+    pub recording_hijri_year: Option<i32>,
+    #[validate(max_length(255))]
+    pub recording_location: Option<String>,
+    #[validate(max_length(100))]
+    pub recording_city: Option<String>,
+    #[validate(max_length(100))]
+    pub recording_country: Option<String>,
+    #[serde(default)]
+    #[validate(min_value(0))]
+    pub duration_ms: i64,
+    #[validate(max_length(1000))]
+    pub file_path: Option<String>,
+    #[validate(max_length(1000))]
+    pub cover_path: Option<String>,
+    #[validate(max_length(1000))]
+    pub stream_url: Option<String>,
+    #[serde(default = "mp3")]
+    #[validate(max_length(20))]
+    pub format: String,
+    #[validate(min_value(0))]
+    pub bitrate: Option<i32>,
+    #[validate(min_value(0))]
+    pub sample_rate: Option<i32>,
+    #[serde(default = "mono")]
+    #[validate(max_length(20))]
+    pub channels: String,
+    #[serde(default)]
+    pub transcription_status: TranscriptionStatus,
+    #[validate(exists(Book::id))]
+    pub book_id: Option<Uuid>,
+    pub abstract_text: Option<String>,
+    pub description: Option<String>,
+    #[serde(default)]
+    pub is_featured: bool,
+    #[fill(skip)]
+    #[serde(default)]
+    #[validate(max_items(50), each(exists(Author::id)))]
+    pub author_ids: Vec<Uuid>,
+    #[fill(skip)]
+    #[serde(default)]
+    #[validate(max_items(50), each(exists(Category::id)))]
+    pub category_ids: Vec<Uuid>,
+}
+
+pub async fn store(Valid(input): Valid<NewAudio>) -> laravel::Result<Redirect> {
+    let slug = Audio::unique_slug(&input.title).await?;
+    let audio = create!(Audio { slug, ..&input }).await?;
+
+    audio.authors().sync(&input.author_ids).await?;
+    audio.categories().sync(&input.category_ids).await?;
+
+    Ok(redirect!(show, &audio).with("status", "تم إنشاء الملف الصوتي بنجاح"))
+}
+
+pub async fn show(mut audio: Audio) -> laravel::Result<Page> {
+    ensure_visible(&audio)?;
+    audio.load((Audio::authors, Audio::categories)).await?;
+    audio.load((Audio::book, Audio::series)).await?;
+
+    Ok(inertia::render("Audios/Show", props! { audio }))
+}
+
+pub async fn edit(user: Authenticated<User>, mut audio: Audio) -> laravel::Result<Page> {
+    user.authorize(UserPolicy::curate_metadata, ()).await?;
+    ensure_visible(&audio)?;
+    audio.load((Audio::authors, Audio::categories)).await?;
+
+    Ok(inertia::render(
+        "Audios/Edit",
+        props! {
+            audio,
+            statuses => status_options(MediaStatus::ALL, MediaStatus::label),
+            transcription_statuses => status_options(TranscriptionStatus::ALL, TranscriptionStatus::label),
+            authors => author_options().await?,
+            categories => category_options().await?,
+            books => book_options().await?,
+            series => series_options().await?,
+        },
+    ))
+}
+
+#[laravel::input(fills = Audio)]
+#[validate(authorize(UserPolicy::curate_metadata))]
+pub struct UpdateAudio {
+    #[validate(required, max_length(500))]
+    pub title: Sometimes<String>,
+    #[validate(max_length(500))]
+    pub subtitle: Sometimes<Option<String>>,
+    #[validate(max_length(50))]
+    pub code: Sometimes<Option<String>>,
+    pub status: Sometimes<MediaStatus>,
+    pub is_restricted: Sometimes<bool>,
+    #[validate(max_length(50))]
+    pub content_type: Sometimes<String>,
+    #[validate(max_length(255))]
+    pub speaker: Sometimes<Option<String>>,
+    #[validate(exists(Series::id))]
+    pub series_id: Sometimes<Option<Uuid>>,
+    #[validate(min_value(0))]
+    pub episode_number: Sometimes<Option<i32>>,
+    #[validate(max_length(255))]
+    pub event_name: Sometimes<Option<String>>,
+    #[validate(date)]
+    pub recording_date: Sometimes<Option<Date>>,
+    #[validate(min_value(1), max_value(1500))]
+    pub recording_hijri_year: Sometimes<Option<i32>>,
+    #[validate(max_length(255))]
+    pub recording_location: Sometimes<Option<String>>,
+    #[validate(max_length(100))]
+    pub recording_city: Sometimes<Option<String>>,
+    #[validate(max_length(100))]
+    pub recording_country: Sometimes<Option<String>>,
+    #[validate(min_value(0))]
+    pub duration_ms: Sometimes<i64>,
+    #[validate(max_length(1000))]
+    pub file_path: Sometimes<Option<String>>,
+    #[validate(max_length(1000))]
+    pub cover_path: Sometimes<Option<String>>,
+    #[validate(max_length(1000))]
+    pub stream_url: Sometimes<Option<String>>,
+    #[validate(max_length(20))]
+    pub format: Sometimes<String>,
+    #[validate(min_value(0))]
+    pub bitrate: Sometimes<Option<i32>>,
+    #[validate(min_value(0))]
+    pub sample_rate: Sometimes<Option<i32>>,
+    #[validate(max_length(20))]
+    pub channels: Sometimes<String>,
+    pub transcription_status: Sometimes<TranscriptionStatus>,
+    #[validate(exists(Book::id))]
+    pub book_id: Sometimes<Option<Uuid>>,
+    pub abstract_text: Sometimes<Option<String>>,
+    pub description: Sometimes<Option<String>>,
+    pub is_featured: Sometimes<bool>,
+    #[fill(skip)]
+    #[validate(max_items(50), each(exists(Author::id)))]
+    pub author_ids: Sometimes<Vec<Uuid>>,
+    #[fill(skip)]
+    #[validate(max_items(50), each(exists(Category::id)))]
+    pub category_ids: Sometimes<Vec<Uuid>>,
+}
+
+pub async fn update(mut audio: Audio, Valid(input): Valid<UpdateAudio>) -> laravel::Result<Redirect> {
+    ensure_visible(&audio)?;
+
+    update!(audio { ..&input }).await?;
+
+    if let Some(author_ids) = input.author_ids.present() {
+        audio.authors().sync(author_ids).await?;
+    }
+    if let Some(category_ids) = input.category_ids.present() {
+        audio.categories().sync(category_ids).await?;
+    }
+
+    Ok(redirect!(show, &audio).with("status", "تم تحديث الملف الصوتي بنجاح"))
+}
+
+pub async fn destroy(user: Authenticated<User>, mut audio: Audio) -> laravel::Result<Redirect> {
+    user.authorize(UserPolicy::curate_metadata, ()).await?;
+    ensure_visible(&audio)?;
+
+    update!(audio {
+        deleted_at: laravel::now()
+    })
+    .await?;
+
+    Ok(redirect!(index).with("status", "تم حذف الملف الصوتي بنجاح"))
+}
+
+fn ensure_visible(audio: &Audio) -> laravel::Result<()> {
+    if audio.deleted_at.is_some() {
+        laravel::abort!(404, "الملف الصوتي غير موجود.");
+    }
+
+    Ok(())
+}
+
+fn lecture() -> String {
+    "lecture".to_owned()
+}
+
+fn mp3() -> String {
+    "mp3".to_owned()
+}
+
+fn mono() -> String {
+    "mono".to_owned()
+}

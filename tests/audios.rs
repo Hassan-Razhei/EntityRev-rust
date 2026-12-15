@@ -1,0 +1,296 @@
+use app::models::{Audio, Author, Book, Category, MediaStatus, Series, User, UserRole};
+use laravel::model::update;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn a_guest_is_redirected_to_login_from_audios(app: Application) {
+    app.get("/audios").await.assert_redirect_to("/login");
+    app.post("/audios")
+        .form([("title", "Hidden")])
+        .await
+        .assert_redirect_to("/login");
+}
+
+#[laravel::test]
+async fn the_index_lists_visible_audios_and_filters_by_search_and_status(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Researcher).create().await?;
+    Audio::factory().titled("Al-Shifa").create().await?;
+    Audio::factory()
+        .titled("Al-Qanun")
+        .with_status(MediaStatus::Published)
+        .create()
+        .await?;
+    let mut deleted = Audio::factory().titled("Deleted").create().await?;
+    update!(deleted {
+        deleted_at: laravel::now()
+    })
+    .await?;
+
+    let response = app.get("/audios").acting_as(&user).await;
+    let page = response.assert_ok().assert_inertia();
+    page.component("Audios/Index")
+        .equals("audios.total", 2)
+        .equals("audios.data.0.title", "Al-Qanun")
+        .equals("audios.data.1.title", "Al-Shifa")
+        .missing("audios.data.2");
+
+    app.get("/audios?q=Shifa")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("audios.total", 1)
+        .equals("audios.data.0.title", "Al-Shifa");
+
+    app.get("/audios?status=published")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("audios.total", 1)
+        .equals("audios.data.0.title", "Al-Qanun");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_curators_can_open_the_audio_create_form(app: Application) -> laravel::Result<()> {
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let cataloger = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    app.get("/audios/create")
+        .acting_as(&researcher)
+        .await
+        .assert_status(403);
+
+    app.get("/audios/create")
+        .acting_as(&cataloger)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Audios/Create")
+        .equals("statuses.0.value", "draft")
+        .equals("transcription_statuses.0.value", "not_started");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_create_an_audio(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let series = Series::factory().titled("Lessons").create().await?;
+    let book = Book::factory().titled("Al-Shifa").create().await?;
+
+    let response = app
+        .post("/audios")
+        .acting_as(&user)
+        .form(vec![
+            ("title", "Lesson One".to_owned()),
+            ("subtitle", "Introduction".to_owned()),
+            ("speaker", "Ibn Sina".to_owned()),
+            ("status", "verified".to_owned()),
+            ("duration_ms", "65000".to_owned()),
+            ("recording_date", "2024-05-01".to_owned()),
+            ("series_id", series.id.to_string()),
+            ("book_id", book.id.to_string()),
+            ("description", "A first lesson.".to_owned()),
+        ])
+        .await;
+
+    let audio = Audio::first_where(Audio::title.eq("Lesson One"))
+        .await?
+        .expect("the audio was stored");
+
+    response.assert_redirect_to(format!("/audios/{}", audio.id));
+    assert_eq!(audio.slug, "lesson-one");
+    assert_eq!(audio.status, MediaStatus::Verified);
+    assert_eq!(audio.duration_ms, 65_000);
+    assert!(audio.recording_date.is_some());
+    assert_eq!(audio.series_id, Some(series.id));
+    assert_eq!(audio.book_id, Some(book.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_repeated_audio_title_gets_a_unique_slug(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+
+    for _ in 0..2 {
+        app.post("/audios")
+            .acting_as(&user)
+            .form([("title", "Lesson")])
+            .await
+            .assert_redirect();
+    }
+
+    let slugs = Audio::query()
+        .filter(Audio::title.eq("Lesson"))
+        .order_by(Audio::slug)
+        .pluck(Audio::slug)
+        .await?;
+
+    assert_eq!(slugs, ["lesson", "lesson-1"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn creating_an_audio_validates_its_fields(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    app.post("/audios")
+        .acting_as(&user)
+        .form([("title", ""), ("duration_ms", "-1")])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["title", "duration_ms"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_link_authors_and_categories_to_an_audio(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let author = Author::factory().named("Ibn Sina").create().await?;
+    let category = Category::factory().named("Philosophy").create().await?;
+
+    app.post("/audios")
+        .acting_as(&user)
+        .form(vec![
+            ("title", "Lesson".to_owned()),
+            ("author_ids[]", author.id.to_string()),
+            ("category_ids[]", category.id.to_string()),
+        ])
+        .await
+        .assert_redirect();
+
+    let audio = Audio::first_where(Audio::title.eq("Lesson"))
+        .await?
+        .expect("the audio was stored");
+
+    let authors = audio.authors().get().await?;
+    assert_eq!(authors.len(), 1);
+    assert_eq!(authors[0].full_name, "Ibn Sina");
+
+    let categories = audio.categories().get().await?;
+    assert_eq!(categories.len(), 1);
+    assert_eq!(categories[0].name, "Philosophy");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn linking_a_missing_author_to_an_audio_is_rejected(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let ghost = laravel::str::Uuid::from_u128(1);
+
+    app.post("/audios")
+        .acting_as(&user)
+        .form(vec![
+            ("title", "Lesson".to_owned()),
+            ("author_ids[]", ghost.to_string()),
+        ])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["author_ids.0"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_show_page_displays_an_audio(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let audio = Audio::factory().titled("Lesson One").create().await?;
+
+    app.get(format!("/audios/{}", audio.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Audios/Show")
+        .equals("audio.title", "Lesson One")
+        .equals("audio.slug", audio.slug);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_edit_form_is_filled_with_the_audio(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let audio = Audio::factory().titled("Lesson One").create().await?;
+
+    app.get(format!("/audios/{}/edit", audio.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Audios/Edit")
+        .equals("audio.title", "Lesson One")
+        .equals("statuses.0.value", "draft");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_update_an_audio(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let audio = Audio::factory().titled("Old").create().await?;
+    let original_slug = audio.slug.clone();
+
+    app.patch(format!("/audios/{}", audio.id))
+        .acting_as(&user)
+        .form([("title", "New"), ("status", "published"), ("is_featured", "1")])
+        .await
+        .assert_redirect_to(format!("/audios/{}", audio.id));
+
+    let updated = Audio::find_or_fail(audio.id).await?;
+    assert_eq!(updated.title, "New");
+    assert_eq!(updated.status, MediaStatus::Published);
+    assert!(updated.is_featured);
+    assert_eq!(updated.slug, original_slug);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_soft_delete_an_audio(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let audio = Audio::factory().create().await?;
+
+    app.delete(format!("/audios/{}", audio.id))
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("/audios");
+
+    let deleted = Audio::find_or_fail(audio.id).await?;
+    assert!(deleted.deleted_at.is_some());
+
+    app.get(format!("/audios/{}", audio.id))
+        .acting_as(&user)
+        .await
+        .assert_status(404);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_researcher_cannot_change_audios(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Researcher).create().await?;
+    let audio = Audio::factory().create().await?;
+    let uri = format!("/audios/{}", audio.id);
+
+    app.post("/audios")
+        .acting_as(&user)
+        .form([("title", "Nope")])
+        .await
+        .assert_status(403);
+    app.patch(&uri)
+        .acting_as(&user)
+        .form([("title", "Nope")])
+        .await
+        .assert_status(403);
+    app.delete(&uri).acting_as(&user).await.assert_status(403);
+
+    Ok(())
+}

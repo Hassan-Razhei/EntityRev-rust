@@ -1,17 +1,26 @@
+mod audio;
 mod author;
 mod book;
 mod category;
 mod collection;
+mod manuscript;
+mod media;
 mod publisher;
+mod relations;
 mod series;
 mod topic;
 mod user;
+mod video;
 
+pub use audio::{Audio, AudioFactory};
 pub use author::{Author, AuthorFactory};
 pub use book::{Book, BookFactory, BookStatus};
 pub use category::{Category, CategoryFactory};
 pub use collection::{Collection, CollectionFactory};
+pub use manuscript::{CompletenessStatus, Manuscript, ManuscriptFactory, ManuscriptStatus};
+pub use media::{MediaStatus, TranscriptionStatus};
 pub use publisher::{Publisher, PublisherFactory};
 pub use series::{Series, SeriesFactory};
 pub use topic::{Topic, TopicFactory};
 pub use user::{User, UserFactory, UserPolicy, UserRole};
+pub use video::{Video, VideoFactory};

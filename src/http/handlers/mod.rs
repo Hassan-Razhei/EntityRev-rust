@@ -1,12 +1,16 @@
+pub mod audios;
 pub mod auth;
 pub mod authors;
 pub mod books;
 pub mod categories;
 pub mod collections;
 pub mod dashboard;
+pub mod manuscripts;
 pub mod media;
+pub mod options;
 pub mod publishers;
 pub mod search;
 pub mod series;
 pub mod studio;
 pub mod topics;
+pub mod videos;

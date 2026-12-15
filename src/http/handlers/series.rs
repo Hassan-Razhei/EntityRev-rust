@@ -6,6 +6,7 @@ use laravel::str::Uuid;
 use laravel::validation::{Sometimes, Valid};
 use serde::Serialize;
 
+use crate::http::handlers::options::author_options;
 use crate::models::{Author, Series, User, UserPolicy};
 
 #[laravel::query]
@@ -121,26 +122,4 @@ fn ensure_visible(series: &Series) -> laravel::Result<()> {
     }
 
     Ok(())
-}
-
-#[derive(Serialize)]
-pub struct SelectOption {
-    pub id: Uuid,
-    pub label: String,
-}
-
-async fn author_options() -> laravel::Result<Vec<SelectOption>> {
-    let authors = Author::query()
-        .filter(Author::is_visible())
-        .order_by(Author::full_name)
-        .get()
-        .await?;
-
-    Ok(authors
-        .into_iter()
-        .map(|author| SelectOption {
-            id: author.id,
-            label: author.full_name,
-        })
-        .collect())
 }

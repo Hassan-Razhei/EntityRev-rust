@@ -3,7 +3,8 @@ use laravel::prelude::*;
 use laravel::routing::resource;
 
 use crate::http::handlers::{
-    auth, authors, books, categories, collections, dashboard, media, publishers, search, series, studio, topics,
+    audios, auth, authors, books, categories, collections, dashboard, manuscripts, media, publishers, search, series,
+    studio, topics, videos,
 };
 use crate::http::middleware::{ensure_user_has_role, ensure_user_is_active};
 
@@ -30,6 +31,9 @@ pub fn routes(route: &mut Router) {
         resource!(categories);
         resource!(authors);
         resource!(books);
+        resource!(manuscripts);
+        resource!(audios);
+        resource!(videos);
         resource!(publishers);
         resource!(topics);
         resource!(series);

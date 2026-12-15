@@ -1,0 +1,420 @@
+<template>
+    <AppLayout title="تعديل تسجيل صوتي">
+        <div class="mx-auto max-w-4xl">
+            <div class="mb-6 flex items-center justify-between">
+                <h1 class="text-2xl font-black text-emerald-400">تعديل التسجيل الصوتي</h1>
+                <Link href="/audios" class="text-xs font-bold text-gray-400 transition hover:text-white">
+                    رجوع للقائمة
+                </Link>
+            </div>
+
+            <form class="space-y-6 rounded-2xl border border-white/10 bg-white/5 p-8" @submit.prevent="submit">
+                <section class="space-y-5">
+                    <h2 class="border-b border-white/10 pb-2 text-sm font-black text-emerald-400">البيانات الأساسية</h2>
+
+                    <div class="grid gap-5 sm:grid-cols-2">
+                        <div class="space-y-2 sm:col-span-2">
+                            <label for="title" class="text-sm font-medium text-gray-300">عنوان التسجيل</label>
+                            <input
+                                id="title"
+                                v-model="form.title"
+                                type="text"
+                                required
+                                autofocus
+                                class="input"
+                                placeholder="مثال: الدرس الأول في أصول الفقه"
+                            />
+                            <p v-if="form.errors.title" class="text-xs text-red-400">{{ form.errors.title }}</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="subtitle" class="text-sm font-medium text-gray-300">العنوان الفرعي</label>
+                            <input id="subtitle" v-model="form.subtitle" type="text" class="input" />
+                            <p v-if="form.errors.subtitle" class="text-xs text-red-400">{{ form.errors.subtitle }}</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="code" class="text-sm font-medium text-gray-300">الرمز</label>
+                            <input id="code" v-model="form.code" type="text" dir="ltr" class="input" />
+                            <p v-if="form.errors.code" class="text-xs text-red-400">{{ form.errors.code }}</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="status" class="text-sm font-medium text-gray-300">الحالة التحريرية</label>
+                            <select id="status" v-model="form.status" class="input">
+                                <option v-for="option in statuses" :key="option.value" :value="option.value">
+                                    {{ option.label }}
+                                </option>
+                            </select>
+                            <p v-if="form.errors.status" class="text-xs text-red-400">{{ form.errors.status }}</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="transcription_status" class="text-sm font-medium text-gray-300">حالة التفريغ</label>
+                            <select id="transcription_status" v-model="form.transcription_status" class="input">
+                                <option v-for="option in transcription_statuses" :key="option.value" :value="option.value">
+                                    {{ option.label }}
+                                </option>
+                            </select>
+                            <p v-if="form.errors.transcription_status" class="text-xs text-red-400">
+                                {{ form.errors.transcription_status }}
+                            </p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="content_type" class="text-sm font-medium text-gray-300">نوع المحتوى</label>
+                            <input id="content_type" v-model="form.content_type" type="text" dir="ltr" class="input" />
+                            <p v-if="form.errors.content_type" class="text-xs text-red-400">{{ form.errors.content_type }}</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="speaker" class="text-sm font-medium text-gray-300">المتحدث / القارئ</label>
+                            <input id="speaker" v-model="form.speaker" type="text" class="input" />
+                            <p v-if="form.errors.speaker" class="text-xs text-red-400">{{ form.errors.speaker }}</p>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="space-y-5">
+                    <h2 class="border-b border-white/10 pb-2 text-sm font-black text-emerald-400">بيانات التسجيل</h2>
+
+                    <div class="grid gap-5 sm:grid-cols-2">
+                        <div class="space-y-2">
+                            <label for="series_id" class="text-sm font-medium text-gray-300">السلسلة</label>
+                            <select id="series_id" v-model="form.series_id" class="input">
+                                <option value="">بدون سلسلة</option>
+                                <option v-for="entry in series" :key="entry.id" :value="entry.id">{{ entry.label }}</option>
+                            </select>
+                            <p v-if="form.errors.series_id" class="text-xs text-red-400">{{ form.errors.series_id }}</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="episode_number" class="text-sm font-medium text-gray-300">رقم الحلقة</label>
+                            <input id="episode_number" v-model="form.episode_number" type="number" min="0" class="input" />
+                            <p v-if="form.errors.episode_number" class="text-xs text-red-400">
+                                {{ form.errors.episode_number }}
+                            </p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="event_name" class="text-sm font-medium text-gray-300">اسم المناسبة</label>
+                            <input id="event_name" v-model="form.event_name" type="text" class="input" />
+                            <p v-if="form.errors.event_name" class="text-xs text-red-400">{{ form.errors.event_name }}</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="recording_date" class="text-sm font-medium text-gray-300">تاريخ التسجيل</label>
+                            <input id="recording_date" v-model="form.recording_date" type="date" dir="ltr" class="input" />
+                            <p v-if="form.errors.recording_date" class="text-xs text-red-400">
+                                {{ form.errors.recording_date }}
+                            </p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="recording_hijri_year" class="text-sm font-medium text-gray-300">السنة الهجرية</label>
+                            <input
+                                id="recording_hijri_year"
+                                v-model="form.recording_hijri_year"
+                                type="number"
+                                min="1"
+                                max="1500"
+                                class="input"
+                            />
+                            <p v-if="form.errors.recording_hijri_year" class="text-xs text-red-400">
+                                {{ form.errors.recording_hijri_year }}
+                            </p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="recording_location" class="text-sm font-medium text-gray-300">مكان التسجيل</label>
+                            <input id="recording_location" v-model="form.recording_location" type="text" class="input" />
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="recording_city" class="text-sm font-medium text-gray-300">المدينة</label>
+                            <input id="recording_city" v-model="form.recording_city" type="text" class="input" />
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="recording_country" class="text-sm font-medium text-gray-300">البلد</label>
+                            <input id="recording_country" v-model="form.recording_country" type="text" class="input" />
+                        </div>
+                    </div>
+                </section>
+
+                <section class="space-y-5">
+                    <h2 class="border-b border-white/10 pb-2 text-sm font-black text-emerald-400">الملف والصيغة</h2>
+
+                    <div class="grid gap-5 sm:grid-cols-2">
+                        <div class="space-y-2">
+                            <label for="duration_ms" class="text-sm font-medium text-gray-300">المدة (مللي ثانية)</label>
+                            <input id="duration_ms" v-model="form.duration_ms" type="number" min="0" class="input" />
+                            <p v-if="form.errors.duration_ms" class="text-xs text-red-400">{{ form.errors.duration_ms }}</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="format" class="text-sm font-medium text-gray-300">الصيغة</label>
+                            <input id="format" v-model="form.format" type="text" dir="ltr" class="input" />
+                            <p v-if="form.errors.format" class="text-xs text-red-400">{{ form.errors.format }}</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="bitrate" class="text-sm font-medium text-gray-300">معدل البت</label>
+                            <input id="bitrate" v-model="form.bitrate" type="number" min="0" class="input" />
+                            <p v-if="form.errors.bitrate" class="text-xs text-red-400">{{ form.errors.bitrate }}</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="sample_rate" class="text-sm font-medium text-gray-300">معدل العينات</label>
+                            <input id="sample_rate" v-model="form.sample_rate" type="number" min="0" class="input" />
+                            <p v-if="form.errors.sample_rate" class="text-xs text-red-400">{{ form.errors.sample_rate }}</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="channels" class="text-sm font-medium text-gray-300">القنوات</label>
+                            <input id="channels" v-model="form.channels" type="text" dir="ltr" class="input" />
+                            <p v-if="form.errors.channels" class="text-xs text-red-400">{{ form.errors.channels }}</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="book_id" class="text-sm font-medium text-gray-300">الكتاب المرتبط</label>
+                            <select id="book_id" v-model="form.book_id" class="input">
+                                <option value="">بدون كتاب</option>
+                                <option v-for="book in books" :key="book.id" :value="book.id">{{ book.label }}</option>
+                            </select>
+                            <p v-if="form.errors.book_id" class="text-xs text-red-400">{{ form.errors.book_id }}</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="file_path" class="text-sm font-medium text-gray-300">مسار الملف</label>
+                            <input id="file_path" v-model="form.file_path" type="text" dir="ltr" class="input" />
+                            <p v-if="form.errors.file_path" class="text-xs text-red-400">{{ form.errors.file_path }}</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="cover_path" class="text-sm font-medium text-gray-300">مسار الغلاف</label>
+                            <input id="cover_path" v-model="form.cover_path" type="text" dir="ltr" class="input" />
+                            <p v-if="form.errors.cover_path" class="text-xs text-red-400">{{ form.errors.cover_path }}</p>
+                        </div>
+
+                        <div class="space-y-2 sm:col-span-2">
+                            <label for="stream_url" class="text-sm font-medium text-gray-300">رابط البث الخارجي</label>
+                            <input id="stream_url" v-model="form.stream_url" type="text" dir="ltr" class="input" />
+                            <p v-if="form.errors.stream_url" class="text-xs text-red-400">{{ form.errors.stream_url }}</p>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="space-y-5">
+                    <h2 class="border-b border-white/10 pb-2 text-sm font-black text-emerald-400">الوصف والروابط</h2>
+
+                    <div class="space-y-2">
+                        <label for="abstract_text" class="text-sm font-medium text-gray-300">الملخص</label>
+                        <textarea id="abstract_text" v-model="form.abstract_text" rows="3" class="input" />
+                        <p v-if="form.errors.abstract_text" class="text-xs text-red-400">{{ form.errors.abstract_text }}</p>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label for="description" class="text-sm font-medium text-gray-300">الوصف</label>
+                        <textarea id="description" v-model="form.description" rows="4" class="input" />
+                        <p v-if="form.errors.description" class="text-xs text-red-400">{{ form.errors.description }}</p>
+                    </div>
+
+                    <div class="grid gap-5 sm:grid-cols-2">
+                        <div class="space-y-2">
+                            <label for="author_ids" class="text-sm font-medium text-gray-300">المؤلفون المرتبطون</label>
+                            <select id="author_ids" v-model="form.author_ids" multiple size="6" class="input">
+                                <option v-for="author in authors" :key="author.id" :value="author.id">
+                                    {{ author.label }}
+                                </option>
+                            </select>
+                            <p v-if="form.errors.author_ids" class="text-xs text-red-400">{{ form.errors.author_ids }}</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="category_ids" class="text-sm font-medium text-gray-300">التصنيفات المرتبطة</label>
+                            <select id="category_ids" v-model="form.category_ids" multiple size="6" class="input">
+                                <option v-for="category in categories" :key="category.id" :value="category.id">
+                                    {{ category.label }}
+                                </option>
+                            </select>
+                            <p v-if="form.errors.category_ids" class="text-xs text-red-400">
+                                {{ form.errors.category_ids }}
+                            </p>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="flex flex-wrap gap-6">
+                    <label class="flex items-center gap-3 text-sm text-gray-300">
+                        <input v-model="form.is_featured" type="checkbox" class="checkbox" />
+                        تسجيل مميز
+                    </label>
+                    <label class="flex items-center gap-3 text-sm text-gray-300">
+                        <input v-model="form.is_restricted" type="checkbox" class="checkbox" />
+                        محظور الوصول
+                    </label>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-2">
+                    <Link
+                        href="/audios"
+                        class="rounded-xl border border-white/10 px-6 py-3 text-xs font-black text-gray-300 transition hover:border-white/30"
+                    >
+                        إلغاء
+                    </Link>
+                    <button
+                        type="submit"
+                        :disabled="form.processing"
+                        class="rounded-xl bg-emerald-600 px-8 py-3 text-xs font-black text-white shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-500 active:scale-95 disabled:cursor-not-allowed disabled:opacity-70"
+                    >
+                        {{ form.processing ? 'جاري الحفظ...' : 'تحديث التسجيل' }}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </AppLayout>
+</template>
+
+<script setup lang="ts">
+import { Link, useForm } from '@inertiajs/vue3';
+
+import AppLayout from '../../layouts/AppLayout.vue';
+
+interface StatusOption {
+    value: string;
+    label: string;
+}
+
+interface SelectOption {
+    id: string;
+    label: string;
+}
+
+interface AuthorEntry {
+    id: string;
+}
+
+interface CategoryEntry {
+    id: string;
+}
+
+interface Audio {
+    id: string;
+    title: string;
+    subtitle: string | null;
+    code: string | null;
+    status: string;
+    is_restricted: boolean;
+    content_type: string;
+    speaker: string | null;
+    series_id: string | null;
+    episode_number: number | null;
+    event_name: string | null;
+    recording_date: string | null;
+    recording_hijri_year: number | null;
+    recording_location: string | null;
+    recording_city: string | null;
+    recording_country: string | null;
+    duration_ms: number;
+    file_path: string | null;
+    cover_path: string | null;
+    stream_url: string | null;
+    format: string;
+    bitrate: number | null;
+    sample_rate: number | null;
+    channels: string;
+    transcription_status: string;
+    book_id: string | null;
+    abstract_text: string | null;
+    description: string | null;
+    is_featured: boolean;
+    authors: AuthorEntry[];
+    categories: CategoryEntry[];
+}
+
+const props = defineProps<{
+    audio: Audio;
+    statuses: StatusOption[];
+    transcription_statuses: StatusOption[];
+    authors: SelectOption[];
+    categories: SelectOption[];
+    books: SelectOption[];
+    series: SelectOption[];
+}>();
+
+const form = useForm({
+    title: props.audio.title,
+    subtitle: props.audio.subtitle ?? '',
+    code: props.audio.code ?? '',
+    status: props.audio.status,
+    is_restricted: props.audio.is_restricted,
+    content_type: props.audio.content_type,
+    speaker: props.audio.speaker ?? '',
+    series_id: props.audio.series_id ?? '',
+    episode_number: (props.audio.episode_number ?? '') as string | number,
+    event_name: props.audio.event_name ?? '',
+    recording_date: props.audio.recording_date ?? '',
+    recording_hijri_year: (props.audio.recording_hijri_year ?? '') as string | number,
+    recording_location: props.audio.recording_location ?? '',
+    recording_city: props.audio.recording_city ?? '',
+    recording_country: props.audio.recording_country ?? '',
+    duration_ms: props.audio.duration_ms as string | number,
+    file_path: props.audio.file_path ?? '',
+    cover_path: props.audio.cover_path ?? '',
+    stream_url: props.audio.stream_url ?? '',
+    format: props.audio.format,
+    bitrate: (props.audio.bitrate ?? '') as string | number,
+    sample_rate: (props.audio.sample_rate ?? '') as string | number,
+    channels: props.audio.channels,
+    transcription_status: props.audio.transcription_status,
+    book_id: props.audio.book_id ?? '',
+    abstract_text: props.audio.abstract_text ?? '',
+    description: props.audio.description ?? '',
+    is_featured: props.audio.is_featured,
+    author_ids: props.audio.authors.map((author) => author.id),
+    category_ids: props.audio.categories.map((category) => category.id),
+});
+
+const toNumber = (value: string | number) => (value === '' ? null : Number(value));
+
+const submit = () =>
+    form
+        .transform((data) => ({
+            ...data,
+            episode_number: toNumber(data.episode_number),
+            recording_hijri_year: toNumber(data.recording_hijri_year),
+            duration_ms: data.duration_ms === '' ? 0 : Number(data.duration_ms),
+            bitrate: toNumber(data.bitrate),
+            sample_rate: toNumber(data.sample_rate),
+            series_id: data.series_id || null,
+            book_id: data.book_id || null,
+        }))
+        .patch(`/audios/${props.audio.id}`);
+</script>
+
+<style scoped>
+.input {
+    width: 100%;
+    border-radius: 0.75rem;
+    border: 1px solid rgb(255 255 255 / 0.1);
+    background: rgb(0 0 0 / 0.2);
+    padding: 0.75rem 1rem;
+    color: white;
+    outline: none;
+}
+
+.input:focus {
+    border-color: transparent;
+    box-shadow: 0 0 0 2px rgb(16 185 129 / 0.5);
+}
+
+.checkbox {
+    height: 1rem;
+    width: 1rem;
+    border-radius: 0.25rem;
+    border: 1px solid rgb(255 255 255 / 0.2);
+    background: rgb(0 0 0 / 0.2);
+    color: rgb(16 185 129);
+}
+</style>

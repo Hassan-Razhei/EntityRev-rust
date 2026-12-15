@@ -58,6 +58,9 @@ const navigation = [
     { href: '/series', label: 'السلاسل' },
     { href: '/collections', label: 'المجموعات' },
     { href: '/books', label: 'الكتب' },
+    { href: '/manuscripts', label: 'المخطوطات' },
+    { href: '/audios', label: 'الصوتيات' },
+    { href: '/videos', label: 'المرئيات' },
     { href: '/search', label: 'البحث الشامل' },
 ];
 
