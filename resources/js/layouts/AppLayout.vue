@@ -52,6 +52,7 @@ defineProps<{ title: string }>();
 const navigation = [
     { href: '/dashboard', label: 'لوحة التحكم' },
     { href: '/categories', label: 'التصنيفات' },
+    { href: '/authors', label: 'المؤلفون' },
     { href: '/search', label: 'البحث الشامل' },
 ];
 

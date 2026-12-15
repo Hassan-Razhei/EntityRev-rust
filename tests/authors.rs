@@ -1,0 +1,224 @@
+use app::models::{Author, User, UserRole};
+use laravel::model::update;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn a_guest_is_redirected_to_login_from_authors(app: Application) {
+    app.get("/authors").await.assert_redirect_to("/login");
+    app.post("/authors")
+        .form([("full_name", "Hidden"), ("famous_name", "Hidden")])
+        .await
+        .assert_redirect_to("/login");
+}
+
+#[laravel::test]
+async fn the_index_lists_visible_authors_and_filters_by_search(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Researcher).create().await?;
+    Author::factory().named("Ibn Sina").create().await?;
+    Author::factory().named("Al Kindi").create().await?;
+    let mut deleted = Author::factory().named("Deleted").create().await?;
+    update!(deleted {
+        deleted_at: laravel::now()
+    })
+    .await?;
+
+    let response = app.get("/authors").acting_as(&user).await;
+    let page = response.assert_ok().assert_inertia();
+    page.component("Authors/Index")
+        .equals("authors.total", 2)
+        .equals("authors.data.0.full_name", "Al Kindi")
+        .equals("authors.data.1.full_name", "Ibn Sina")
+        .missing("authors.data.2");
+
+    let filtered = app.get("/authors?q=Ibn").acting_as(&user).await;
+    filtered
+        .assert_ok()
+        .assert_inertia()
+        .equals("authors.total", 1)
+        .equals("authors.data.0.full_name", "Ibn Sina");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_curators_can_open_the_create_form(app: Application) -> laravel::Result<()> {
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let cataloger = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    app.get("/authors/create")
+        .acting_as(&researcher)
+        .await
+        .assert_status(403);
+
+    app.get("/authors/create")
+        .acting_as(&cataloger)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Authors/Create");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_create_an_author(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    let response = app
+        .post("/authors")
+        .acting_as(&user)
+        .form([
+            ("full_name", "Ibn Sina"),
+            ("famous_name", "Avicenna"),
+            ("century_hijri", "5"),
+            ("madhab", "Hanafi"),
+            ("bio", "A physician and philosopher."),
+        ])
+        .await;
+
+    let author = Author::first_where(Author::full_name.eq("Ibn Sina"))
+        .await?
+        .expect("the author was stored");
+
+    response.assert_redirect_to(format!("/authors/{}", author.id));
+    assert_eq!(author.slug, "ibn-sina");
+    assert_eq!(author.famous_name, "Avicenna");
+    assert_eq!(author.century_hijri, Some(5));
+    assert_eq!(author.madhab.as_deref(), Some("Hanafi"));
+    assert_eq!(author.bio.as_deref(), Some("A physician and philosopher."));
+    assert!(!author.is_verified);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_repeated_name_gets_a_unique_slug(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+
+    for _ in 0..2 {
+        app.post("/authors")
+            .acting_as(&user)
+            .form([("full_name", "Ibn Sina"), ("famous_name", "Avicenna")])
+            .await
+            .assert_redirect();
+    }
+
+    let slugs = Author::query()
+        .filter(Author::full_name.eq("Ibn Sina"))
+        .order_by(Author::slug)
+        .pluck(Author::slug)
+        .await?;
+
+    assert_eq!(slugs, ["ibn-sina", "ibn-sina-1"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn creating_an_author_validates_its_fields(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    app.post("/authors")
+        .acting_as(&user)
+        .form([("full_name", ""), ("famous_name", ""), ("century_hijri", "20")])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["full_name", "famous_name", "century_hijri"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_show_page_displays_an_author(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let author = Author::factory().named("Ibn Sina").create().await?;
+
+    app.get(format!("/authors/{}", author.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Authors/Show")
+        .equals("author.full_name", "Ibn Sina")
+        .equals("author.slug", author.slug);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_edit_form_is_filled_with_the_author(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let author = Author::factory().named("Ibn Sina").create().await?;
+
+    app.get(format!("/authors/{}/edit", author.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Authors/Edit")
+        .equals("author.full_name", "Ibn Sina");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_update_an_author(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let author = Author::factory().named("Old").create().await?;
+    let original_slug = author.slug.clone();
+
+    app.patch(format!("/authors/{}", author.id))
+        .acting_as(&user)
+        .form([("full_name", "New"), ("madhab", "Shafi'i")])
+        .await
+        .assert_redirect_to(format!("/authors/{}", author.id));
+
+    let updated = Author::find_or_fail(author.id).await?;
+    assert_eq!(updated.full_name, "New");
+    assert_eq!(updated.madhab.as_deref(), Some("Shafi'i"));
+    assert_eq!(updated.slug, original_slug);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_soft_delete_an_author(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let author = Author::factory().create().await?;
+
+    app.delete(format!("/authors/{}", author.id))
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("/authors");
+
+    let deleted = Author::find_or_fail(author.id).await?;
+    assert!(deleted.deleted_at.is_some());
+
+    app.get(format!("/authors/{}", author.id))
+        .acting_as(&user)
+        .await
+        .assert_status(404);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_researcher_cannot_change_authors(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Researcher).create().await?;
+    let author = Author::factory().create().await?;
+    let uri = format!("/authors/{}", author.id);
+
+    app.post("/authors")
+        .acting_as(&user)
+        .form([("full_name", "Nope"), ("famous_name", "Nope")])
+        .await
+        .assert_status(403);
+    app.patch(&uri)
+        .acting_as(&user)
+        .form([("full_name", "Nope")])
+        .await
+        .assert_status(403);
+    app.delete(&uri).acting_as(&user).await.assert_status(403);
+
+    Ok(())
+}
