@@ -1,10 +1,31 @@
+use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::prelude::*;
 
-use crate::http::handlers::auth;
+use crate::http::handlers::{auth, dashboard, search, studio};
+use crate::http::middleware::{ensure_user_has_role, ensure_user_is_active};
 
 pub fn routes(route: &mut Router) {
     route.redirect("/", "/login");
-    route.get("/login", auth::login::show);
+
+    route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.get("/login", auth::login::show);
+        route.post("/login", auth::login::store);
+    });
+
+    route.post("/logout", auth::login::destroy).middleware(Authenticate);
+
+    route.middleware((Authenticate, ensure_user_is_active)).group(|route| {
+        route.get("/dashboard", dashboard::show);
+        route.get("/search", search::show);
+
+        route
+            .get("/studio/resume", studio::resume)
+            .middleware(ensure_user_has_role("transcriber,editor,chief_editor,super_admin"));
+
+        route.middleware(ensure_user_has_role("super_admin")).group(|route| {
+            route.get("/superadmin/dashboard", dashboard::admin);
+        });
+    });
 
     route.fallback(async || laravel::abort(404));
 }
