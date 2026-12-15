@@ -53,6 +53,10 @@ const navigation = [
     { href: '/dashboard', label: 'لوحة التحكم' },
     { href: '/categories', label: 'التصنيفات' },
     { href: '/authors', label: 'المؤلفون' },
+    { href: '/publishers', label: 'دور النشر' },
+    { href: '/topics', label: 'الموضوعات' },
+    { href: '/series', label: 'السلاسل' },
+    { href: '/collections', label: 'المجموعات' },
     { href: '/books', label: 'الكتب' },
     { href: '/search', label: 'البحث الشامل' },
 ];

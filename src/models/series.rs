@@ -1,0 +1,76 @@
+use laravel::db::Condition;
+use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::prelude::Str;
+use laravel::str::Uuid;
+use laravel::time::Timestamp;
+
+use crate::models::Author;
+
+/// An ordered series that groups works together.
+#[model]
+pub struct Series {
+    pub id: Uuid,
+    #[default]
+    pub serial_number: i64,
+    pub title: String,
+    pub slug: Option<String>,
+    pub description: Option<String>,
+    pub author_id: Option<Uuid>,
+    #[default]
+    pub items_count: i32,
+    #[default]
+    pub order_column: i32,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+    pub deleted_at: Option<Timestamp>,
+
+    #[belongs_to]
+    pub author: BelongsTo<Option<Author>>,
+}
+
+impl Series {
+    /// Series that haven't been soft-deleted.
+    pub fn is_visible() -> Condition {
+        Series::deleted_at.is_null()
+    }
+
+    /// A slug for `title` that no series, deleted or not, is using yet.
+    pub async fn unique_slug(title: &str) -> laravel::Result<String> {
+        let base = if title.slug().is_empty() {
+            "series".to_owned()
+        } else {
+            title.slug()
+        };
+
+        let mut slug = base.clone();
+        let mut suffix = 1;
+
+        while Series::query().filter(Series::slug.eq(&slug)).exists().await? {
+            slug = format!("{base}-{suffix}");
+            suffix += 1;
+        }
+
+        Ok(slug)
+    }
+}
+
+#[factory(Series)]
+pub struct SeriesFactory;
+
+impl SeriesFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Series> {
+        let title = fake.sentence();
+        let slug = fake.unique().slug();
+
+        create!(Series {
+            title,
+            slug: Some(slug)
+        })
+    }
+
+    pub fn titled(self, title: &str) -> Self {
+        let title = title.to_owned();
+
+        self.state(move |series, _| series.title(title.clone()))
+    }
+}

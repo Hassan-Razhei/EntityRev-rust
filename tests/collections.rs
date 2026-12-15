@@ -1,0 +1,222 @@
+use app::models::{Collection, User, UserRole};
+use laravel::model::update;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn a_guest_is_redirected_to_login_from_collections(app: Application) {
+    app.get("/collections").await.assert_redirect_to("/login");
+    app.post("/collections")
+        .form([("name", "Hidden")])
+        .await
+        .assert_redirect_to("/login");
+}
+
+#[laravel::test]
+async fn the_index_lists_visible_collections_with_their_owner(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Researcher).create().await?;
+    Collection::factory().named("Al-Maktaba").create().await?;
+    Collection::factory().named("Al-Qanun").create().await?;
+    let mut deleted = Collection::factory().named("Deleted").create().await?;
+    update!(deleted {
+        deleted_at: laravel::now()
+    })
+    .await?;
+
+    let response = app.get("/collections").acting_as(&user).await;
+    let page = response.assert_ok().assert_inertia();
+    page.component("Collections/Index")
+        .equals("collections.total", 2)
+        .equals("collections.data.0.name", "Al-Maktaba")
+        .equals("collections.data.1.name", "Al-Qanun")
+        .missing("collections.data.2");
+
+    let filtered = app.get("/collections?q=Qanun").acting_as(&user).await;
+    filtered
+        .assert_ok()
+        .assert_inertia()
+        .equals("collections.total", 1)
+        .equals("collections.data.0.name", "Al-Qanun");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_curators_can_open_the_collection_create_form(app: Application) -> laravel::Result<()> {
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let cataloger = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    app.get("/collections/create")
+        .acting_as(&researcher)
+        .await
+        .assert_status(403);
+
+    app.get("/collections/create")
+        .acting_as(&cataloger)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Collections/Create");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_create_a_collection_owned_by_themselves(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    let response = app
+        .post("/collections")
+        .acting_as(&user)
+        .form([
+            ("name", "Al-Maktaba"),
+            ("description", "A curated collection"),
+            ("is_public", "1"),
+        ])
+        .await;
+
+    let collection = Collection::first_where(Collection::name.eq("Al-Maktaba"))
+        .await?
+        .expect("the collection was stored");
+
+    response.assert_redirect_to(format!("/collections/{}", collection.id));
+    assert_eq!(collection.slug.as_deref(), Some("al-maktaba"));
+    assert_eq!(collection.user_id, Some(user.id));
+    assert!(collection.is_public);
+    assert_eq!(collection.description.as_deref(), Some("A curated collection"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_repeated_name_gets_a_unique_slug(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+
+    for _ in 0..2 {
+        app.post("/collections")
+            .acting_as(&user)
+            .form([("name", "Al-Maktaba")])
+            .await
+            .assert_redirect();
+    }
+
+    let slugs: Vec<String> = Collection::query()
+        .filter(Collection::name.eq("Al-Maktaba"))
+        .order_by(Collection::slug)
+        .pluck(Collection::slug)
+        .await?
+        .into_iter()
+        .flatten()
+        .collect();
+
+    assert_eq!(slugs, ["al-maktaba", "al-maktaba-1"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn creating_a_collection_validates_its_fields(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    app.post("/collections")
+        .acting_as(&user)
+        .form([("name", "")])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["name"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_show_page_displays_a_collection(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let collection = Collection::factory().named("Al-Maktaba").create().await?;
+
+    app.get(format!("/collections/{}", collection.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Collections/Show")
+        .equals("collection.name", "Al-Maktaba");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_edit_form_is_filled_with_the_collection(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let collection = Collection::factory().named("Al-Maktaba").create().await?;
+
+    app.get(format!("/collections/{}/edit", collection.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Collections/Edit")
+        .equals("collection.name", "Al-Maktaba");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_update_a_collection(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let collection = Collection::factory().named("Old").create().await?;
+    let original_slug = collection.slug.clone();
+
+    app.patch(format!("/collections/{}", collection.id))
+        .acting_as(&user)
+        .form([("name", "New"), ("is_public", "1")])
+        .await
+        .assert_redirect_to("/collections");
+
+    let updated = Collection::find_or_fail(collection.id).await?;
+    assert_eq!(updated.name, "New");
+    assert!(updated.is_public);
+    assert_eq!(updated.slug, original_slug);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_soft_delete_a_collection(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let collection = Collection::factory().create().await?;
+
+    app.delete(format!("/collections/{}", collection.id))
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("/collections");
+
+    let deleted = Collection::find_or_fail(collection.id).await?;
+    assert!(deleted.deleted_at.is_some());
+
+    app.get(format!("/collections/{}", collection.id))
+        .acting_as(&user)
+        .await
+        .assert_status(404);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_researcher_cannot_change_collections(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Researcher).create().await?;
+    let collection = Collection::factory().create().await?;
+    let uri = format!("/collections/{}", collection.id);
+
+    app.post("/collections")
+        .acting_as(&user)
+        .form([("name", "Nope")])
+        .await
+        .assert_status(403);
+    app.patch(&uri)
+        .acting_as(&user)
+        .form([("name", "Nope")])
+        .await
+        .assert_status(403);
+    app.delete(&uri).acting_as(&user).await.assert_status(403);
+
+    Ok(())
+}

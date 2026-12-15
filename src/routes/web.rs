@@ -2,7 +2,9 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::prelude::*;
 use laravel::routing::resource;
 
-use crate::http::handlers::{auth, authors, books, categories, dashboard, media, search, studio};
+use crate::http::handlers::{
+    auth, authors, books, categories, collections, dashboard, media, publishers, search, series, studio, topics,
+};
 use crate::http::middleware::{ensure_user_has_role, ensure_user_is_active};
 
 pub fn routes(route: &mut Router) {
@@ -28,6 +30,10 @@ pub fn routes(route: &mut Router) {
         resource!(categories);
         resource!(authors);
         resource!(books);
+        resource!(publishers);
+        resource!(topics);
+        resource!(series);
+        resource!(collections);
 
         route
             .get("/studio/resume", studio::resume)
