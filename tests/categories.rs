@@ -1,0 +1,258 @@
+use app::models::{Category, User, UserRole};
+use laravel::model::update;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn a_guest_is_redirected_to_login_from_categories(app: Application) {
+    app.get("/categories").await.assert_redirect_to("/login");
+    app.post("/categories")
+        .form([("name", "Hidden")])
+        .await
+        .assert_redirect_to("/login");
+}
+
+#[laravel::test]
+async fn the_index_lists_visible_categories_with_their_parent(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Researcher).create().await?;
+    let parent = Category::factory().named("Parent").create().await?;
+    Category::factory().named("Child").child_of(&parent).create().await?;
+    let mut deleted = Category::factory().named("Deleted").create().await?;
+    update!(deleted {
+        deleted_at: laravel::now()
+    })
+    .await?;
+
+    let response = app.get("/categories").acting_as(&user).await;
+    let page = response.assert_ok().assert_inertia();
+    page.component("Categories/Index")
+        .equals("categories.total", 2)
+        .equals("categories.data.0.name", "Child")
+        .equals("categories.data.0.parent.name", "Parent")
+        .equals("categories.data.1.name", "Parent")
+        .missing("categories.data.2");
+
+    let filtered = app.get("/categories?q=Parent").acting_as(&user).await;
+    filtered
+        .assert_ok()
+        .assert_inertia()
+        .equals("categories.total", 1)
+        .equals("categories.data.0.name", "Parent");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_curators_can_open_the_create_form(app: Application) -> laravel::Result<()> {
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let cataloger = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    app.get("/categories/create")
+        .acting_as(&researcher)
+        .await
+        .assert_status(403);
+
+    app.get("/categories/create")
+        .acting_as(&cataloger)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Categories/Create");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_create_a_category(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let parent = Category::factory().named("Parent").create().await?;
+    let parent_id = parent.id.to_string();
+
+    let response = app
+        .post("/categories")
+        .acting_as(&user)
+        .form([
+            ("name", "Science"),
+            ("parent_id", parent_id.as_str()),
+            ("description", "All things science"),
+        ])
+        .await;
+
+    let category = Category::first_where(Category::name.eq("Science"))
+        .await?
+        .expect("the category was stored");
+
+    response.assert_redirect_to(format!("/categories/{}", category.id));
+    assert_eq!(category.slug, "science");
+    assert_eq!(category.parent_id, Some(parent.id));
+    assert_eq!(category.depth, 1);
+    assert_eq!(category.description.as_deref(), Some("All things science"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_repeated_name_gets_a_unique_slug(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+
+    for _ in 0..2 {
+        app.post("/categories")
+            .acting_as(&user)
+            .form([("name", "Science")])
+            .await
+            .assert_redirect();
+    }
+
+    let slugs = Category::query()
+        .filter(Category::name.eq("Science"))
+        .order_by(Category::slug)
+        .pluck(Category::slug)
+        .await?;
+
+    assert_eq!(slugs, ["science", "science-1"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn creating_a_category_validates_its_fields(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    app.post("/categories")
+        .acting_as(&user)
+        .form([("name", ""), ("parent_id", "00000000-0000-0000-0000-000000000000")])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["name", "parent_id"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_show_page_lists_a_category_and_its_children(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let parent = Category::factory().named("Parent").create().await?;
+    Category::factory().named("Child").child_of(&parent).create().await?;
+
+    app.get(format!("/categories/{}", parent.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Categories/Show")
+        .equals("category.name", "Parent")
+        .equals("children.0.name", "Child");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_edit_form_excludes_the_category_itself(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let category = Category::factory().named("Mine").create().await?;
+    Category::factory().named("Other").create().await?;
+
+    app.get(format!("/categories/{}/edit", category.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Categories/Edit")
+        .equals("parents.0.name", "Other")
+        .missing("parents.1");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_update_a_category(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let category = Category::factory().named("Old").create().await?;
+    let original_slug = category.slug.clone();
+
+    app.patch(format!("/categories/{}", category.id))
+        .acting_as(&user)
+        .form([("name", "New")])
+        .await
+        .assert_redirect_to(format!("/categories/{}", category.id));
+
+    let updated = Category::find_or_fail(category.id).await?;
+    assert_eq!(updated.name, "New");
+    assert_eq!(updated.slug, original_slug);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_category_cannot_be_its_own_parent(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let category = Category::factory().create().await?;
+    let id = category.id.to_string();
+
+    app.patch(format!("/categories/{}", category.id))
+        .acting_as(&user)
+        .form([("parent_id", id.as_str())])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["parent_id"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_category_cannot_move_under_its_own_child(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let parent = Category::factory().create().await?;
+    let child = Category::factory().child_of(&parent).create().await?;
+    let child_id = child.id.to_string();
+
+    app.patch(format!("/categories/{}", parent.id))
+        .acting_as(&user)
+        .form([("parent_id", child_id.as_str())])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["parent_id"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_soft_delete_a_category(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let category = Category::factory().create().await?;
+
+    app.delete(format!("/categories/{}", category.id))
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("/categories");
+
+    let deleted = Category::find_or_fail(category.id).await?;
+    assert!(deleted.deleted_at.is_some());
+
+    app.get(format!("/categories/{}", category.id))
+        .acting_as(&user)
+        .await
+        .assert_status(404);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_researcher_cannot_change_categories(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Researcher).create().await?;
+    let category = Category::factory().create().await?;
+    let uri = format!("/categories/{}", category.id);
+
+    app.post("/categories")
+        .acting_as(&user)
+        .form([("name", "Nope")])
+        .await
+        .assert_status(403);
+    app.patch(&uri)
+        .acting_as(&user)
+        .form([("name", "Nope")])
+        .await
+        .assert_status(403);
+    app.delete(&uri).acting_as(&user).await.assert_status(403);
+
+    Ok(())
+}

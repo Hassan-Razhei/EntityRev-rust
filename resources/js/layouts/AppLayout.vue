@@ -1,0 +1,60 @@
+<template>
+    <div class="min-h-screen bg-[#0a0a0a] text-[#EDEDEC] font-sans" dir="rtl">
+        <Head :title="title" />
+
+        <header class="sticky top-0 z-20 border-b border-white/10 bg-[#0a0a0a]/80 backdrop-blur-xl">
+            <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+                <div class="flex items-center gap-6">
+                    <Link href="/dashboard" class="text-xl font-black tracking-tight">
+                        Entity<span class="text-emerald-400">Rev</span>
+                    </Link>
+                    <nav class="flex items-center gap-1 text-sm">
+                        <Link
+                            v-for="item in navigation"
+                            :key="item.href"
+                            :href="item.href"
+                            class="rounded-lg px-3 py-2 text-gray-400 transition hover:bg-white/5 hover:text-white"
+                        >
+                            {{ item.label }}
+                        </Link>
+                    </nav>
+                </div>
+
+                <Link
+                    href="/logout"
+                    method="post"
+                    as="button"
+                    class="rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-2 text-xs font-bold text-red-400 transition hover:border-red-500/40"
+                >
+                    تسجيل الخروج
+                </Link>
+            </div>
+        </header>
+
+        <main class="mx-auto max-w-6xl px-6 py-8">
+            <div
+                v-if="status"
+                class="mb-6 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-5 py-3 text-sm text-emerald-300"
+            >
+                {{ status }}
+            </div>
+            <slot />
+        </main>
+    </div>
+</template>
+
+<script setup lang="ts">
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
+
+defineProps<{ title: string }>();
+
+const navigation = [
+    { href: '/dashboard', label: 'لوحة التحكم' },
+    { href: '/categories', label: 'التصنيفات' },
+    { href: '/search', label: 'البحث الشامل' },
+];
+
+const page = usePage<{ status?: string | null }>();
+const status = computed(() => page.props.status);
+</script>

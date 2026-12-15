@@ -25,6 +25,14 @@
                 </Link>
 
                 <Link
+                    href="/categories"
+                    class="rounded-2xl border border-white/10 bg-white/5 p-6 transition hover:border-white/20"
+                >
+                    <p class="text-lg font-semibold">التصنيفات</p>
+                    <p class="mt-1 text-sm text-gray-400">إدارة شجرة التصنيف</p>
+                </Link>
+
+                <Link
                     v-if="user?.can.system_commands"
                     href="/superadmin/dashboard"
                     class="rounded-2xl border border-white/10 bg-white/5 p-6 transition hover:border-white/20"

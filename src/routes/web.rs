@@ -1,7 +1,8 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::prelude::*;
+use laravel::routing::resource;
 
-use crate::http::handlers::{auth, dashboard, search, studio};
+use crate::http::handlers::{auth, categories, dashboard, search, studio};
 use crate::http::middleware::{ensure_user_has_role, ensure_user_is_active};
 
 pub fn routes(route: &mut Router) {
@@ -17,6 +18,8 @@ pub fn routes(route: &mut Router) {
     route.middleware((Authenticate, ensure_user_is_active)).group(|route| {
         route.get("/dashboard", dashboard::show);
         route.get("/search", search::show);
+
+        resource!(categories);
 
         route
             .get("/studio/resume", studio::resume)
