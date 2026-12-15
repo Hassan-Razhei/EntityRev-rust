@@ -7,8 +7,8 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 
 use crate::models::media::{MediaStatus, TranscriptionStatus};
-use crate::models::relations::{Authorable, Categorizable};
-use crate::models::{Audio, Author, Book, Category, Series};
+use crate::models::relations::{Authorable, Bookable, Categorizable, Tagging};
+use crate::models::{Audio, Author, Book, Booker, Category, Series, Tag};
 
 /// A recorded video item of the archive.
 ///
@@ -104,6 +104,10 @@ pub struct Video {
     pub authors: MorphToMany<Author>,
     #[morph_to_many(Categorizable::entity)]
     pub categories: MorphToMany<Category>,
+    #[morph_to_many(Tagging::entity)]
+    pub tags: MorphToMany<Tag>,
+    #[morph_to_many(Bookable::bookable)]
+    pub bookers: MorphToMany<Booker, Bookable>,
 }
 
 impl Video {

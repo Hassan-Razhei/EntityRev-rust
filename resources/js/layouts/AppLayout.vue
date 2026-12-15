@@ -8,7 +8,7 @@
                     <Link href="/dashboard" class="text-xl font-black tracking-tight">
                         Entity<span class="text-emerald-400">Rev</span>
                     </Link>
-                    <nav class="flex items-center gap-1 text-sm">
+                    <nav class="flex flex-wrap items-center gap-1 text-sm">
                         <Link
                             v-for="item in navigation"
                             :key="item.href"
@@ -50,7 +50,7 @@ import { computed } from 'vue';
 defineProps<{ title: string }>();
 
 interface SharedAuth {
-    user?: { can?: { access_studio?: boolean } } | null;
+    user?: { can?: { access_studio?: boolean; view_audit_logs?: boolean } } | null;
 }
 
 const page = usePage<{ status?: string | null; auth?: SharedAuth }>();
@@ -65,16 +65,28 @@ const navigation = computed(() => {
         { href: '/topics', label: 'الموضوعات' },
         { href: '/series', label: 'السلاسل' },
         { href: '/collections', label: 'المجموعات' },
+        { href: '/tags', label: 'الوسوم' },
+        { href: '/languages', label: 'اللغات' },
+        { href: '/shelves', label: 'الرفوف' },
+        { href: '/bookers', label: 'المساهمون' },
         { href: '/books', label: 'الكتب' },
         { href: '/manuscripts', label: 'المخطوطات' },
         { href: '/audios', label: 'الصوتيات' },
         { href: '/videos', label: 'المرئيات' },
-        { href: '/search', label: 'البحث الشامل' },
+        { href: '/comments', label: 'التعليقات' },
+        { href: '/notes', label: 'الملاحظات' },
     ];
 
     if (page.props.auth?.user?.can?.access_studio) {
         items.splice(1, 0, { href: '/studio/resume', label: 'الاستوديو' });
     }
+
+    if (page.props.auth?.user?.can?.view_audit_logs) {
+        items.push({ href: '/activities', label: 'النشاطات' });
+        items.push({ href: '/deletions', label: 'المحذوفات' });
+    }
+
+    items.push({ href: '/search', label: 'البحث الشامل' });
 
     return items;
 });

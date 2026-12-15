@@ -6,8 +6,8 @@ use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::relations::{Authorable, Categorizable};
-use crate::models::{Author, Category};
+use crate::models::relations::{Authorable, Bookable, Categorizable, Tagging};
+use crate::models::{Author, Booker, Category, Tag};
 
 /// The editorial status of a book, matching the table's check constraint.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -106,6 +106,10 @@ pub struct Book {
     pub authors: MorphToMany<Author>,
     #[morph_to_many(Categorizable::entity)]
     pub categories: MorphToMany<Category>,
+    #[morph_to_many(Tagging::entity)]
+    pub tags: MorphToMany<Tag>,
+    #[morph_to_many(Bookable::bookable)]
+    pub bookers: MorphToMany<Booker, Bookable>,
 }
 
 impl Book {

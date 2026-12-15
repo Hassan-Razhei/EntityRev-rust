@@ -1,7 +1,7 @@
 use laravel::str::Uuid;
 use serde::Serialize;
 
-use crate::models::{Audio, Author, Book, Category, Series};
+use crate::models::{Audio, Author, Book, Category, ContentNode, InteractionEntity, Manuscript, Series, Video};
 
 /// A labelled choice for a select input.
 #[derive(Serialize)]
@@ -108,4 +108,90 @@ pub async fn audio_options() -> laravel::Result<Vec<SelectOption>> {
             label: audio.title,
         })
         .collect())
+}
+
+/// A selectable polymorphic target for a comment or note.
+#[derive(Serialize)]
+pub struct EntityOption {
+    pub entity_type: &'static str,
+    pub entity_type_label: &'static str,
+    pub id: Uuid,
+    pub label: String,
+}
+
+/// Every visible entity an interaction may point at, grouped by type.
+pub async fn entity_options() -> laravel::Result<Vec<EntityOption>> {
+    let mut options = Vec::new();
+
+    for book in Book::query()
+        .filter(Book::is_visible())
+        .order_by(Book::title)
+        .get()
+        .await?
+    {
+        options.push(EntityOption {
+            entity_type: "book",
+            entity_type_label: InteractionEntity::type_label("book"),
+            id: book.id,
+            label: book.title,
+        });
+    }
+
+    for manuscript in Manuscript::query()
+        .filter(Manuscript::is_visible())
+        .order_by(Manuscript::title)
+        .get()
+        .await?
+    {
+        options.push(EntityOption {
+            entity_type: "manuscript",
+            entity_type_label: InteractionEntity::type_label("manuscript"),
+            id: manuscript.id,
+            label: manuscript.title,
+        });
+    }
+
+    for audio in Audio::query()
+        .filter(Audio::is_visible())
+        .order_by(Audio::title)
+        .get()
+        .await?
+    {
+        options.push(EntityOption {
+            entity_type: "audio",
+            entity_type_label: InteractionEntity::type_label("audio"),
+            id: audio.id,
+            label: audio.title,
+        });
+    }
+
+    for video in Video::query()
+        .filter(Video::is_visible())
+        .order_by(Video::title)
+        .get()
+        .await?
+    {
+        options.push(EntityOption {
+            entity_type: "video",
+            entity_type_label: InteractionEntity::type_label("video"),
+            id: video.id,
+            label: video.title,
+        });
+    }
+
+    for node in ContentNode::query()
+        .filter(ContentNode::is_visible())
+        .order_by(ContentNode::title)
+        .get()
+        .await?
+    {
+        options.push(EntityOption {
+            entity_type: "content_node",
+            entity_type_label: InteractionEntity::type_label("content_node"),
+            id: node.id,
+            label: format!("{} ({})", node.title, node.node_type.label()),
+        });
+    }
+
+    Ok(options)
 }
