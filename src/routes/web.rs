@@ -2,11 +2,17 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::prelude::*;
 use laravel::routing::resource;
 
-use crate::http::handlers::{auth, categories, dashboard, search, studio};
+use crate::http::handlers::{auth, categories, dashboard, media, search, studio};
 use crate::http::middleware::{ensure_user_has_role, ensure_user_is_active};
 
 pub fn routes(route: &mut Router) {
     route.redirect("/", "/login");
+
+    // Public media streaming, with range requests so audio and video can seek.
+    route.prefix("/stream").group(|route| {
+        route.get("/audio/{*path}", media::audio);
+        route.get("/video/{*path}", media::video);
+    });
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth::login::show);

@@ -3,17 +3,18 @@ use std::fs::{File, OpenOptions};
 use laravel::Application;
 use laravel::config::database::{ConnectionConfig, Database};
 use laravel::db::{self, AssertSqlSafe, DatabaseManager};
+use laravel::foundation::ApplicationBuilder;
 use laravel::testing::MakesConsoleRequests;
 
 /// The only database the suite may run against.
 const TEST_DATABASE: &str = "entity_rust_test";
 
-/// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
+/// Configure an application for tests, reading `.env.testing` or `.env` with the overrides below.
 ///
 /// The test database is prepared once per run and borrowed by one test at a time: a file lock
 /// keeps parallel tests (and separate `cargo test` processes) from sharing it, and each test
 /// starts from an empty set of application tables. See [`DatabaseLock`].
-pub fn create() -> Application {
+pub fn configure() -> ApplicationBuilder {
     let url = configured_database_url()
         .expect("refusing to run tests: DATABASE_URL is not configured in the environment, .env.testing, or .env");
     assert_test_database(&url);
@@ -27,7 +28,11 @@ pub fn create() -> Application {
         .with_services(move |app| {
             app.instance(lock);
         })
-        .create()
+}
+
+/// Create a fresh application for tests. See [`configure`] for the setup it performs.
+pub fn create() -> Application {
+    configure().create()
 }
 
 /// The environment overrides every test application runs with.
