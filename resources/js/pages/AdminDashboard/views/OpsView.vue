@@ -157,6 +157,7 @@
 <script setup lang="ts">
 import { onMounted, ref, computed } from 'vue';
 
+import { failureMessage, request, type CommandOutput } from '../../../composables/systemApi';
 import type { ViewKey } from '../../../composables/useAdminCockpit';
 
 interface DirectoryEntry {
@@ -171,12 +172,6 @@ interface DirectoryListing {
     path: string;
     parent: string | null;
     items: DirectoryEntry[];
-}
-
-interface CommandOutput {
-    command: string;
-    label: string;
-    output: string;
 }
 
 const emit = defineEmits<{
@@ -208,46 +203,6 @@ const breadcrumbs = computed(() =>
             path: segments.slice(0, index + 1).join('/'),
         })),
 );
-
-const csrfToken = (): string =>
-    decodeURIComponent(
-        document.cookie
-            .split('; ')
-            .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
-            ?.split('=')
-            .slice(1)
-            .join('=') ?? '',
-    );
-
-async function request<T>(url: string, method: string, body?: unknown): Promise<T> {
-    const response = await fetch(url, {
-        method,
-        headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            'X-XSRF-TOKEN': csrfToken(),
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const data = response.status === 204 ? null : await response.json().catch(() => null);
-
-    if (!response.ok) {
-        throw data ?? { message: 'تعذر إكمال الطلب.' };
-    }
-
-    return data as T;
-}
-
-function failureMessage(reason: unknown): string {
-    if (reason && typeof reason === 'object') {
-        const errors = (reason as { errors?: Record<string, string[]> }).errors;
-        if (errors) return Object.values(errors).flat().join(' ');
-        const message = (reason as { message?: string }).message;
-        if (message) return message;
-    }
-
-    return 'تعذر إكمال الطلب.';
-}
 
 async function loadDirectory(path: string): Promise<void> {
     filesLoading.value = true;

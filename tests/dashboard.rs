@@ -38,6 +38,9 @@ async fn dashboard_shows_every_prop_to_the_super_admin(app: Application) -> lara
         .has("tags")
         .has("versions")
         .has("studioBooks")
+        .has("studioManuscripts")
+        .has("studioAudios")
+        .has("studioVideos")
         .has("collections")
         .has("series")
         .has("topics");
@@ -164,6 +167,61 @@ async fn dashboard_aggregates_every_cockpit_section(app: Application) -> laravel
         .equals("deletions.0.title", "Old edition")
         .equals("stats.deletions", 1)
         .has_count("studioBooks", 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn dashboard_studio_lists_match_the_studio_counters(app: Application) -> laravel::Result<()> {
+    use app::models::{Audio, BookStatus, ManuscriptStatus, MediaStatus, Video};
+
+    let admin = User::factory().super_admin().create().await?;
+
+    Book::factory().titled("Studio book").create().await?;
+    let mut published_book = Book::factory().titled("Published book").create().await?;
+    update!(published_book {
+        status: BookStatus::Published
+    })
+    .await?;
+
+    Manuscript::factory().titled("Studio manuscript").create().await?;
+    let mut published_manuscript = Manuscript::factory().titled("Published manuscript").create().await?;
+    update!(published_manuscript {
+        status: ManuscriptStatus::Published
+    })
+    .await?;
+
+    Audio::factory().titled("Studio audio").create().await?;
+    let mut published_audio = Audio::factory().titled("Published audio").create().await?;
+    update!(published_audio {
+        status: MediaStatus::Published
+    })
+    .await?;
+
+    Video::factory().titled("Studio video").create().await?;
+    let mut published_video = Video::factory().titled("Published video").create().await?;
+    update!(published_video {
+        status: MediaStatus::Published
+    })
+    .await?;
+
+    app.get("/superadmin/dashboard")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("stats.studio_books", 1)
+        .equals("stats.studio_manuscripts", 1)
+        .equals("stats.studio_audios", 1)
+        .equals("stats.studio_videos", 1)
+        .has_count("studioBooks", 1)
+        .equals("studioBooks.0.title", "Studio book")
+        .equals("studioManuscripts.meta.total", 1)
+        .equals("studioManuscripts.data.0.title", "Studio manuscript")
+        .equals("studioAudios.meta.total", 1)
+        .equals("studioAudios.data.0.title", "Studio audio")
+        .equals("studioVideos.meta.total", 1)
+        .equals("studioVideos.data.0.title", "Studio video");
 
     Ok(())
 }

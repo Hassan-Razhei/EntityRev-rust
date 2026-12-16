@@ -9,6 +9,33 @@ use crate::models::{
     MediaStatus, Publisher, Series, Tag, Topic, User, Video,
 };
 
+/// The book statuses that put an asset in the studio: every editorial status
+/// except the terminal published one.
+pub const STUDIO_BOOK_STATUSES: &[BookStatus] = &[
+    BookStatus::Draft,
+    BookStatus::Transcribed,
+    BookStatus::Verified,
+    BookStatus::Revised,
+    BookStatus::Curriculum,
+];
+
+/// The manuscript statuses that put an asset in the studio.
+pub const STUDIO_MANUSCRIPT_STATUSES: &[ManuscriptStatus] = &[
+    ManuscriptStatus::Draft,
+    ManuscriptStatus::Typeset,
+    ManuscriptStatus::Collated,
+    ManuscriptStatus::Edited,
+];
+
+/// The audio and video statuses that put an asset in the studio.
+pub const STUDIO_MEDIA_STATUSES: &[MediaStatus] = &[
+    MediaStatus::Draft,
+    MediaStatus::Transcribed,
+    MediaStatus::Verified,
+    MediaStatus::Revised,
+    MediaStatus::Curriculum,
+];
+
 /// The cockpit's flat KPI map, mirroring `DashboardStatsService::getStats`.
 pub async fn stats() -> laravel::Result<BTreeMap<String, i64>> {
     let mut stats = BTreeMap::new();
@@ -90,52 +117,31 @@ pub async fn stats() -> laravel::Result<BTreeMap<String, i64>> {
         &status_totals::<MediaStatus>("videos").await?,
     ));
 
-    let studio_books = [
-        BookStatus::Draft,
-        BookStatus::Transcribed,
-        BookStatus::Verified,
-        BookStatus::Revised,
-        BookStatus::Curriculum,
-    ];
-    let studio_manuscripts = [
-        ManuscriptStatus::Draft,
-        ManuscriptStatus::Typeset,
-        ManuscriptStatus::Collated,
-        ManuscriptStatus::Edited,
-    ];
-    let studio_media = [
-        MediaStatus::Draft,
-        MediaStatus::Transcribed,
-        MediaStatus::Verified,
-        MediaStatus::Revised,
-        MediaStatus::Curriculum,
-    ];
-
     stats.insert(
         "studio_books".to_owned(),
         Book::query()
-            .filter(Book::is_visible() & Book::status.is_in(studio_books))
+            .filter(Book::is_visible() & Book::status.is_in(STUDIO_BOOK_STATUSES))
             .count()
             .await? as i64,
     );
     stats.insert(
         "studio_manuscripts".to_owned(),
         Manuscript::query()
-            .filter(Manuscript::is_visible() & Manuscript::status.is_in(studio_manuscripts))
+            .filter(Manuscript::is_visible() & Manuscript::status.is_in(STUDIO_MANUSCRIPT_STATUSES))
             .count()
             .await? as i64,
     );
     stats.insert(
         "studio_audios".to_owned(),
         Audio::query()
-            .filter(Audio::is_visible() & Audio::status.is_in(studio_media))
+            .filter(Audio::is_visible() & Audio::status.is_in(STUDIO_MEDIA_STATUSES))
             .count()
             .await? as i64,
     );
     stats.insert(
         "studio_videos".to_owned(),
         Video::query()
-            .filter(Video::is_visible() & Video::status.is_in(studio_media))
+            .filter(Video::is_visible() & Video::status.is_in(STUDIO_MEDIA_STATUSES))
             .count()
             .await? as i64,
     );

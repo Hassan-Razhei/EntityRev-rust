@@ -91,6 +91,12 @@ pub struct Cockpit {
     pub versions: Vec<VersionRow>,
     #[serde(rename = "studioBooks")]
     pub studio_books: Vec<StudioBookRow>,
+    #[serde(rename = "studioManuscripts")]
+    pub studio_manuscripts: AssetPage<ManuscriptRow>,
+    #[serde(rename = "studioAudios")]
+    pub studio_audios: AssetPage<AudioRow>,
+    #[serde(rename = "studioVideos")]
+    pub studio_videos: AssetPage<VideoRow>,
     pub collections: Vec<CollectionRow>,
     pub series: Vec<SeriesRow>,
     pub topics: Vec<TopicRow>,
@@ -417,7 +423,10 @@ pub async fn cockpit(filters: CockpitFilters) -> laravel::Result<Cockpit> {
         categories: categories().await?,
         tags: tags().await?,
         versions: versions().await?,
-        studio_books: studio_books().await?,
+        studio_books: studio_books(&filters).await?,
+        studio_manuscripts: studio_manuscripts_page(&filters).await?,
+        studio_audios: studio_audios_page(&filters).await?,
+        studio_videos: studio_videos_page(&filters).await?,
         collections: collections().await?,
         series: series().await?,
         topics: topics().await?,
@@ -668,6 +677,19 @@ async fn manuscripts_page(filters: &CockpitFilters) -> laravel::Result<AssetPage
     Ok(AssetPage::from_paginator(page.map(manuscript_row)))
 }
 
+/// The studio's manuscript queue: the shared list pipeline narrowed to the
+/// statuses its counter counts.
+async fn studio_manuscripts_page(filters: &CockpitFilters) -> laravel::Result<AssetPage<ManuscriptRow>> {
+    let page = manuscripts(filters)
+        .filter(Manuscript::status.is_in(stats::STUDIO_MANUSCRIPT_STATUSES))
+        .with(Manuscript::authors)
+        .paginate(filters.page_size())
+        .page(filters.page_number())
+        .await?;
+
+    Ok(AssetPage::from_paginator(page.map(manuscript_row)))
+}
+
 async fn audios_page(filters: &CockpitFilters) -> laravel::Result<AssetPage<AudioRow>> {
     let page = audios(filters)
         .with(Audio::authors)
@@ -678,8 +700,32 @@ async fn audios_page(filters: &CockpitFilters) -> laravel::Result<AssetPage<Audi
     Ok(AssetPage::from_paginator(page.map(audio_row)))
 }
 
+/// The studio's audio queue, narrowed to the statuses its counter counts.
+async fn studio_audios_page(filters: &CockpitFilters) -> laravel::Result<AssetPage<AudioRow>> {
+    let page = audios(filters)
+        .filter(Audio::status.is_in(stats::STUDIO_MEDIA_STATUSES))
+        .with(Audio::authors)
+        .paginate(filters.page_size())
+        .page(filters.page_number())
+        .await?;
+
+    Ok(AssetPage::from_paginator(page.map(audio_row)))
+}
+
 async fn videos_page(filters: &CockpitFilters) -> laravel::Result<AssetPage<VideoRow>> {
     let page = videos(filters)
+        .with(Video::authors)
+        .paginate(filters.page_size())
+        .page(filters.page_number())
+        .await?;
+
+    Ok(AssetPage::from_paginator(page.map(video_row)))
+}
+
+/// The studio's video queue, narrowed to the statuses its counter counts.
+async fn studio_videos_page(filters: &CockpitFilters) -> laravel::Result<AssetPage<VideoRow>> {
+    let page = videos(filters)
+        .filter(Video::status.is_in(stats::STUDIO_MEDIA_STATUSES))
         .with(Video::authors)
         .paginate(filters.page_size())
         .page(filters.page_number())
@@ -1358,11 +1404,11 @@ async fn versions() -> laravel::Result<Vec<VersionRow>> {
         .collect())
 }
 
-async fn studio_books() -> laravel::Result<Vec<StudioBookRow>> {
-    Ok(Book::query()
-        .filter(Book::is_visible())
-        .order_by(Book::created_at.desc())
-        .order_by(Book::id.desc())
+/// The studio's book queue: the shared book list pipeline narrowed to the
+/// statuses its counter counts.
+async fn studio_books(filters: &CockpitFilters) -> laravel::Result<Vec<StudioBookRow>> {
+    Ok(books(filters)
+        .filter(Book::status.is_in(stats::STUDIO_BOOK_STATUSES))
         .limit(20)
         .get()
         .await?

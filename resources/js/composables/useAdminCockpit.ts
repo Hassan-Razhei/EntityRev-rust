@@ -276,6 +276,9 @@ export interface CockpitProps {
     tags: TagRow[];
     versions: VersionRow[];
     studioBooks: StudioBookRow[];
+    studioManuscripts: AssetPage<ManuscriptRow>;
+    studioAudios: AssetPage<AudioRow>;
+    studioVideos: AssetPage<VideoRow>;
     collections: CollectionRow[];
     series: SeriesRow[];
     topics: TopicRow[];
@@ -293,6 +296,9 @@ export type CockpitData = Partial<
         | 'publishers'
         | 'versions'
         | 'studioBooks'
+        | 'studioManuscripts'
+        | 'studioAudios'
+        | 'studioVideos'
         | 'collections'
         | 'series'
         | 'topics'
@@ -566,16 +572,14 @@ export function useAdminCockpit(data: CockpitData = {}): AdminCockpit {
 
     function getStudioItems(key: StudioType): StudioRow[] {
         switch (key) {
-            case 'studio-books': {
-                const studio = data.studioBooks ?? [];
-                return studio.length > 0 ? studio : rowsOf(data.books);
-            }
+            case 'studio-books':
+                return data.studioBooks ?? [];
             case 'studio-manuscripts':
-                return rowsOf(data.manuscripts);
+                return rowsOf(data.studioManuscripts);
             case 'studio-audios':
-                return rowsOf(data.audios);
+                return rowsOf(data.studioAudios);
             case 'studio-videos':
-                return rowsOf(data.videos);
+                return rowsOf(data.studioVideos);
             case 'versions':
                 return data.versions ?? [];
         }

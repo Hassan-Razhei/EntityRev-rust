@@ -113,17 +113,13 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 
+import { failureMessage, request, type CommandOutput } from '../../../composables/systemApi';
+
 interface CommandDefinition {
     command: string;
     label: string;
     description: string;
     destructive: boolean;
-}
-
-interface CommandOutput {
-    command: string;
-    label: string;
-    output: string;
 }
 
 interface LogEntry {
@@ -171,46 +167,6 @@ const selected = ref(commands[0].command);
 const running = ref(false);
 const entries = ref<LogEntry[]>([]);
 let nextId = 1;
-
-const csrfToken = (): string =>
-    decodeURIComponent(
-        document.cookie
-            .split('; ')
-            .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
-            ?.split('=')
-            .slice(1)
-            .join('=') ?? '',
-    );
-
-async function request<T>(url: string, method: string, body?: unknown): Promise<T> {
-    const response = await fetch(url, {
-        method,
-        headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            'X-XSRF-TOKEN': csrfToken(),
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    const data = response.status === 204 ? null : await response.json().catch(() => null);
-
-    if (!response.ok) {
-        throw data ?? { message: 'تعذر إكمال الطلب.' };
-    }
-
-    return data as T;
-}
-
-function failureMessage(reason: unknown): string {
-    if (reason && typeof reason === 'object') {
-        const errors = (reason as { errors?: Record<string, string[]> }).errors;
-        if (errors) return Object.values(errors).flat().join(' ');
-        const message = (reason as { message?: string }).message;
-        if (message) return message;
-    }
-
-    return 'تعذر إكمال الطلب.';
-}
 
 async function run(): Promise<void> {
     if (running.value) return;
