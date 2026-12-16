@@ -19,6 +19,7 @@ pub mod search;
 pub mod series;
 pub mod shelves;
 pub mod studio;
+pub mod system;
 pub mod tags;
 pub mod topics;
 pub mod videos;

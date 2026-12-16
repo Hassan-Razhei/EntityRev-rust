@@ -1,0 +1,644 @@
+import { computed, getCurrentInstance, onMounted, onUnmounted, ref, type ComputedRef, type Ref } from 'vue';
+
+// ─── Backend contract ────────────────────────────────────────────────────────
+// These interfaces mirror the serialized structs in
+// src/actions/dashboard/cockpit.rs and src/actions/dashboard/stats.rs.
+
+export interface PageMeta {
+    total: number;
+    per_page: number;
+    current_page: number;
+    last_page: number;
+    from: number | null;
+    to: number | null;
+}
+
+export interface AssetPage<T> {
+    data: T[];
+    meta: PageMeta;
+}
+
+export interface BookRow {
+    id: string;
+    serial: string;
+    title: string;
+    slug: string;
+    author: string;
+    author_slug: string;
+    isbn: string;
+    status: string;
+    description: string;
+    has_cover: boolean;
+    has_file: boolean;
+    created_at_human: string;
+    reader_url: string;
+    studio_url: string;
+    edit_url: string;
+}
+
+export interface ManuscriptRow {
+    id: string;
+    serial: string;
+    code: string;
+    title: string;
+    original_title: string;
+    slug: string;
+    author: string;
+    scribe: string;
+    copyist: string;
+    copy_date: string;
+    century: string;
+    parts_count: string;
+    dimensions: string;
+    lines_count: string;
+    script_type: string;
+    source_library: string;
+    shelf_number: string;
+    condition: string;
+    status: string;
+    notes: string;
+    description: string;
+    files: string;
+    has_cover: boolean;
+    has_file: boolean;
+    created_at_human: string;
+    reader_url: string;
+    studio_url: string;
+    edit_url: string;
+}
+
+export interface AudioRow {
+    id: string;
+    serial: string;
+    code: string;
+    title: string;
+    slug: string;
+    author: string;
+    duration: string;
+    format: string;
+    bitrate: string;
+    sample_rate: string;
+    file_size: string;
+    status: string;
+    description: string;
+    files: string;
+    created_at_human: string;
+    player_url: string;
+    studio_url: string;
+    edit_url: string;
+}
+
+export interface VideoRow {
+    id: string;
+    serial: string;
+    code: string;
+    title: string;
+    slug: string;
+    author: string;
+    duration: string;
+    format: string;
+    file_size: string;
+    status: string;
+    description: string;
+    files: string;
+    created_at_human: string;
+    player_url: string;
+    studio_url: string;
+    edit_url: string;
+}
+
+export interface AuthorRow {
+    id: string;
+    serial: string;
+    name: string;
+    slug: string;
+    century_lived: string;
+    lifespan: string;
+    original_region: string;
+    madhab: string;
+    works_count: string;
+    books_count: number;
+    bio: string;
+    tag: string;
+    profile_url: string;
+    edit_url: string;
+}
+
+export interface PublisherRow {
+    id: string;
+    serial: string;
+    name: string;
+    slug: string;
+    country: string;
+    established_year: string;
+    publications_count: string;
+    status: string;
+    description: string;
+    profile_url: string;
+    edit_url: string;
+}
+
+export interface DeletedRow {
+    id: string;
+    title: string;
+    type_label: string;
+    type_chip: string;
+    deleted_at_human: string;
+    days_remaining: string;
+    restore_url: string;
+}
+
+export interface CategoryRow {
+    id: string;
+    serial_number: number;
+    name: string;
+    slug: string;
+    books_count: number;
+}
+
+export interface TagRow {
+    id: string;
+    serial_number: number;
+    name: string;
+    slug: string;
+    books_count: number;
+}
+
+export interface VersionRow {
+    id: string;
+    title: string;
+    edition_number: number;
+    versionable_title: string;
+    versionable_type: string;
+    versionable_slug: string;
+    publisher_name: string;
+    format: string;
+    file_size_human: string;
+    created_at_human: string;
+}
+
+export interface StudioBookRow {
+    id: string;
+    serial_number: string;
+    title: string;
+    slug: string;
+    author: string;
+    current_node: string;
+    progress_percent: number;
+    editor_name: string;
+    updated_at_human: string;
+    studio_url: string;
+}
+
+export interface CollectionRow {
+    id: string;
+    name: string;
+    description: string;
+    is_public: boolean;
+    user_name: string;
+    entities_count: number;
+    show_url: string;
+    edit_url: string;
+    created_at_human: string;
+}
+
+export interface SeriesRow {
+    id: string;
+    title: string;
+    description: string;
+    order_column: number;
+    books_count: number;
+    show_url: string;
+    edit_url: string;
+    created_at_human: string;
+}
+
+export interface TopicRow {
+    id: string;
+    name: string;
+    slug: string;
+    books_count: number;
+}
+
+export interface RecentActivity {
+    id: string;
+    type: string;
+    activity_type: string;
+    description: string | null;
+    entity_title: string;
+    user_name: string;
+    user_avatar_char: string;
+    created_at: string;
+}
+
+export interface RecentUser {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+    created_at: string;
+}
+
+export interface StatusMetaEntry {
+    label: string;
+    color: string;
+    group: string;
+    weight: number;
+}
+
+export type StatusMeta = Record<string, StatusMetaEntry>;
+
+export interface AssetStatuses {
+    books: string[];
+    manuscripts: string[];
+    audios: string[];
+    videos: string[];
+}
+
+/** Flat KPI map: entity totals, `{asset}_{status}` counters and studio funnel counts. */
+export type CockpitStats = Record<string, number>;
+
+/** Every prop the AdminDashboard cockpit page receives. */
+export interface CockpitProps {
+    stats: CockpitStats;
+    statusMeta: StatusMeta;
+    assetStatuses: AssetStatuses;
+    recentActivities: RecentActivity[];
+    recentUsers: RecentUser[];
+    books: AssetPage<BookRow>;
+    manuscripts: AssetPage<ManuscriptRow>;
+    audios: AssetPage<AudioRow>;
+    videos: AssetPage<VideoRow>;
+    authors: AssetPage<AuthorRow>;
+    publishers: AssetPage<PublisherRow>;
+    deletions: DeletedRow[];
+    categories: CategoryRow[];
+    tags: TagRow[];
+    versions: VersionRow[];
+    studioBooks: StudioBookRow[];
+    collections: CollectionRow[];
+    series: SeriesRow[];
+    topics: TopicRow[];
+}
+
+/** The subset of the cockpit props the data resolvers read. */
+export type CockpitData = Partial<
+    Pick<
+        CockpitProps,
+        | 'books'
+        | 'manuscripts'
+        | 'audios'
+        | 'videos'
+        | 'authors'
+        | 'publishers'
+        | 'versions'
+        | 'studioBooks'
+        | 'collections'
+        | 'series'
+        | 'topics'
+        | 'tags'
+        | 'categories'
+    >
+>;
+
+// ─── Shared list readers ────────────────────────────────────────────────────
+
+/** The rows of a paginated asset, tolerating both the new envelope and a bare array. */
+export function rowsOf<T>(asset: AssetPage<T> | T[] | null | undefined): T[] {
+    if (Array.isArray(asset)) return asset;
+    if (asset && Array.isArray(asset.data)) return asset.data;
+    return [];
+}
+
+/** The pagination metadata of an asset, with a safe fallback for bare arrays. */
+export function metaOf<T>(asset: AssetPage<T> | T[] | null | undefined): PageMeta {
+    if (asset && !Array.isArray(asset) && asset.meta) return asset.meta;
+
+    const total = Array.isArray(asset) ? asset.length : 0;
+
+    return {
+        total,
+        per_page: 25,
+        current_page: 1,
+        last_page: 1,
+        from: total > 0 ? 1 : null,
+        to: total > 0 ? total : null,
+    };
+}
+
+// ─── View catalog ──────────────────────────────────────────────────────────
+
+export interface ViewCatalogEntry {
+    title: string;
+    group: string;
+}
+
+export const viewCatalog = {
+    books: { title: 'الكتب', group: 'المكتبة' },
+    manuscripts: { title: 'المخطوطات', group: 'المكتبة' },
+    audios: { title: 'الصوتيات', group: 'المكتبة' },
+    videos: { title: 'المرئيات', group: 'المكتبة' },
+    authors: { title: 'المؤلفون', group: 'الأشخاص' },
+    publishers: { title: 'الناشرون', group: 'الأشخاص' },
+    categories: { title: 'التصنيفات', group: 'التنظيم' },
+    tags: { title: 'الأوسمة', group: 'التنظيم' },
+    collections: { title: 'المجموعات', group: 'التنظيم' },
+    series: { title: 'السلاسل', group: 'التنظيم' },
+    topics: { title: 'الموضوعات', group: 'التنظيم' },
+    'studio-books': { title: 'الكتب', group: 'الاستوديو' },
+    'studio-manuscripts': { title: 'المخطوطات', group: 'الاستوديو' },
+    'studio-audios': { title: 'الصوتيات', group: 'الاستوديو' },
+    'studio-videos': { title: 'المرئيات', group: 'الاستوديو' },
+    versions: { title: 'الإصدارات', group: 'الاستوديو' },
+    stats: { title: 'الإحصائيات', group: 'النظام' },
+    ops: { title: 'العمليات', group: 'النظام' },
+    users: { title: 'المستخدمون', group: 'النظام' },
+    activities: { title: 'النشاطات', group: 'النظام' },
+    deletions: { title: 'المهملات', group: 'النظام' },
+    commands: { title: 'الأوامر', group: 'النظام' },
+} as const satisfies Record<string, ViewCatalogEntry>;
+
+export type ViewKey = keyof typeof viewCatalog;
+
+export interface ViewGroup {
+    id: string;
+    label: string;
+    icon: string;
+    keys: ViewKey[];
+}
+
+const groupDefinitions = [
+    { id: 'library', label: 'المكتبة', icon: '📚' },
+    { id: 'people', label: 'الأشخاص', icon: '👥' },
+    { id: 'taxonomy', label: 'التنظيم', icon: '🏷️' },
+    { id: 'studio', label: 'الاستوديو', icon: '✍️' },
+    { id: 'system', label: 'النظام', icon: '👑' },
+] as const;
+
+/** The sidebar groups, in display order, derived from the catalog. */
+export const viewGroups: ViewGroup[] = groupDefinitions.map((group) => ({
+    ...group,
+    keys: (Object.keys(viewCatalog) as ViewKey[]).filter((key) => viewCatalog[key].group === group.label),
+}));
+
+export const libraryViewKeys = ['books', 'manuscripts', 'audios', 'videos'] as const;
+export const peopleViewKeys = ['authors', 'publishers'] as const;
+export const taxonomyViewKeys = ['collections', 'series', 'topics', 'tags', 'categories'] as const;
+export const studioViewKeys = [
+    'studio-books',
+    'studio-manuscripts',
+    'studio-audios',
+    'studio-videos',
+    'versions',
+] as const;
+export const systemViewKeys = ['users', 'deletions', 'activities'] as const;
+
+export type LibraryType = (typeof libraryViewKeys)[number];
+export type PeopleType = (typeof peopleViewKeys)[number];
+export type TaxonomyType = (typeof taxonomyViewKeys)[number];
+export type StudioType = (typeof studioViewKeys)[number];
+export type SystemType = (typeof systemViewKeys)[number];
+
+export type LibraryRow = BookRow | ManuscriptRow | AudioRow | VideoRow;
+export type PersonRow = AuthorRow | PublisherRow;
+export type TaxonomyRow = CollectionRow | SeriesRow | TopicRow | TagRow | CategoryRow;
+export type StudioRow = StudioBookRow | BookRow | ManuscriptRow | AudioRow | VideoRow | VersionRow;
+
+/**
+ * Resolve a location hash to a view key.
+ *
+ * Accepts the flat reference form (`#books`) and a grouped form
+ * (`#library/books`); anything unknown falls back to the stats overview.
+ */
+export function resolveViewKey(hash: string): ViewKey {
+    const raw = hash.replace(/^#/, '').trim();
+    if (!raw) return 'stats';
+    if (raw in viewCatalog) return raw as ViewKey;
+
+    const segment = raw.split('/').filter(Boolean).pop() ?? '';
+    if (segment in viewCatalog) return segment as ViewKey;
+
+    return 'stats';
+}
+
+// ─── Shared query string ───────────────────────────────────────────────────
+
+/** The shared query parameters of every cockpit list. */
+export interface CockpitFilters {
+    page: number;
+    per_page: number;
+    status: string | null;
+    search: string | null;
+    sort: string | null;
+    direction: 'asc' | 'desc' | null;
+    category: string | null;
+}
+
+/** Parse the cockpit query string out of an Inertia page URL. */
+export function parseCockpitQuery(url: string): CockpitFilters {
+    const query = url.split('#')[0].split('?')[1] ?? '';
+    const params = new URLSearchParams(query);
+    const page = Number.parseInt(params.get('page') ?? '', 10);
+    const perPage = Number.parseInt(params.get('per_page') ?? '', 10);
+    const direction = params.get('direction');
+
+    return {
+        page: Number.isFinite(page) && page > 0 ? page : 1,
+        per_page: Number.isFinite(perPage) && perPage > 0 ? perPage : 25,
+        status: params.get('status'),
+        search: params.get('search'),
+        sort: params.get('sort'),
+        direction: direction === 'asc' || direction === 'desc' ? direction : null,
+        category: params.get('category'),
+    };
+}
+
+// ─── Composable ───────────────────────────────────────────────────────────
+
+export interface AdminCockpit {
+    currentViewKey: Ref<ViewKey>;
+    currentGroupTitle: ComputedRef<string>;
+    currentViewTitle: ComputedRef<string>;
+    isSidebarCollapsed: Ref<boolean>;
+    isMobileNavOpen: Ref<boolean>;
+    collapsedGroups: Ref<Record<string, boolean>>;
+    allGroupsExpanded: ComputedRef<boolean>;
+    allGroupsCollapsed: ComputedRef<boolean>;
+    viewCatalog: typeof viewCatalog;
+    rowsOf: typeof rowsOf;
+    metaOf: typeof metaOf;
+    loadView: (viewKey: ViewKey) => void;
+    toggleSidebar: () => void;
+    toggleMobileNav: () => void;
+    closeMobileNav: () => void;
+    toggleGroup: (groupId: string) => void;
+    expandAllGroups: () => void;
+    collapseAllGroups: () => void;
+    getLibraryAsset: (key: LibraryType) => AssetPage<LibraryRow> | null;
+    getLibraryItems: (key: LibraryType) => LibraryRow[];
+    getPeopleAsset: (key: PeopleType) => AssetPage<PersonRow> | null;
+    getPeopleItems: (key: PeopleType) => PersonRow[];
+    getStudioItems: (key: StudioType) => StudioRow[];
+    getTaxonomyItems: (key: TaxonomyType) => TaxonomyRow[];
+}
+
+/**
+ * Cockpit state: hash routing, sidebar/accordion state and the sector data
+ * resolvers. Pure Vue, no DOM queries and no Inertia dependency.
+ */
+export function useAdminCockpit(data: CockpitData = {}): AdminCockpit {
+    const currentViewKey = ref<ViewKey>('stats');
+    const isSidebarCollapsed = ref(false);
+    const isMobileNavOpen = ref(false);
+    const collapsedGroups = ref<Record<string, boolean>>({});
+
+    const currentGroupTitle = computed(() => viewCatalog[currentViewKey.value].group);
+    const currentViewTitle = computed(() => viewCatalog[currentViewKey.value].title);
+
+    const allGroupsExpanded = computed(() => viewGroups.every((group) => !collapsedGroups.value[group.id]));
+    const allGroupsCollapsed = computed(() => viewGroups.every((group) => collapsedGroups.value[group.id]));
+
+    function loadView(viewKey: ViewKey): void {
+        const changed = currentViewKey.value !== viewKey;
+        currentViewKey.value = viewKey;
+        isMobileNavOpen.value = false;
+
+        if (typeof window === 'undefined') return;
+
+        if (window.location.hash !== `#${viewKey}`) {
+            window.history.replaceState(null, '', `#${viewKey}`);
+        }
+        if (changed && typeof window.scrollTo === 'function') {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    }
+
+    function toggleSidebar(): void {
+        if (typeof window === 'undefined') return;
+
+        if (window.matchMedia('(min-width: 1024px)').matches) {
+            isSidebarCollapsed.value = !isSidebarCollapsed.value;
+        } else {
+            isMobileNavOpen.value = !isMobileNavOpen.value;
+        }
+    }
+
+    function toggleMobileNav(): void {
+        isMobileNavOpen.value = !isMobileNavOpen.value;
+    }
+
+    function closeMobileNav(): void {
+        isMobileNavOpen.value = false;
+    }
+
+    function toggleGroup(groupId: string): void {
+        collapsedGroups.value = {
+            ...collapsedGroups.value,
+            [groupId]: !collapsedGroups.value[groupId],
+        };
+    }
+
+    function expandAllGroups(): void {
+        collapsedGroups.value = {};
+    }
+
+    function collapseAllGroups(): void {
+        collapsedGroups.value = Object.fromEntries(viewGroups.map((group) => [group.id, true]));
+    }
+
+    function getLibraryAsset(key: LibraryType): AssetPage<LibraryRow> | null {
+        return data[key] ?? null;
+    }
+
+    function getLibraryItems(key: LibraryType): LibraryRow[] {
+        const asset = getLibraryAsset(key);
+        return asset ? asset.data : [];
+    }
+
+    function getPeopleAsset(key: PeopleType): AssetPage<PersonRow> | null {
+        return data[key] ?? null;
+    }
+
+    function getPeopleItems(key: PeopleType): PersonRow[] {
+        const asset = getPeopleAsset(key);
+        return asset ? asset.data : [];
+    }
+
+    function getStudioItems(key: StudioType): StudioRow[] {
+        switch (key) {
+            case 'studio-books': {
+                const studio = data.studioBooks ?? [];
+                return studio.length > 0 ? studio : rowsOf(data.books);
+            }
+            case 'studio-manuscripts':
+                return rowsOf(data.manuscripts);
+            case 'studio-audios':
+                return rowsOf(data.audios);
+            case 'studio-videos':
+                return rowsOf(data.videos);
+            case 'versions':
+                return data.versions ?? [];
+        }
+    }
+
+    function getTaxonomyItems(key: TaxonomyType): TaxonomyRow[] {
+        switch (key) {
+            case 'collections':
+                return data.collections ?? [];
+            case 'series':
+                return data.series ?? [];
+            case 'topics':
+                return data.topics ?? [];
+            case 'tags':
+                return data.tags ?? [];
+            case 'categories':
+                return data.categories ?? [];
+        }
+    }
+
+    if (getCurrentInstance()) {
+        let hashListener: (() => void) | null = null;
+
+        onMounted(() => {
+            if (typeof window === 'undefined') return;
+
+            hashListener = (): void => loadView(resolveViewKey(window.location.hash));
+
+            loadView(resolveViewKey(window.location.hash));
+            window.addEventListener('hashchange', hashListener);
+        });
+
+        onUnmounted(() => {
+            if (typeof window === 'undefined' || !hashListener) return;
+            window.removeEventListener('hashchange', hashListener);
+            hashListener = null;
+        });
+    }
+
+    return {
+        currentViewKey,
+        currentGroupTitle,
+        currentViewTitle,
+        isSidebarCollapsed,
+        isMobileNavOpen,
+        collapsedGroups,
+        allGroupsExpanded,
+        allGroupsCollapsed,
+        viewCatalog,
+        rowsOf,
+        metaOf,
+        loadView,
+        toggleSidebar,
+        toggleMobileNav,
+        closeMobileNav,
+        toggleGroup,
+        expandAllGroups,
+        collapseAllGroups,
+        getLibraryAsset,
+        getLibraryItems,
+        getPeopleAsset,
+        getPeopleItems,
+        getStudioItems,
+        getTaxonomyItems,
+    };
+}

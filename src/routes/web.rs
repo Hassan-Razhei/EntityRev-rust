@@ -4,7 +4,7 @@ use laravel::routing::resource;
 
 use crate::http::handlers::{
     activities, audios, auth, authors, bookers, books, categories, collections, comments, dashboard, deletions,
-    languages, manuscripts, media, notes, publishers, search, series, shelves, studio, tags, topics, videos,
+    languages, manuscripts, media, notes, publishers, search, series, shelves, studio, system, tags, topics, videos,
 };
 use crate::http::middleware::{ensure_user_has_role, ensure_user_is_active};
 
@@ -101,6 +101,8 @@ pub fn routes(route: &mut Router) {
 
         route.middleware(ensure_user_has_role("super_admin")).group(|route| {
             route.get("/superadmin/dashboard", dashboard::admin);
+            route.post("/api/system/run-command", system::run_command);
+            route.post("/api/system/list-files", system::list_files);
         });
     });
 

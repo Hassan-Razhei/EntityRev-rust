@@ -50,7 +50,10 @@ import { computed } from 'vue';
 defineProps<{ title: string }>();
 
 interface SharedAuth {
-    user?: { can?: { access_studio?: boolean; view_audit_logs?: boolean } } | null;
+    user?: {
+        role?: string;
+        can?: { access_studio?: boolean; view_audit_logs?: boolean };
+    } | null;
 }
 
 const page = usePage<{ status?: string | null; auth?: SharedAuth }>();
@@ -76,6 +79,10 @@ const navigation = computed(() => {
         { href: '/comments', label: 'التعليقات' },
         { href: '/notes', label: 'الملاحظات' },
     ];
+
+    if (page.props.auth?.user?.role === 'super_admin') {
+        items.unshift({ href: '/superadmin/dashboard', label: 'قمرة القيادة' });
+    }
 
     if (page.props.auth?.user?.can?.access_studio) {
         items.splice(1, 0, { href: '/studio/resume', label: 'الاستوديو' });
