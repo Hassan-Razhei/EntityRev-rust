@@ -1,0 +1,284 @@
+// ─── Manuscript store ─────────────────────────────────────────────────────
+// Pinia-free port of the reference ManuscriptStore: the data and view state a
+// future Manuscripter/Reader screen needs. No UI is wired to it yet.
+
+import { computed, ref } from 'vue';
+
+import { createStore } from './store';
+
+export interface ManuscriptPageData {
+    id?: string;
+    _id?: string;
+    slug?: string;
+    image_url?: string;
+    metadata?: { image_url?: string; [key: string]: unknown };
+    [key: string]: unknown;
+}
+
+export interface ManuscriptVersionData {
+    id: string;
+    catalog_number?: string;
+    code?: string;
+    title?: string;
+    children?: ManuscriptPageData[];
+    file_path?: string;
+    cover_path?: string;
+    [key: string]: unknown;
+}
+
+export interface ManuscriptVersionEntry {
+    id: string;
+    name: string;
+    manuscript: ManuscriptVersionData;
+    pages: ManuscriptPageData[];
+}
+
+export type ManuscriptViewMode = 'list' | 'grid' | 'default';
+
+function createManuscriptStore() {
+    // Data
+    const manuscript = ref<ManuscriptVersionData | null>(null);
+    const siblings = ref<ManuscriptVersionData[]>([]);
+
+    // Navigation State
+    const shotNumber = ref(1);
+    const versionShots = ref<Record<string, number>>({});
+    const activeSlug = ref<string | null>(null);
+
+    // View State
+    const viewMode = ref<ManuscriptViewMode>('list');
+    const isCompareMode = ref(false);
+    const selectedVersionIds = ref<string[]>([]);
+    const panelWidths = ref<number[]>([]);
+
+    // Viewer State (Pan/Zoom)
+    const zoomLevel = ref(1.0);
+    const isPanning = ref(false);
+
+    // Responsive
+    const windowWidth = ref(1024);
+
+    // Getters
+
+    // Computed Versions List (Merges Main + Siblings)
+    const allVersions = computed<ManuscriptVersionEntry[]>(() => {
+        if (!manuscript.value) return [];
+
+        return [
+            {
+                id: manuscript.value.id,
+                name: manuscript.value.catalog_number || manuscript.value.code || 'الأصل',
+                manuscript: manuscript.value,
+                pages: manuscript.value.children || [],
+            },
+            ...(siblings.value || []).map((sibling) => ({
+                id: sibling.id,
+                name: sibling.catalog_number || sibling.code || sibling.title || 'نسخة أخرى',
+                manuscript: sibling,
+                pages: sibling.children || [],
+            })),
+        ];
+    });
+
+    // Filtered Versions for Display
+    const displayedVersions = computed(() =>
+        allVersions.value.filter((version) => selectedVersionIds.value.includes(version.id)),
+    );
+
+    // Max pages across selected versions
+    const totalPages = computed(() => {
+        if (displayedVersions.value.length === 0) return 0;
+
+        return Math.max(...displayedVersions.value.map((version) => version.pages.length));
+    });
+
+    // URL for the current shot of a specific version
+    const getPageUrl = (shotIndex: number, version: ManuscriptVersionEntry | null | undefined): string => {
+        if (!version || !version.pages || version.pages.length === 0) return '';
+        const page = version.pages[shotIndex - 1];
+        const rawUrl =
+            page?.image_url ||
+            page?.metadata?.image_url ||
+            version.manuscript?.file_path ||
+            version.manuscript?.cover_path ||
+            '';
+        if (!rawUrl) return '';
+        if (
+            rawUrl.startsWith('http://') ||
+            rawUrl.startsWith('https://') ||
+            rawUrl.startsWith('/') ||
+            rawUrl.startsWith('blob:')
+        ) {
+            return rawUrl;
+        }
+        return '/media/' + rawUrl;
+    };
+
+    const getVersionShot = (versionId: string): number => versionShots.value[versionId] || shotNumber.value;
+
+    // Actions
+
+    const reset = () => {
+        // Data
+        manuscript.value = null;
+        siblings.value = [];
+
+        // Navigation State
+        shotNumber.value = 1;
+        versionShots.value = {};
+        activeSlug.value = null;
+
+        // View State
+        viewMode.value = 'list';
+        isCompareMode.value = false;
+        selectedVersionIds.value = [];
+        panelWidths.value = [];
+
+        // Viewer State (Pan/Zoom)
+        zoomLevel.value = 1.0;
+        isPanning.value = false;
+        // windowWidth intentionally kept (responsive state, not per-entity)
+    };
+
+    const setResource = (
+        nextManuscript: ManuscriptVersionData | null,
+        nextSiblings: ManuscriptVersionData[] = [],
+        initialChildId: string | null = null,
+    ) => {
+        // Never leak navigation/view state from a previous entity
+        reset();
+
+        manuscript.value = nextManuscript;
+        siblings.value = nextSiblings;
+
+        // Initialize selection (Default to Main)
+        if (nextManuscript) {
+            selectedVersionIds.value = [nextManuscript.id];
+        }
+
+        const pages = allVersions.value[0]?.pages || [];
+        const pageIndex = initialChildId
+            ? pages.findIndex((page) => (page._id || page.id) === initialChildId || page.slug === initialChildId)
+            : -1;
+
+        // Deep links carry a content-node UUID; legacy callers may still pass a slug.
+        activeSlug.value = pageIndex !== -1 ? (pages[pageIndex]?.slug ?? initialChildId) : initialChildId;
+
+        if (pageIndex !== -1) {
+            shotNumber.value = pageIndex + 1;
+        }
+    };
+
+    const setShot = (number: number) => {
+        if (number < 1 || number > totalPages.value) return;
+        shotNumber.value = number;
+        // Sync all version shots to global shot number
+        versionShots.value = {};
+    };
+
+    const setVersionShot = (versionId: string, number: number | string) => {
+        const version = allVersions.value.find((entry) => entry.id === versionId);
+        const maxPages = version?.pages?.length || totalPages.value;
+        const parsed = parseInt(String(number), 10);
+        if (!isNaN(parsed) && parsed >= 1 && parsed <= maxPages) {
+            versionShots.value[versionId] = parsed;
+        }
+    };
+
+    const distributeWidths = () => {
+        const count = displayedVersions.value.length;
+        if (count > 0) {
+            panelWidths.value = Array.from({ length: count }, () => 100 / count);
+        }
+    };
+
+    // Toggle Version (Compare Mode Logic)
+    const toggleVersionSelection = (versionId: string) => {
+        if (!isCompareMode.value) {
+            // Single Mode: Direct switch
+            selectedVersionIds.value = [versionId];
+        } else {
+            // Compare Mode: Toggle
+            const index = selectedVersionIds.value.indexOf(versionId);
+            if (index === -1) {
+                selectedVersionIds.value.push(versionId);
+            } else if (selectedVersionIds.value.length > 1) {
+                // Prevent deselecting last one
+                selectedVersionIds.value.splice(index, 1);
+            }
+        }
+
+        // Reset widths distribution
+        distributeWidths();
+    };
+
+    const setCompareMode = (value: boolean) => {
+        isCompareMode.value = value;
+        if (!value) {
+            // Determine which version to keep (usually the first selected or main)
+            const toKeep = selectedVersionIds.value[0] || manuscript.value?.id;
+            selectedVersionIds.value = toKeep ? [toKeep] : [];
+        } else {
+            // Automatically select first 2 versions if only 1 was selected
+            if (selectedVersionIds.value.length <= 1 && allVersions.value.length > 1) {
+                selectedVersionIds.value = allVersions.value.slice(0, 2).map((entry) => entry.id);
+            }
+            // Automatically switch viewMode to 'list' so CompareView is immediately displayed
+            viewMode.value = 'list';
+            distributeWidths();
+        }
+    };
+
+    return createStore({
+        // Data
+        manuscript,
+        siblings,
+
+        // Navigation State
+        shotNumber,
+        versionShots,
+        activeSlug,
+
+        // View State
+        viewMode,
+        isCompareMode,
+        selectedVersionIds,
+        panelWidths,
+
+        // Viewer State
+        zoomLevel,
+        isPanning,
+
+        // Responsive
+        windowWidth,
+
+        // Getters
+        allVersions,
+        displayedVersions,
+        totalPages,
+        getPageUrl,
+        getVersionShot,
+
+        // Actions
+        reset,
+        setResource,
+        setShot,
+        setVersionShot,
+        toggleVersionSelection,
+        distributeWidths,
+        setCompareMode,
+    });
+}
+
+export type ManuscriptStore = ReturnType<typeof createManuscriptStore>;
+
+let manuscriptStore: ManuscriptStore | null = null;
+
+/** The single manuscript store shared by the reader screens. */
+export function useManuscriptStore(): ManuscriptStore {
+    if (!manuscriptStore) {
+        manuscriptStore = createManuscriptStore();
+    }
+
+    return manuscriptStore;
+}

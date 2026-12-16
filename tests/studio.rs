@@ -1,4 +1,4 @@
-use app::models::{Audio, Book, ContentNode, NodeRevision, StudioEntityType, User, UserRole};
+use app::models::{Audio, Book, ContentNode, NodeRevision, StudioEntityType, User, UserRole, Video};
 use laravel::http::client::Attachment;
 use laravel::model::{create, update};
 use laravel::storage;
@@ -174,6 +174,53 @@ async fn media_nodes_are_listed_in_recording_order(app: Application) -> laravel:
         .assert_inertia()
         .equals("nodes.0.title", "الأول زمنياً")
         .equals("nodes.1.title", "الثاني زمنياً");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn media_entities_expose_their_playback_urls(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+
+    let mut audio = Audio::factory().create().await?;
+    update!(audio {
+        stream_url: Some("https://cdn.example.com/audio/lecture.mp3".to_owned()),
+        file_path: Some("audio/lecture.mp3".to_owned()),
+    })
+    .await?;
+
+    app.get(studio_url("audio", &audio.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entity.stream_url", "https://cdn.example.com/audio/lecture.mp3")
+        .equals("entity.file_path", "audio/lecture.mp3");
+
+    let mut video = Video::factory().create().await?;
+    update!(video {
+        stream_url: Some("https://cdn.example.com/video/lecture.mp4".to_owned()),
+        file_path: Some("video/lecture.mp4".to_owned()),
+    })
+    .await?;
+
+    app.get(studio_url("video", &video.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entity.stream_url", "https://cdn.example.com/video/lecture.mp4")
+        .equals("entity.file_path", "video/lecture.mp4");
+
+    let book = Book::factory().create().await?;
+
+    app.get(studio_url("book", &book.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entity.stream_url", serde_json::Value::Null)
+        .equals("entity.file_path", serde_json::Value::Null);
 
     Ok(())
 }

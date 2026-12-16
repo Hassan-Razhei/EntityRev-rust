@@ -63,6 +63,24 @@ impl StudioEntity {
             Self::Book(_) | Self::Manuscript(_) => None,
         }
     }
+
+    /// The playback URL, for media entities only.
+    pub fn stream_url(&self) -> Option<&str> {
+        match self {
+            Self::Audio(audio) => audio.stream_url.as_deref(),
+            Self::Video(video) => video.stream_url.as_deref(),
+            Self::Book(_) | Self::Manuscript(_) => None,
+        }
+    }
+
+    /// The stored media file path, for media entities only.
+    pub fn file_path(&self) -> Option<&str> {
+        match self {
+            Self::Audio(audio) => audio.file_path.as_deref(),
+            Self::Video(video) => video.file_path.as_deref(),
+            Self::Book(_) | Self::Manuscript(_) => None,
+        }
+    }
 }
 
 /// The uniform entity shape the editor page receives.
@@ -75,6 +93,8 @@ pub struct StudioEntityProps {
     pub label: &'static str,
     pub is_media: bool,
     pub duration_ms: Option<i64>,
+    pub stream_url: Option<String>,
+    pub file_path: Option<String>,
 }
 
 impl From<&StudioEntity> for StudioEntityProps {
@@ -87,6 +107,8 @@ impl From<&StudioEntity> for StudioEntityProps {
             label: entity.entity_type().label(),
             is_media: entity.entity_type().is_media(),
             duration_ms: entity.duration_ms(),
+            stream_url: entity.stream_url().map(str::to_owned),
+            file_path: entity.file_path().map(str::to_owned),
         }
     }
 }
