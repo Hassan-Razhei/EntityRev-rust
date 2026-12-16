@@ -44,7 +44,7 @@ pub use media::{MediaStatus, TranscriptionStatus};
 pub use node_revision::{NodeRevision, NodeRevisionFactory};
 pub use note::{Note, NoteFactory, NoteHighlightColor, NotePolicy};
 pub use publisher::{Publisher, PublisherFactory};
-pub use relations::{BookableRole, InteractionEntity};
+pub use relations::{Bookable, BookableRole, InteractionEntity};
 pub use series::{Series, SeriesFactory};
 pub use shelf::{Shelf, ShelfFactory};
 pub use tag::{Tag, TagFactory};
