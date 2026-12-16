@@ -18,6 +18,8 @@ pub async fn create_segment(
     let start_ms = milliseconds(start_time.unwrap_or(0.0));
     let end_ms = end_time.map(milliseconds).unwrap_or(start_ms + 10_000);
     ensure_within_duration(&entity, start_ms)?;
+    ensure_within_duration(&entity, end_ms)?;
+    ensure_ordered(start_ms, end_ms)?;
 
     let nodes = nodes_for(&entity).await?;
     let order = nodes.iter().map(|node| node.order).max().unwrap_or(0) + 1;
@@ -49,6 +51,7 @@ pub async fn update_segment(
     entity_id: Uuid,
     title: Option<&str>,
     start_time: Option<f64>,
+    end_time: Option<f64>,
 ) -> laravel::Result<ContentNode> {
     let entity = media_entity(entity_type, entity_id).await?;
     let mut node = segment_node(id, entity.id()).await?;
@@ -59,12 +62,26 @@ pub async fn update_segment(
         update!(node { title }).await?;
     }
 
-    if let Some(start_time) = start_time {
-        let start_ms = milliseconds(start_time);
+    let start_ms = start_time.map(milliseconds).or(node.start_ms);
+    let end_ms = end_time.map(milliseconds).or(node.end_ms);
+
+    if let (Some(start_ms), Some(end_ms)) = (start_ms, end_ms) {
+        ensure_ordered(start_ms, end_ms)?;
+    }
+
+    if let Some(start_ms) = start_time.map(milliseconds) {
         ensure_within_duration(&entity, start_ms)?;
 
         if node.start_ms.is_none_or(|old| (old - start_ms).abs() > 100) {
             update!(node { start_ms }).await?;
+        }
+    }
+
+    if let Some(end_ms) = end_time.map(milliseconds) {
+        ensure_within_duration(&entity, end_ms)?;
+
+        if node.end_ms != Some(end_ms) {
+            update!(node { end_ms }).await?;
         }
     }
 
@@ -109,15 +126,23 @@ fn milliseconds(seconds: f64) -> i64 {
     (seconds.max(0.0) * 1000.0).round() as i64
 }
 
-fn ensure_within_duration(entity: &StudioEntity, start_ms: i64) -> laravel::Result<()> {
+fn ensure_within_duration(entity: &StudioEntity, time_ms: i64) -> laravel::Result<()> {
     if let Some(duration) = entity.duration_ms()
-        && start_ms > duration
+        && time_ms > duration
     {
         laravel::abort!(
             422,
             "تعذر الإضافة: الوقت المدخل يتجاوز مدة ملف الميديا ({} ثانية).",
             duration / 1000
         );
+    }
+
+    Ok(())
+}
+
+fn ensure_ordered(start_ms: i64, end_ms: i64) -> laravel::Result<()> {
+    if end_ms < start_ms {
+        laravel::abort!(422, "وقت نهاية المقطع يجب ألا يسبق وقت بدايته.");
     }
 
     Ok(())

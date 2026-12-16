@@ -1,3 +1,4 @@
+use laravel::db::Condition;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
@@ -28,6 +29,18 @@ pub struct NodeRevision {
     pub reason: Option<String>,
     pub created_by: Option<Uuid>,
     pub created_at: Timestamp,
+}
+
+impl NodeRevision {
+    /// The `node_type` every content-node milestone carries.
+    pub const CONTENT_NODE_TYPE: &'static str = "content_node";
+
+    /// Revisions written by the studio's content-node saves.
+    ///
+    /// Earlier rows used the column default, so an empty type still counts as content.
+    pub fn is_content_revision() -> Condition {
+        NodeRevision::node_type.eq(Self::CONTENT_NODE_TYPE) | NodeRevision::node_type.eq("")
+    }
 }
 
 #[factory(NodeRevision)]

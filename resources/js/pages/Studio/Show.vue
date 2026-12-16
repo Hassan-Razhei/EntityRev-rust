@@ -131,10 +131,10 @@
                         <h2 class="mb-3 text-sm font-black text-white">مقطع جديد</h2>
 
                         <form class="space-y-3" @submit.prevent="addSegment">
-                            <input v-model="segmentTitle" class="studio-field" placeholder="عنوان المقطع" required />
+                            <input v-model="newSegmentTitle" class="studio-field" placeholder="عنوان المقطع" required />
                             <div class="grid grid-cols-2 gap-2">
                                 <input
-                                    v-model="segmentStart"
+                                    v-model="newSegmentStart"
                                     class="studio-field"
                                     type="number"
                                     min="0"
@@ -142,7 +142,7 @@
                                     placeholder="البداية"
                                 />
                                 <input
-                                    v-model="segmentEnd"
+                                    v-model="newSegmentEnd"
                                     class="studio-field"
                                     type="number"
                                     min="0"
@@ -174,7 +174,7 @@
                                 </select>
                                 <button
                                     type="button"
-                                    :disabled="busy || lockState !== 'held'"
+                                    :disabled="busy || !canSave"
                                     class="rounded-xl border border-emerald-500/20 px-5 py-2.5 text-emerald-400 transition hover:border-emerald-500/50 disabled:opacity-40"
                                     @click="save"
                                 >
@@ -202,16 +202,24 @@
 
                         <div
                             v-if="entity.is_media && content_node"
-                            class="mt-4 grid gap-3 rounded-xl border border-white/5 bg-black/20 p-4 sm:grid-cols-3"
+                            class="mt-4 grid gap-3 rounded-xl border border-white/5 bg-black/20 p-4 sm:grid-cols-4"
                         >
-                            <input v-model="segmentTitle" class="studio-field" placeholder="عنوان المقطع" />
+                            <input v-model="editSegmentTitle" class="studio-field" placeholder="عنوان المقطع" />
                             <input
-                                v-model="segmentStart"
+                                v-model="editSegmentStart"
                                 class="studio-field"
                                 type="number"
                                 min="0"
                                 step="0.1"
                                 placeholder="البداية"
+                            />
+                            <input
+                                v-model="editSegmentEnd"
+                                class="studio-field"
+                                type="number"
+                                min="0"
+                                step="0.1"
+                                placeholder="النهاية"
                             />
                             <div class="flex gap-2">
                                 <button
@@ -373,16 +381,33 @@ const newNodeTitle = ref('');
 const newNodeParent = ref('');
 const newNodeTime = ref('');
 
-const segmentTitle = ref(props.content_node?.title ?? '');
-const segmentStart = ref(props.content_node?.start_ms != null ? String(props.content_node.start_ms / 1000) : '');
-const segmentEnd = ref(props.content_node?.end_ms != null ? String(props.content_node.end_ms / 1000) : '');
+const newSegmentTitle = ref('');
+const newSegmentStart = ref('');
+const newSegmentEnd = ref('');
 
-const lockToken = ref<string | null>(null);
-const documentLockToken = ref<string | null>(null);
-const lockExpiresAt = ref<string | null>(null);
-const lockState = ref<'idle' | 'held' | 'conflict' | 'lost'>('idle');
+const editSegmentTitle = ref(props.content_node?.title ?? '');
+const editSegmentStart = ref(props.content_node?.start_ms != null ? String(props.content_node.start_ms / 1000) : '');
+const editSegmentEnd = ref(props.content_node?.end_ms != null ? String(props.content_node.end_ms / 1000) : '');
+
+interface LockTarget {
+    kind: 'node' | 'document';
+    nodeId?: string;
+    entityType?: string;
+    entityId?: string;
+}
+
+interface LockLease extends LockTarget {
+    token: string;
+    expiresAt: string | null;
+}
+
+const lock = ref<LockLease | null>(null);
+const lockState = ref<'idle' | 'acquiring' | 'held' | 'conflict' | 'lost'>('idle');
+const heartbeatInterval = ref(30);
+const lockExpiresAt = computed(() => lock.value?.expiresAt ?? null);
 
 let heartbeatTimer: ReturnType<typeof setInterval> | undefined;
+let lockGeneration = 0;
 
 const activeChildId = computed(() => props.active_child_id);
 const entityUrl = computed(() => {
@@ -404,6 +429,8 @@ const lockLabel = computed(() => {
             return 'العقدة محجوزة لمستخدم آخر';
         case 'lost':
             return 'انتهت صلاحية القفل';
+        case 'idle':
+            return 'لا يوجد قفل نشط';
         default:
             return 'جارٍ حجز القفل…';
     }
@@ -431,9 +458,9 @@ watch(
     () => props.content_node,
     (node) => {
         nodeTitle.value = node?.title ?? '';
-        segmentTitle.value = node?.title ?? '';
-        segmentStart.value = node?.start_ms != null ? String(node.start_ms / 1000) : '';
-        segmentEnd.value = node?.end_ms != null ? String(node.end_ms / 1000) : '';
+        editSegmentTitle.value = node?.title ?? '';
+        editSegmentStart.value = node?.start_ms != null ? String(node.start_ms / 1000) : '';
+        editSegmentEnd.value = node?.end_ms != null ? String(node.end_ms / 1000) : '';
     },
 );
 
@@ -447,7 +474,7 @@ const csrfToken = () =>
             .join('=') ?? '',
     );
 
-async function request(url: string, method: string, body?: unknown): Promise<any> {
+async function request(url: string, method: string, body?: unknown, keepalive = false): Promise<any> {
     const response = await fetch(url, {
         method,
         headers: {
@@ -456,11 +483,15 @@ async function request(url: string, method: string, body?: unknown): Promise<any
             'X-XSRF-TOKEN': csrfToken(),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
+        keepalive,
     });
     const data = response.status === 204 ? null : await response.json().catch(() => null);
 
     if (!response.ok) {
-        throw data ?? { message: 'تعذر إكمال الطلب.' };
+        const failure: any = data ?? { message: 'تعذر إكمال الطلب.' };
+        failure.status = response.status;
+
+        throw failure;
     }
 
     return data;
@@ -474,66 +505,156 @@ function failureMessage(reason: any): string {
     return reason?.message ?? 'تعذر إكمال الطلب.';
 }
 
-const scopeUrl = computed(() =>
-    props.is_full_view
-        ? `/api/document-locks/${props.entity.entity_type}/${props.entity.id}`
-        : `/api/studio/locks/${activeChildId.value}`,
+/** The lock this screen needs right now: the focused node, or the whole document. */
+function lockTarget(): LockTarget | null {
+    if (props.is_full_view) {
+        return { kind: 'document', entityType: props.entity.entity_type, entityId: props.entity.id };
+    }
+
+    return activeChildId.value ? { kind: 'node', nodeId: activeChildId.value } : null;
+}
+
+/** Changes whenever the editor moves to another node or switches between views. */
+const lockTargetKey = computed(() => {
+    const target = lockTarget();
+
+    if (!target) return '';
+    if (target.kind === 'document') return `document:${target.entityType}:${target.entityId}`;
+
+    return `node:${target.nodeId}`;
+});
+
+const nodeLockToken = computed(() =>
+    lock.value?.kind === 'node' && lock.value.nodeId === activeChildId.value ? lock.value.token : null,
+);
+const documentLockToken = computed(() => (lock.value?.kind === 'document' ? lock.value.token : null));
+const canSave = computed(() =>
+    props.is_full_view ? lockState.value === 'held' && !!documentLockToken.value : lockState.value === 'held' && !!nodeLockToken.value,
 );
 
+function leaseUrl(lease: LockTarget): string {
+    return lease.kind === 'document'
+        ? `/api/document-locks/${lease.entityType}/${lease.entityId}`
+        : `/api/studio/locks/${lease.nodeId}`;
+}
+
+function stopHeartbeat() {
+    if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = undefined;
+    }
+}
+
+function startHeartbeat(seconds: number) {
+    stopHeartbeat();
+    heartbeatInterval.value = seconds > 0 ? seconds : 30;
+    heartbeatTimer = setInterval(() => void heartbeat(), heartbeatInterval.value * 1000);
+}
+
+async function releaseLease(target: LockTarget, token: string, keepalive = false) {
+    try {
+        await request(leaseUrl(target), 'DELETE', { lock_token: token }, keepalive);
+    } catch {
+        // The lease expires on its own; nothing else to do.
+    }
+}
+
+async function releaseLock(keepalive = false) {
+    const lease = lock.value;
+
+    lockGeneration += 1;
+    lock.value = null;
+    lockState.value = 'idle';
+    stopHeartbeat();
+
+    if (lease) {
+        await releaseLease(lease, lease.token, keepalive);
+    }
+}
+
 async function acquireLock() {
-    await releaseLock();
+    const generation = ++lockGeneration;
+    const previous = lock.value;
+
+    lock.value = null;
+    stopHeartbeat();
+
+    if (previous) {
+        await releaseLease(previous, previous.token);
+        if (generation !== lockGeneration) return;
+    }
+
+    const target = lockTarget();
+    if (!target) {
+        lockState.value = 'idle';
+
+        return;
+    }
+
+    lockState.value = 'acquiring';
 
     try {
-        const data = props.is_full_view
-            ? await request('/api/document-locks', 'POST', {
-                  entity_type: props.entity.entity_type,
-                  entity_id: props.entity.id,
-              })
-            : await request('/api/studio/locks', 'POST', { node_id: activeChildId.value });
+        const data =
+            target.kind === 'document'
+                ? await request('/api/document-locks', 'POST', {
+                      entity_type: target.entityType,
+                      entity_id: target.entityId,
+                  })
+                : await request('/api/studio/locks', 'POST', { node_id: target.nodeId });
 
-        if (props.is_full_view) {
-            documentLockToken.value = data.lock_token;
-        } else {
-            lockToken.value = data.lock_token;
+        if (generation !== lockGeneration) {
+            // The editor moved on while the request was in flight; hand the lease back.
+            await releaseLease(target, data.lock_token);
+
+            return;
         }
-        lockExpiresAt.value = data.expires_at;
+
+        lock.value = { ...target, token: data.lock_token, expiresAt: data.expires_at ?? null };
         lockState.value = 'held';
         error.value = '';
+        startHeartbeat(Number(data.heartbeat_interval) || 30);
     } catch (reason: any) {
+        if (generation !== lockGeneration) return;
+
         lockState.value = 'conflict';
         error.value = failureMessage(reason);
     }
 }
 
-async function releaseLock() {
-    const token = props.is_full_view ? documentLockToken.value : lockToken.value;
-    if (!token) return;
-
-    try {
-        await request(scopeUrl.value, 'DELETE', { lock_token: token });
-    } catch {
-        // The lease expires on its own; nothing else to do.
-    }
-
-    lockToken.value = null;
-    documentLockToken.value = null;
-    lockExpiresAt.value = null;
-    lockState.value = 'idle';
-}
-
 async function heartbeat() {
-    const token = props.is_full_view ? documentLockToken.value : lockToken.value;
-    if (!token) return;
+    const lease = lock.value;
+    if (!lease) return;
+
+    const generation = lockGeneration;
 
     try {
-        const data = await request(`${scopeUrl.value}/heartbeat`, 'POST', { lock_token: token });
-        lockExpiresAt.value = data.expires_at;
+        const data = await request(`${leaseUrl(lease)}/heartbeat`, 'POST', { lock_token: lease.token });
+
+        if (generation !== lockGeneration || lock.value !== lease) return;
+
+        lease.token = data?.lock_token ?? lease.token;
+        lease.expiresAt = data?.expires_at ?? lease.expiresAt;
         lockState.value = 'held';
+
+        const next = Number(data?.heartbeat_interval);
+        if (next > 0 && next !== heartbeatInterval.value) {
+            startHeartbeat(next);
+        }
     } catch (reason: any) {
-        lockState.value = 'lost';
+        if (generation !== lockGeneration || lock.value !== lease) return;
+
+        lock.value = null;
+        lockState.value = reason?.status === 423 ? 'conflict' : 'lost';
         error.value = failureMessage(reason);
+        stopHeartbeat();
     }
 }
+
+watch(lockTargetKey, (key, previous) => {
+    if (key !== previous) {
+        void acquireLock();
+    }
+});
 
 async function save() {
     busy.value = true;
@@ -547,7 +668,7 @@ async function save() {
             title: props.is_full_view ? undefined : nodeTitle.value,
             summary: summary.value || undefined,
             save_mode: saveMode.value,
-            lock_token: props.is_full_view ? undefined : lockToken.value,
+            lock_token: props.is_full_view ? undefined : nodeLockToken.value,
             document_lock_token: props.is_full_view ? documentLockToken.value : undefined,
             base_content_hashes: props.is_full_view
                 ? Object.fromEntries(props.nodes.map((node) => [node.id, node.content_hash]))
@@ -598,9 +719,9 @@ async function addSegment() {
         await request('/api/segments', 'POST', {
             entity_id: props.entity.id,
             entity_type: props.entity.entity_type,
-            title: segmentTitle.value,
-            start_time: Number(segmentStart.value || 0),
-            end_time: segmentEnd.value === '' ? undefined : Number(segmentEnd.value),
+            title: newSegmentTitle.value,
+            start_time: Number(newSegmentStart.value || 0),
+            end_time: newSegmentEnd.value === '' ? undefined : Number(newSegmentEnd.value),
         });
         message.value = 'تم إنشاء المقطع.';
         router.reload();
@@ -621,8 +742,9 @@ async function updateSegment() {
         await request(`/api/segments/${props.content_node.id}`, 'PUT', {
             entity_id: props.entity.id,
             entity_type: props.entity.entity_type,
-            title: segmentTitle.value,
-            start_time: Number(segmentStart.value || 0),
+            title: editSegmentTitle.value,
+            start_time: editSegmentStart.value === '' ? undefined : Number(editSegmentStart.value),
+            end_time: editSegmentEnd.value === '' ? undefined : Number(editSegmentEnd.value),
         });
         message.value = 'تم تحديث المقطع.';
         router.reload();
@@ -678,7 +800,7 @@ async function restoreVersion(versionNumber: number) {
         await request(
             `/studio/${props.entity.entity_type}/${props.entity.slug}/${props.content_node.id}/versions/${versionNumber}/restore`,
             'POST',
-            { lock_token: lockToken.value },
+            { lock_token: nodeLockToken.value },
         );
         message.value = `تم استرجاع الإصدار ${versionNumber}.`;
         router.reload();
@@ -691,12 +813,11 @@ async function restoreVersion(versionNumber: number) {
 
 onMounted(() => {
     void acquireLock();
-    heartbeatTimer = setInterval(() => void heartbeat(), 30_000);
 });
 
 onBeforeUnmount(() => {
-    if (heartbeatTimer) clearInterval(heartbeatTimer);
-    void releaseLock();
+    stopHeartbeat();
+    void releaseLock(true);
 });
 </script>
 

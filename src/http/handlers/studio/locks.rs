@@ -88,6 +88,10 @@ pub async fn heartbeat_document_lock(
 ) -> laravel::Result<Response> {
     let (entity_type, entity_id) = document_scope(&entity_type, &entity_id)?;
 
+    if resolve_entity_by_id(entity_type, entity_id).await?.is_none() {
+        laravel::abort!(404, "الكيان المطلوب غير موجود.");
+    }
+
     match locks::heartbeat_document_lock(entity_type, entity_id, user.id, &input.lock_token).await {
         Ok(payload) => Ok(Json(payload).into_response()),
         Err(LockFailure::Conflict(conflict)) => Ok(lock_conflict(conflict)),

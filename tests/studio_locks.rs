@@ -1,6 +1,8 @@
-use app::models::{Book, ContentNode, StudioEntityType, User, UserRole};
+use app::actions::studio::locks::cleanup_expired_locks;
+use app::models::{Book, ContentNode, DocumentLock, StudioEntityType, StudioLock, User, UserRole};
+use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::time::ToSpan;
+use laravel::time::{Dates, ToSpan};
 
 async fn node() -> laravel::Result<(User, ContentNode)> {
     let user = User::factory().with_role(UserRole::Editor).create().await?;
@@ -194,6 +196,66 @@ async fn locks_are_closed_to_non_studio_roles(app: Application) -> laravel::Resu
         .json(json!({ "node_id": node.id }))
         .await
         .assert_status(403);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_document_heartbeat_requires_a_real_entity(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+
+    app.post(format!("/api/document-locks/book/{}/heartbeat", laravel::str::uuid()))
+        .acting_as(&user)
+        .json(json!({ "lock_token": "whatever" }))
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn expired_locks_are_cleaned_up(_app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .create()
+        .await?;
+
+    create!(StudioLock {
+        node_id: node.id,
+        user_id: user.id,
+        lock_token: laravel::str::random(64),
+        expires_at: laravel::now().minus(1.minutes()),
+    })
+    .await?;
+    create!(DocumentLock {
+        entity_type: StudioEntityType::Book,
+        entity_id: book.id,
+        user_id: user.id,
+        lock_token: laravel::str::random(64),
+        expires_at: laravel::now().minus(1.minutes()),
+    })
+    .await?;
+
+    let (node_locks, document_locks) = cleanup_expired_locks().await?;
+
+    assert!(node_locks >= 1);
+    assert_eq!(document_locks, 1);
+    assert!(
+        StudioLock::query()
+            .filter(StudioLock::node_id.eq(node.id))
+            .first()
+            .await?
+            .is_none()
+    );
+    assert!(
+        DocumentLock::query()
+            .filter(DocumentLock::entity_id.eq(book.id))
+            .first()
+            .await?
+            .is_none()
+    );
 
     Ok(())
 }

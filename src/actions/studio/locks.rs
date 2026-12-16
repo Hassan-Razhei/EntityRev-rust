@@ -400,6 +400,21 @@ pub async fn assert_document_lock(
     }
 }
 
+/// Delete expired locks and node locks whose holder no longer exists.
+///
+/// Returns the deleted node and document lock counts.
+pub async fn cleanup_expired_locks() -> laravel::Result<(i64, u64)> {
+    let node_locks: Option<i64> = db::query!("SELECT cleanup_orphaned_locks() AS deleted_count")
+        .scalar()
+        .await?;
+    let document_locks = DocumentLock::query()
+        .filter(DocumentLock::is_expired())
+        .delete()
+        .await?;
+
+    Ok((node_locks.unwrap_or_default(), document_locks))
+}
+
 fn document_payload(
     lock: &DocumentLock,
     expires_at: laravel::time::ZonedDateTime,

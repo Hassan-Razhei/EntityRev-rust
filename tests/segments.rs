@@ -149,3 +149,54 @@ async fn only_studio_roles_may_touch_segments(app: Application) -> laravel::Resu
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_segments_end_time_is_updated_and_must_follow_its_start(app: Application) -> laravel::Result<()> {
+    let (user, audio) = editor_and_audio().await?;
+
+    let created = app
+        .post("/api/segments")
+        .acting_as(&user)
+        .json(json!({
+            "entity_id": audio.id,
+            "entity_type": "audio",
+            "title": "مقطع",
+            "start_time": 10,
+            "end_time": 20,
+        }))
+        .await;
+    let id = created.json()["segment"]["id"]
+        .as_str()
+        .expect("the segment id")
+        .to_owned();
+
+    app.put(format!("/api/segments/{id}"))
+        .acting_as(&user)
+        .json(json!({
+            "entity_id": audio.id,
+            "entity_type": "audio",
+            "end_time": 30,
+        }))
+        .await
+        .assert_ok();
+
+    let updated = ContentNode::find(id.parse::<laravel::str::Uuid>().expect("a uuid"))
+        .await?
+        .expect("the segment exists");
+    assert_eq!(updated.end_ms, Some(30_000));
+
+    // The end may not precede the start, and both stay inside the recording.
+    for payload in [
+        json!({ "entity_id": audio.id, "entity_type": "audio", "end_time": 5 }),
+        json!({ "entity_id": audio.id, "entity_type": "audio", "start_time": 40 }),
+        json!({ "entity_id": audio.id, "entity_type": "audio", "end_time": 70 }),
+    ] {
+        app.put(format!("/api/segments/{id}"))
+            .acting_as(&user)
+            .json(payload)
+            .await
+            .assert_status(422);
+    }
+
+    Ok(())
+}

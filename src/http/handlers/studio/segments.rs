@@ -27,6 +27,8 @@ pub struct UpdateSegment {
     pub title: Option<String>,
     #[validate(min_value(0.0))]
     pub start_time: Option<f64>,
+    #[validate(min_value(0.0))]
+    pub end_time: Option<f64>,
 }
 
 #[laravel::input]
@@ -66,6 +68,7 @@ pub async fn update(Params(id): Params<String>, Valid(input): Valid<UpdateSegmen
         input.entity_id,
         input.title.as_deref(),
         input.start_time,
+        input.end_time,
     )
     .await?;
 

@@ -421,7 +421,7 @@ pub async fn create_milestone(
 ) -> laravel::Result<Option<NodeRevision>> {
     let content_hash = node.content_hash.clone().unwrap_or_default();
     let last = NodeRevision::query()
-        .filter(NodeRevision::node_id.eq(node.id))
+        .filter(NodeRevision::is_content_revision() & NodeRevision::node_id.eq(node.id))
         .order_by(NodeRevision::version_number.desc())
         .first()
         .await?;
@@ -431,6 +431,7 @@ pub async fn create_milestone(
     }
 
     let mut revision = create!(NodeRevision {
+        node_type: NodeRevision::CONTENT_NODE_TYPE,
         node_id: node.id,
         content_hash: &content_hash,
         title: &node.title,
@@ -463,7 +464,7 @@ pub struct VersionSummary {
 
 pub async fn version_summaries(node_id: Uuid) -> laravel::Result<Vec<VersionSummary>> {
     let revisions = NodeRevision::query()
-        .filter(NodeRevision::node_id.eq(node_id))
+        .filter(NodeRevision::is_content_revision() & NodeRevision::node_id.eq(node_id))
         .order_by(NodeRevision::version_number.desc())
         .limit(50)
         .get()
@@ -485,7 +486,7 @@ pub async fn version_summaries(node_id: Uuid) -> laravel::Result<Vec<VersionSumm
 
 pub async fn count_versions(node_id: Uuid) -> laravel::Result<i64> {
     let count = NodeRevision::query()
-        .filter(NodeRevision::node_id.eq(node_id))
+        .filter(NodeRevision::is_content_revision() & NodeRevision::node_id.eq(node_id))
         .count()
         .await?;
 
@@ -494,7 +495,11 @@ pub async fn count_versions(node_id: Uuid) -> laravel::Result<i64> {
 
 pub async fn find_version(node_id: Uuid, version_number: i32) -> laravel::Result<Option<NodeRevision>> {
     NodeRevision::query()
-        .filter(NodeRevision::node_id.eq(node_id) & NodeRevision::version_number.eq(version_number))
+        .filter(
+            NodeRevision::is_content_revision()
+                & NodeRevision::node_id.eq(node_id)
+                & NodeRevision::version_number.eq(version_number),
+        )
         .first()
         .await
 }
@@ -502,7 +507,7 @@ pub async fn find_version(node_id: Uuid, version_number: i32) -> laravel::Result
 /// The newest revision of a node, used when a restore names no version.
 pub async fn latest_version(node_id: Uuid) -> laravel::Result<Option<NodeRevision>> {
     NodeRevision::query()
-        .filter(NodeRevision::node_id.eq(node_id))
+        .filter(NodeRevision::is_content_revision() & NodeRevision::node_id.eq(node_id))
         .order_by(NodeRevision::version_number.desc())
         .first()
         .await

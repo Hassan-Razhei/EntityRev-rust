@@ -179,7 +179,7 @@ pub async fn show(
             editor_content,
             full_content,
             is_full_view,
-            active_child_id: active.map(|node| node.id),
+            active_child_id: if is_full_view { None } else { active.map(|node| node.id) },
             content_versions,
             content_versions_count,
             node_types: node_type_options(entity_type),
@@ -194,6 +194,10 @@ pub async fn save(
     Params((entity_type, slug, child_id)): Params<(String, String, String)>,
     Valid(input): Valid<SaveNodeInput>,
 ) -> laravel::Result<Response> {
+    if child_id == "full" {
+        return save_full_document(user.id, &entity_type, &slug, input).await;
+    }
+
     let entity_type = parse_entity_type(&entity_type)?;
     let entity = resolve_entity_or_fail(entity_type, &slug).await?;
     let nodes = nodes_for(&entity).await?;
@@ -235,8 +239,18 @@ pub async fn save_full(
     Params((entity_type, slug)): Params<(String, String)>,
     Valid(input): Valid<SaveNodeInput>,
 ) -> laravel::Result<Response> {
-    let entity_type = parse_entity_type(&entity_type)?;
-    let entity = resolve_entity_or_fail(entity_type, &slug).await?;
+    save_full_document(user.id, &entity_type, &slug, input).await
+}
+
+/// The shared body of every full-view save, reached with or without a `full` child id.
+async fn save_full_document(
+    user_id: Uuid,
+    entity_type: &str,
+    slug: &str,
+    input: SaveNodeInput,
+) -> laravel::Result<Response> {
+    let entity_type = parse_entity_type(entity_type)?;
+    let entity = resolve_entity_or_fail(entity_type, slug).await?;
     let nodes = nodes_for(&entity).await?;
 
     let payload = FullSavePayload {
@@ -277,7 +291,7 @@ pub async fn save_full(
         ));
     }
 
-    let result = full_save::save_full(&entity, &nodes, payload, user.id).await;
+    let result = full_save::save_full(&entity, &nodes, payload, user_id).await;
 
     match result {
         Ok(result) => {
