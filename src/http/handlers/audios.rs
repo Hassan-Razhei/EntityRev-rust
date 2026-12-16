@@ -146,10 +146,23 @@ pub async fn store(Valid(input): Valid<NewAudio>) -> laravel::Result<Redirect> {
     Ok(redirect!(show, &audio).with("status", "تم إنشاء الملف الصوتي بنجاح"))
 }
 
-pub async fn show(mut audio: Audio) -> laravel::Result<Page> {
+pub async fn show(user: Authenticated<User>, mut audio: Audio) -> laravel::Result<Page> {
     ensure_visible(&audio)?;
-    audio.load((Audio::authors, Audio::categories)).await?;
-    audio.load((Audio::book, Audio::series)).await?;
+    if audio.is_restricted && !user.can_view_restricted() {
+        laravel::abort!(403, "هذا التسجيل الصوتي مقيّد الوصول.");
+    }
+    audio
+        .load((
+            Audio::authors,
+            Audio::categories.query(|categories| categories.filter(Category::is_visible())),
+        ))
+        .await?;
+    audio
+        .load((
+            Audio::book.query(|book| book.filter(Book::is_visible())),
+            Audio::series.query(|series| series.filter(Series::is_visible())),
+        ))
+        .await?;
 
     Ok(inertia::render("Audios/Show", props! { audio }))
 }
@@ -250,7 +263,7 @@ pub async fn update(mut audio: Audio, Valid(input): Valid<UpdateAudio>) -> larav
 }
 
 pub async fn destroy(user: Authenticated<User>, mut audio: Audio) -> laravel::Result<Redirect> {
-    user.authorize(UserPolicy::curate_metadata, ()).await?;
+    user.authorize(UserPolicy::soft_delete_records, ()).await?;
     ensure_visible(&audio)?;
 
     update!(audio {

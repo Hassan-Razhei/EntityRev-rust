@@ -193,6 +193,12 @@ async fn a_curator_can_delete_a_shelf(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::ChiefEditor).create().await?;
     let shelf = Shelf::factory().create().await?;
 
+    let editor = User::factory().with_role(UserRole::Editor).create().await?;
+    app.delete(format!("/shelves/{}", shelf.id))
+        .acting_as(&editor)
+        .await
+        .assert_status(403);
+
     app.delete(format!("/shelves/{}", shelf.id))
         .acting_as(&user)
         .await
@@ -220,6 +226,42 @@ async fn a_researcher_cannot_change_shelves(app: Application) -> laravel::Result
         .await
         .assert_status(403);
     app.delete(&uri).acting_as(&user).await.assert_status(403);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn chief_editors_can_bulk_delete_shelves(app: Application) -> laravel::Result<()> {
+    let chief = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let first = Shelf::factory().create().await?;
+    let second = Shelf::factory().create().await?;
+    let kept = Shelf::factory().create().await?;
+
+    app.post("/shelves/bulk-destroy")
+        .acting_as(&chief)
+        .form(vec![("ids[]", first.id.to_string()), ("ids[]", second.id.to_string())])
+        .await
+        .assert_redirect_to("/shelves");
+
+    assert!(Shelf::find(first.id).await?.is_none());
+    assert!(Shelf::find(second.id).await?.is_none());
+    assert!(Shelf::find(kept.id).await?.is_some());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn researchers_cannot_bulk_delete_shelves(app: Application) -> laravel::Result<()> {
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let item = Shelf::factory().create().await?;
+
+    app.post("/shelves/bulk-destroy")
+        .acting_as(&researcher)
+        .form(vec![("ids[]", item.id.to_string())])
+        .await
+        .assert_status(403);
+
+    assert!(Shelf::find(item.id).await?.is_some());
 
     Ok(())
 }

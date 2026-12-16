@@ -99,7 +99,7 @@ pub async fn show(mut comment: Comment) -> laravel::Result<Page> {
         .load((
             Comment::user,
             Comment::entity,
-            Comment::parent,
+            Comment::parent.query(|parent| parent.filter(Comment::is_visible())),
             Comment::replies.query(|replies| replies.filter(Comment::is_visible())),
         ))
         .await?;

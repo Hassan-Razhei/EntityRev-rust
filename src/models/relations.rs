@@ -1,5 +1,6 @@
 use laravel::Enum;
 use laravel::model::{MorphKey, MorphType, join_row, morph};
+use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::models::{Audio, Book, ContentNode, Manuscript, Video};
@@ -104,6 +105,48 @@ pub struct Bookable {
     pub role: BookableRole,
     #[default]
     pub order_index: i32,
+}
+
+/// The content entity types the `seriables` join table links to a series.
+#[morph]
+pub enum SeriableEntity {
+    Book(Book),
+    Manuscript(Manuscript),
+    Audio(Audio),
+    Video(Video),
+}
+
+#[join_row(table = "seriables")]
+pub struct Seriable {
+    pub entity: MorphKey<SeriableEntity>,
+    #[default]
+    pub position: i32,
+}
+
+/// The content entity types the `collectables` join table links to a collection.
+#[morph]
+pub enum CollectableEntity {
+    Book(Book),
+    Manuscript(Manuscript),
+    Audio(Audio),
+    Video(Video),
+}
+
+#[join_row(table = "collectables")]
+pub struct Collectable {
+    pub entity: MorphKey<CollectableEntity>,
+    #[default]
+    pub order_column: i32,
+    pub added_at: Timestamp,
+}
+
+/// The content entity types a stored edition (`versions`) can describe.
+#[morph]
+pub enum VersionableEntity {
+    Book(Book),
+    Manuscript(Manuscript),
+    Audio(Audio),
+    Video(Video),
 }
 
 /// The entity types interactions (comments, notes, activities and deletions) can point at.

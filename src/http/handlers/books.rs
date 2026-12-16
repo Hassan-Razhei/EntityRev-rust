@@ -104,9 +104,16 @@ pub async fn store(Valid(input): Valid<NewBook>) -> laravel::Result<Redirect> {
     Ok(redirect!(show, &book).with("status", "تم إنشاء الكتاب بنجاح"))
 }
 
-pub async fn show(mut book: Book) -> laravel::Result<Page> {
+pub async fn show(user: Authenticated<User>, mut book: Book) -> laravel::Result<Page> {
     ensure_visible(&book)?;
-    book.load((Book::authors, Book::categories)).await?;
+    if book.is_restricted && !user.can_view_restricted() {
+        laravel::abort!(403, "هذا الكتاب مقيّد الوصول.");
+    }
+    book.load((
+        Book::authors,
+        Book::categories.query(|categories| categories.filter(Category::is_visible())),
+    ))
+    .await?;
 
     Ok(inertia::render("Books/Show", props! { book }))
 }
@@ -114,7 +121,11 @@ pub async fn show(mut book: Book) -> laravel::Result<Page> {
 pub async fn edit(user: Authenticated<User>, mut book: Book) -> laravel::Result<Page> {
     user.authorize(UserPolicy::curate_metadata, ()).await?;
     ensure_visible(&book)?;
-    book.load((Book::authors, Book::categories)).await?;
+    book.load((
+        Book::authors,
+        Book::categories.query(|categories| categories.filter(Category::is_visible())),
+    ))
+    .await?;
 
     Ok(inertia::render(
         "Books/Edit",
@@ -183,7 +194,7 @@ pub async fn update(mut book: Book, Valid(input): Valid<UpdateBook>) -> laravel:
 }
 
 pub async fn destroy(user: Authenticated<User>, mut book: Book) -> laravel::Result<Redirect> {
-    user.authorize(UserPolicy::curate_metadata, ()).await?;
+    user.authorize(UserPolicy::soft_delete_records, ()).await?;
     ensure_visible(&book)?;
 
     update!(book {

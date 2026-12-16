@@ -7,12 +7,22 @@
                     الأشخاص والمؤسسات واللجان المساهمة في الأعمال
                 </p>
             </div>
-            <Link
-                href="/bookers/create"
-                class="rounded-xl bg-emerald-600 px-6 py-3 text-xs font-black text-white shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-500 active:scale-95"
-            >
-                + إضافة مساهم جديد
-            </Link>
+            <div class="flex items-center gap-3">
+                <button
+                    v-if="canBulkDelete && selected.length > 0"
+                    type="button"
+                    class="rounded-xl bg-red-600 px-6 py-3 text-xs font-black text-white shadow-lg shadow-red-500/20 transition hover:bg-red-500 active:scale-95"
+                    @click="bulkDestroy('هل أنت متأكد من حذف المساهمين المحددين؟')"
+                >
+                    حذف المحدد ({{ selected.length }})
+                </button>
+                <Link
+                    href="/bookers/create"
+                    class="rounded-xl bg-emerald-600 px-6 py-3 text-xs font-black text-white shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-500 active:scale-95"
+                >
+                    + إضافة مساهم جديد
+                </Link>
+            </div>
         </div>
 
         <form class="mb-6 flex flex-wrap gap-3" @submit.prevent="search">
@@ -38,6 +48,13 @@
             <table class="w-full text-right text-sm">
                 <thead class="border-b border-white/10 bg-black/20 text-xs tracking-wider text-gray-500 uppercase">
                     <tr>
+                        <th class="w-12 px-5 py-4 text-center">
+                            <input
+                                v-model="allSelected"
+                                type="checkbox"
+                                class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
+                            />
+                        </th>
                         <th class="px-5 py-4">الاسم</th>
                         <th class="px-5 py-4">النوع</th>
                         <th class="px-5 py-4">البلد</th>
@@ -47,6 +64,14 @@
                 </thead>
                 <tbody class="divide-y divide-white/5">
                     <tr v-for="booker in bookers.data" :key="booker.id" class="transition hover:bg-white/5">
+                        <td class="px-5 py-4 text-center">
+                            <input
+                                v-model="selected"
+                                :value="booker.id"
+                                type="checkbox"
+                                class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
+                            />
+                        </td>
                         <td class="px-5 py-4">
                             <p class="font-bold text-white">{{ booker.name }}</p>
                             <p v-if="booker.full_name" class="text-xs text-gray-500">{{ booker.full_name }}</p>
@@ -85,7 +110,7 @@
                         </td>
                     </tr>
                     <tr v-if="bookers.data.length === 0">
-                        <td colspan="5" class="px-5 py-12 text-center text-gray-500">لا يوجد مساهمون مطابقون.</td>
+                        <td colspan="6" class="px-5 py-12 text-center text-gray-500">لا يوجد مساهمون مطابقون.</td>
                     </tr>
                 </tbody>
             </table>
@@ -117,8 +142,9 @@
 
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
+import { useBulkSelection } from '../../composables/useBulkSelection';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface BookerRow {
@@ -149,6 +175,11 @@ const props = defineProps<{
     bookers: Paginator<BookerRow>;
     filters: { q: string; booker_type: string | null };
 }>();
+
+const { allSelected, bulkDestroy, canBulkDelete, selected } = useBulkSelection(
+    computed(() => props.bookers.data),
+    '/bookers/bulk-destroy',
+);
 
 const term = ref(props.filters.q);
 const bookerType = ref(props.filters.booker_type ?? '');

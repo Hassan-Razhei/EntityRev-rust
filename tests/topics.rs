@@ -1,4 +1,4 @@
-use app::models::{Topic, User, UserRole};
+use app::models::{Book, Topic, User, UserRole};
 use laravel::model::update;
 use laravel::testing::prelude::*;
 
@@ -131,6 +131,8 @@ async fn the_show_page_lists_a_topic_and_its_children(app: Application) -> larav
     let user = User::factory().create().await?;
     let parent = Topic::factory().named("Parent").create().await?;
     Topic::factory().named("Child").child_of(&parent).create().await?;
+    let book = Book::factory().create().await?;
+    parent.books().attach(&book).await?;
 
     app.get(format!("/topics/{}", parent.id))
         .acting_as(&user)
@@ -139,6 +141,7 @@ async fn the_show_page_lists_a_topic_and_its_children(app: Application) -> larav
         .assert_inertia()
         .component("Topics/Show")
         .equals("topic.name", "Parent")
+        .equals("topic.books_count", 1)
         .equals("children.0.name", "Child");
 
     Ok(())
@@ -219,6 +222,12 @@ async fn a_curator_can_soft_delete_a_topic(app: Application) -> laravel::Result<
     let user = User::factory().with_role(UserRole::ChiefEditor).create().await?;
     let topic = Topic::factory().create().await?;
 
+    let editor = User::factory().with_role(UserRole::Editor).create().await?;
+    app.delete(format!("/topics/{}", topic.id))
+        .acting_as(&editor)
+        .await
+        .assert_status(403);
+
     app.delete(format!("/topics/{}", topic.id))
         .acting_as(&user)
         .await
@@ -252,6 +261,42 @@ async fn a_researcher_cannot_change_topics(app: Application) -> laravel::Result<
         .await
         .assert_status(403);
     app.delete(&uri).acting_as(&user).await.assert_status(403);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn chief_editors_can_bulk_delete_topics(app: Application) -> laravel::Result<()> {
+    let chief = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let first = Topic::factory().create().await?;
+    let second = Topic::factory().create().await?;
+    let kept = Topic::factory().create().await?;
+
+    app.post("/topics/bulk-destroy")
+        .acting_as(&chief)
+        .form(vec![("ids[]", first.id.to_string()), ("ids[]", second.id.to_string())])
+        .await
+        .assert_redirect_to("/topics");
+
+    assert!(Topic::find_or_fail(first.id).await?.deleted_at.is_some());
+    assert!(Topic::find_or_fail(second.id).await?.deleted_at.is_some());
+    assert!(Topic::find_or_fail(kept.id).await?.deleted_at.is_none());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn researchers_cannot_bulk_delete_topics(app: Application) -> laravel::Result<()> {
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let item = Topic::factory().create().await?;
+
+    app.post("/topics/bulk-destroy")
+        .acting_as(&researcher)
+        .form(vec![("ids[]", item.id.to_string())])
+        .await
+        .assert_status(403);
+
+    assert!(Topic::find_or_fail(item.id).await?.deleted_at.is_none());
 
     Ok(())
 }

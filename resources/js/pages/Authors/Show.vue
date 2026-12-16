@@ -79,6 +79,28 @@
                 </dl>
             </section>
 
+            <section class="rounded-2xl border border-white/10 bg-white/5 p-6">
+                <h2 class="mb-4 text-lg font-black text-white">الإنتاج العلمي</h2>
+                <dl class="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+                    <div class="rounded-xl border border-white/5 bg-black/20 p-4 text-center">
+                        <dt class="text-xs text-gray-500">كتب</dt>
+                        <dd class="mt-1 text-2xl font-black text-emerald-400">{{ author.books_count }}</dd>
+                    </div>
+                    <div class="rounded-xl border border-white/5 bg-black/20 p-4 text-center">
+                        <dt class="text-xs text-gray-500">مخطوطات</dt>
+                        <dd class="mt-1 text-2xl font-black text-emerald-400">{{ author.manuscripts_count }}</dd>
+                    </div>
+                    <div class="rounded-xl border border-white/5 bg-black/20 p-4 text-center">
+                        <dt class="text-xs text-gray-500">صوتيات</dt>
+                        <dd class="mt-1 text-2xl font-black text-emerald-400">{{ author.audios_count }}</dd>
+                    </div>
+                    <div class="rounded-xl border border-white/5 bg-black/20 p-4 text-center">
+                        <dt class="text-xs text-gray-500">مرئيات</dt>
+                        <dd class="mt-1 text-2xl font-black text-emerald-400">{{ author.videos_count }}</dd>
+                    </div>
+                </dl>
+            </section>
+
             <section class="grid gap-6 sm:grid-cols-2">
                 <div class="rounded-2xl border border-white/10 bg-white/5 p-6">
                     <h2 class="mb-4 text-lg font-black text-white">التواريخ</h2>
@@ -151,6 +173,10 @@ interface Author {
     viaf_id: string | null;
     wikidata_id: string | null;
     is_verified: boolean;
+    books_count: number;
+    manuscripts_count: number;
+    audios_count: number;
+    videos_count: number;
 }
 
 const props = defineProps<{ author: Author }>();

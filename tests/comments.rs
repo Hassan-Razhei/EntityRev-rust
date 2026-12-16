@@ -318,3 +318,28 @@ async fn the_owner_can_soft_delete_a_comment(app: Application) -> laravel::Resul
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_super_admin_can_moderate_any_comment(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let admin = User::factory().super_admin().create().await?;
+    let comment = Comment::factory().written_by(&owner).create().await?;
+
+    app.patch(format!("/comments/{}", comment.id))
+        .acting_as(&admin)
+        .form([("content", "Moderated")])
+        .await
+        .assert_redirect();
+
+    let updated = Comment::find_or_fail(comment.id).await?;
+    assert_eq!(updated.content, "Moderated");
+
+    app.delete(format!("/comments/{}", comment.id))
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/comments");
+
+    assert!(Comment::find_or_fail(comment.id).await?.deleted_at.is_some());
+
+    Ok(())
+}

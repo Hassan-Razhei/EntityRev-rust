@@ -1,4 +1,4 @@
-use app::models::{Author, User, UserRole};
+use app::models::{Author, Book, User, UserRole};
 use laravel::model::update;
 use laravel::testing::prelude::*;
 
@@ -132,6 +132,8 @@ async fn creating_an_author_validates_its_fields(app: Application) -> laravel::R
 async fn the_show_page_displays_an_author(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let author = Author::factory().named("Ibn Sina").create().await?;
+    let book = Book::factory().create().await?;
+    book.authors().attach(&author).await?;
 
     app.get(format!("/authors/{}", author.id))
         .acting_as(&user)
@@ -140,7 +142,9 @@ async fn the_show_page_displays_an_author(app: Application) -> laravel::Result<(
         .assert_inertia()
         .component("Authors/Show")
         .equals("author.full_name", "Ibn Sina")
-        .equals("author.slug", author.slug);
+        .equals("author.slug", author.slug)
+        .equals("author.books_count", 1)
+        .equals("author.manuscripts_count", 0);
 
     Ok(())
 }
@@ -186,6 +190,12 @@ async fn a_curator_can_soft_delete_an_author(app: Application) -> laravel::Resul
     let user = User::factory().with_role(UserRole::ChiefEditor).create().await?;
     let author = Author::factory().create().await?;
 
+    let editor = User::factory().with_role(UserRole::Editor).create().await?;
+    app.delete(format!("/authors/{}", author.id))
+        .acting_as(&editor)
+        .await
+        .assert_status(403);
+
     app.delete(format!("/authors/{}", author.id))
         .acting_as(&user)
         .await
@@ -219,6 +229,90 @@ async fn a_researcher_cannot_change_authors(app: Application) -> laravel::Result
         .await
         .assert_status(403);
     app.delete(&uri).acting_as(&user).await.assert_status(403);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn chief_editors_can_bulk_delete_authors(app: Application) -> laravel::Result<()> {
+    let chief = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let first = Author::factory().create().await?;
+    let second = Author::factory().create().await?;
+    let kept = Author::factory().create().await?;
+
+    app.post("/authors/bulk-destroy")
+        .acting_as(&chief)
+        .form(vec![("ids[]", first.id.to_string()), ("ids[]", second.id.to_string())])
+        .await
+        .assert_redirect_to("/authors");
+
+    assert!(Author::find_or_fail(first.id).await?.deleted_at.is_some());
+    assert!(Author::find_or_fail(second.id).await?.deleted_at.is_some());
+    assert!(Author::find_or_fail(kept.id).await?.deleted_at.is_none());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn researchers_cannot_bulk_delete_authors(app: Application) -> laravel::Result<()> {
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let item = Author::factory().create().await?;
+
+    app.post("/authors/bulk-destroy")
+        .acting_as(&researcher)
+        .form(vec![("ids[]", item.id.to_string())])
+        .await
+        .assert_status(403);
+
+    assert!(Author::find_or_fail(item.id).await?.deleted_at.is_none());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_chief_editor_can_restore_a_deleted_author(app: Application) -> laravel::Result<()> {
+    let chief = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let author = Author::factory().create().await?;
+
+    app.delete(format!("/authors/{}", author.id))
+        .acting_as(&chief)
+        .await
+        .assert_redirect_to("/authors");
+    assert!(Author::find_or_fail(author.id).await?.deleted_at.is_some());
+
+    app.post(format!("/authors/{}/restore", author.id))
+        .acting_as(&chief)
+        .await
+        .assert_redirect_to("/authors");
+
+    assert!(Author::find_or_fail(author.id).await?.deleted_at.is_none());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_super_admin_can_force_delete_an_author(app: Application) -> laravel::Result<()> {
+    let chief = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let admin = User::factory().super_admin().create().await?;
+    let author = Author::factory().create().await?;
+
+    app.delete(format!("/authors/{}", author.id))
+        .acting_as(&chief)
+        .await
+        .assert_redirect_to("/authors");
+    assert!(Author::find_or_fail(author.id).await?.deleted_at.is_some());
+
+    app.delete(format!("/authors/{}/force-delete", author.id))
+        .acting_as(&chief)
+        .await
+        .assert_status(403);
+    assert!(Author::find(author.id).await?.is_some());
+
+    app.delete(format!("/authors/{}/force-delete", author.id))
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/authors");
+    assert!(Author::find(author.id).await?.is_none());
 
     Ok(())
 }

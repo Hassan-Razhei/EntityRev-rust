@@ -66,7 +66,12 @@ pub async fn show(category: Category) -> laravel::Result<Page> {
     ensure_visible(&category)?;
 
     let parent = match category.parent_id {
-        Some(parent_id) => Category::find(parent_id).await?,
+        Some(parent_id) => {
+            Category::query()
+                .filter(Category::id.eq(parent_id) & Category::is_visible())
+                .first()
+                .await?
+        }
         None => None,
     };
     let children = Category::query()
@@ -124,7 +129,7 @@ pub async fn update(mut category: Category, Valid(input): Valid<UpdateCategory>)
 }
 
 pub async fn destroy(user: Authenticated<User>, mut category: Category) -> laravel::Result<Redirect> {
-    user.authorize(UserPolicy::curate_metadata, ()).await?;
+    user.authorize(UserPolicy::soft_delete_records, ()).await?;
     ensure_visible(&category)?;
 
     update!(category {
@@ -133,6 +138,22 @@ pub async fn destroy(user: Authenticated<User>, mut category: Category) -> larav
     .await?;
 
     Ok(redirect!(index).with("status", "تم حذف التصنيف بنجاح"))
+}
+
+#[laravel::input]
+#[validate(authorize(UserPolicy::soft_delete_records))]
+pub struct BulkDestroy {
+    #[validate(required, min_items(1), max_items(100))]
+    pub ids: Vec<Uuid>,
+}
+
+pub async fn bulk_destroy(Valid(input): Valid<BulkDestroy>) -> laravel::Result<Redirect> {
+    update!(Category::query().filter(Category::id.is_in(&input.ids) & Category::is_visible()) {
+        deleted_at: laravel::now()
+    })
+    .await?;
+
+    Ok(redirect!(index).with("status", "تم حذف التصنيفات المحددة بنجاح"))
 }
 
 fn ensure_visible(category: &Category) -> laravel::Result<()> {

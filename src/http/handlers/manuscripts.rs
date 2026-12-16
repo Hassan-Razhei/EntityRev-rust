@@ -7,7 +7,9 @@ use laravel::validation::{Sometimes, Valid};
 use serde::Serialize;
 
 use crate::http::handlers::options::{author_options, book_options, category_options, status_options};
-use crate::models::{Author, Book, Category, CompletenessStatus, Manuscript, ManuscriptStatus, User, UserPolicy};
+use crate::models::{
+    Author, Book, Category, CompletenessStatus, Manuscript, ManuscriptStatus, User, UserPolicy, Version,
+};
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -154,10 +156,28 @@ pub async fn store(Valid(input): Valid<NewManuscript>) -> laravel::Result<Redire
     Ok(redirect!(show, &manuscript).with("status", "تم إنشاء المخطوطة بنجاح"))
 }
 
-pub async fn show(mut manuscript: Manuscript) -> laravel::Result<Page> {
+pub async fn show(user: Authenticated<User>, mut manuscript: Manuscript) -> laravel::Result<Page> {
     ensure_visible(&manuscript)?;
-    manuscript.load((Manuscript::authors, Manuscript::categories)).await?;
-    manuscript.load(Manuscript::book).await?;
+    if manuscript.is_restricted && !user.can_view_restricted() {
+        laravel::abort!(403, "هذه المخطوطة مقيّدة الوصول.");
+    }
+    manuscript
+        .load((
+            Manuscript::authors,
+            Manuscript::categories.query(|categories| categories.filter(Category::is_visible())),
+        ))
+        .await?;
+    manuscript
+        .load((
+            Manuscript::book.query(|book| book.filter(Book::is_visible())),
+            Manuscript::versions.query(|versions| {
+                versions
+                    .filter(Version::is_visible())
+                    .with((Version::publisher, Version::language, Version::shelf))
+                    .order_by(Version::edition_number)
+            }),
+        ))
+        .await?;
 
     Ok(inertia::render("Manuscripts/Show", props! { manuscript }))
 }
@@ -165,7 +185,12 @@ pub async fn show(mut manuscript: Manuscript) -> laravel::Result<Page> {
 pub async fn edit(user: Authenticated<User>, mut manuscript: Manuscript) -> laravel::Result<Page> {
     user.authorize(UserPolicy::curate_metadata, ()).await?;
     ensure_visible(&manuscript)?;
-    manuscript.load((Manuscript::authors, Manuscript::categories)).await?;
+    manuscript
+        .load((
+            Manuscript::authors,
+            Manuscript::categories.query(|categories| categories.filter(Category::is_visible())),
+        ))
+        .await?;
 
     Ok(inertia::render(
         "Manuscripts/Edit",
@@ -264,7 +289,7 @@ pub async fn update(mut manuscript: Manuscript, Valid(input): Valid<UpdateManusc
 }
 
 pub async fn destroy(user: Authenticated<User>, mut manuscript: Manuscript) -> laravel::Result<Redirect> {
-    user.authorize(UserPolicy::curate_metadata, ()).await?;
+    user.authorize(UserPolicy::soft_delete_records, ()).await?;
     ensure_visible(&manuscript)?;
 
     update!(manuscript {

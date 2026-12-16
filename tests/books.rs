@@ -299,6 +299,12 @@ async fn a_curator_can_soft_delete_a_book(app: Application) -> laravel::Result<(
     let user = User::factory().with_role(UserRole::ChiefEditor).create().await?;
     let book = Book::factory().create().await?;
 
+    let editor = User::factory().with_role(UserRole::Editor).create().await?;
+    app.delete(format!("/books/{}", book.id))
+        .acting_as(&editor)
+        .await
+        .assert_status(403);
+
     app.delete(format!("/books/{}", book.id))
         .acting_as(&user)
         .await
@@ -332,6 +338,20 @@ async fn a_researcher_cannot_change_books(app: Application) -> laravel::Result<(
         .await
         .assert_status(403);
     app.delete(&uri).acting_as(&user).await.assert_status(403);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_restricted_book_is_hidden_from_roles_without_clearance(app: Application) -> laravel::Result<()> {
+    let mut item = Book::factory().create().await?;
+    update!(item { is_restricted: true }).await?;
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let verified = User::factory().with_role(UserRole::VerifiedResearcher).create().await?;
+    let uri = format!("/books/{}", item.id);
+
+    app.get(&uri).acting_as(&researcher).await.assert_status(403);
+    app.get(&uri).acting_as(&verified).await.assert_ok();
 
     Ok(())
 }

@@ -1,4 +1,4 @@
-use app::models::{Author, Series, User, UserRole};
+use app::models::{Audio, Author, Book, Series, User, UserRole};
 use laravel::model::update;
 use laravel::testing::prelude::*;
 
@@ -200,6 +200,12 @@ async fn a_curator_can_soft_delete_a_series(app: Application) -> laravel::Result
     let user = User::factory().with_role(UserRole::ChiefEditor).create().await?;
     let series = Series::factory().create().await?;
 
+    let editor = User::factory().with_role(UserRole::Editor).create().await?;
+    app.delete(format!("/series/{}", series.id))
+        .acting_as(&editor)
+        .await
+        .assert_status(403);
+
     app.delete(format!("/series/{}", series.id))
         .acting_as(&user)
         .await
@@ -233,6 +239,102 @@ async fn a_researcher_cannot_change_series(app: Application) -> laravel::Result<
         .await
         .assert_status(403);
     app.delete(&uri).acting_as(&user).await.assert_status(403);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn chief_editors_can_bulk_delete_series(app: Application) -> laravel::Result<()> {
+    let chief = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let first = Series::factory().create().await?;
+    let second = Series::factory().create().await?;
+    let kept = Series::factory().create().await?;
+
+    app.post("/series/bulk-destroy")
+        .acting_as(&chief)
+        .form(vec![("ids[]", first.id.to_string()), ("ids[]", second.id.to_string())])
+        .await
+        .assert_redirect_to("/series");
+
+    assert!(Series::find_or_fail(first.id).await?.deleted_at.is_some());
+    assert!(Series::find_or_fail(second.id).await?.deleted_at.is_some());
+    assert!(Series::find_or_fail(kept.id).await?.deleted_at.is_none());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn researchers_cannot_bulk_delete_series(app: Application) -> laravel::Result<()> {
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let item = Series::factory().create().await?;
+
+    app.post("/series/bulk-destroy")
+        .acting_as(&researcher)
+        .form(vec![("ids[]", item.id.to_string())])
+        .await
+        .assert_status(403);
+
+    assert!(Series::find_or_fail(item.id).await?.deleted_at.is_none());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_attach_entities_to_a_series(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let series = Series::factory().create().await?;
+    let book = Book::factory().create().await?;
+    let audio = Audio::factory().create().await?;
+    let book_id = book.id.to_string();
+    let audio_id = audio.id.to_string();
+
+    app.post(format!("/series/{}/entities", series.id))
+        .acting_as(&user)
+        .form([
+            ("entity_type", "book"),
+            ("entity_id", book_id.as_str()),
+            ("position", "3"),
+        ])
+        .await
+        .assert_redirect_to(format!("/series/{}", series.id));
+
+    let attached = series.books().joined().get().await?;
+    assert_eq!(attached.len(), 1);
+    assert_eq!(attached[0].id, book.id);
+    assert_eq!(attached[0].join.position, 3);
+
+    // Attaching the same entity again is a no-op rather than a duplicate-key error.
+    app.post(format!("/series/{}/entities", series.id))
+        .acting_as(&user)
+        .form([("entity_type", "book"), ("entity_id", book_id.as_str())])
+        .await
+        .assert_redirect_to(format!("/series/{}", series.id));
+    assert_eq!(series.books().get().await?.len(), 1);
+
+    app.post(format!("/series/{}/entities", series.id))
+        .acting_as(&user)
+        .form([("entity_type", "audio"), ("entity_id", audio_id.as_str())])
+        .await
+        .assert_redirect_to(format!("/series/{}", series.id));
+    assert_eq!(series.audios().get().await?.len(), 1);
+
+    assert_eq!(Series::find_or_fail(series.id).await?.items_count, 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn attaching_an_unknown_entity_to_a_series_is_rejected(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let series = Series::factory().create().await?;
+    let ghost = laravel::str::Uuid::from_u128(1).to_string();
+
+    app.post(format!("/series/{}/entities", series.id))
+        .acting_as(&user)
+        .form([("entity_type", "book"), ("entity_id", ghost.as_str())])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["entity_id"]);
 
     Ok(())
 }

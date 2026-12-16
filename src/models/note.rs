@@ -85,6 +85,10 @@ pub struct NotePolicy;
 
 #[policy]
 impl NotePolicy {
+    fn before(user: &User) -> Option<bool> {
+        user.is_super_admin().then_some(true)
+    }
+
     pub fn update(user: &User, note: &Note) -> bool {
         user.id == note.user_id
     }

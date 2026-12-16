@@ -75,6 +75,10 @@ pub struct CommentPolicy;
 
 #[policy]
 impl CommentPolicy {
+    fn before(user: &User) -> Option<bool> {
+        user.is_super_admin().then_some(true)
+    }
+
     pub fn update(user: &User, comment: &Comment) -> bool {
         user.id == comment.user_id
     }

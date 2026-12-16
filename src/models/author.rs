@@ -1,8 +1,11 @@
 use laravel::db::Condition;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::{Faker, IntoCreate, MorphedByMany, create, factory, model};
 use laravel::prelude::Str;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
+
+use crate::models::relations::Authorable;
+use crate::models::{Audio, Book, Manuscript, Video};
 
 /// A biographical figure of the archive.
 ///
@@ -38,6 +41,15 @@ pub struct Author {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     pub deleted_at: Option<Timestamp>,
+
+    #[morphed_by_many(Authorable::authorable)]
+    pub books: MorphedByMany<Book>,
+    #[morphed_by_many(Authorable::authorable)]
+    pub manuscripts: MorphedByMany<Manuscript>,
+    #[morphed_by_many(Authorable::authorable)]
+    pub audios: MorphedByMany<Audio>,
+    #[morphed_by_many(Authorable::authorable)]
+    pub videos: MorphedByMany<Video>,
 }
 
 impl Author {

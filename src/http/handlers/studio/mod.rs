@@ -4,6 +4,7 @@ pub mod locks;
 pub mod nodes;
 pub mod responses;
 pub mod segments;
+pub mod uploads;
 
 use laravel::prelude::*;
 

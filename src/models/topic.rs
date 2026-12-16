@@ -1,8 +1,10 @@
 use laravel::db::Condition;
-use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::prelude::Str;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
+
+use crate::models::Book;
 
 /// A node of the subject tree.
 #[model]
@@ -22,6 +24,8 @@ pub struct Topic {
     pub parent: BelongsTo<Option<Topic>>,
     #[has_many(foreign_key = "parent_id")]
     pub children: HasMany<Topic>,
+    #[belongs_to_many]
+    pub books: BelongsToMany<Book>,
 }
 
 impl Topic {

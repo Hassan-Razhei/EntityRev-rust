@@ -52,7 +52,17 @@ defineProps<{ title: string }>();
 interface SharedAuth {
     user?: {
         role?: string;
-        can?: { access_studio?: boolean; view_audit_logs?: boolean };
+        can?: {
+            access_studio?: boolean;
+            curate_metadata?: boolean;
+            publish?: boolean;
+            system_commands?: boolean;
+            manage_backups?: boolean;
+            view_audit_logs?: boolean;
+            view_restricted?: boolean;
+            soft_delete?: boolean;
+            force_delete?: boolean;
+        };
     } | null;
 }
 

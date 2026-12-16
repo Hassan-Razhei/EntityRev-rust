@@ -196,6 +196,12 @@ async fn a_curator_can_soft_delete_a_booker(app: Application) -> laravel::Result
     let user = User::factory().with_role(UserRole::ChiefEditor).create().await?;
     let booker = Booker::factory().create().await?;
 
+    let editor = User::factory().with_role(UserRole::Editor).create().await?;
+    app.delete(format!("/bookers/{}", booker.id))
+        .acting_as(&editor)
+        .await
+        .assert_status(403);
+
     app.delete(format!("/bookers/{}", booker.id))
         .acting_as(&user)
         .await
@@ -229,6 +235,42 @@ async fn a_researcher_cannot_change_bookers(app: Application) -> laravel::Result
         .await
         .assert_status(403);
     app.delete(&uri).acting_as(&user).await.assert_status(403);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn chief_editors_can_bulk_delete_bookers(app: Application) -> laravel::Result<()> {
+    let chief = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let first = Booker::factory().create().await?;
+    let second = Booker::factory().create().await?;
+    let kept = Booker::factory().create().await?;
+
+    app.post("/bookers/bulk-destroy")
+        .acting_as(&chief)
+        .form(vec![("ids[]", first.id.to_string()), ("ids[]", second.id.to_string())])
+        .await
+        .assert_redirect_to("/bookers");
+
+    assert!(Booker::find_or_fail(first.id).await?.deleted_at.is_some());
+    assert!(Booker::find_or_fail(second.id).await?.deleted_at.is_some());
+    assert!(Booker::find_or_fail(kept.id).await?.deleted_at.is_none());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn researchers_cannot_bulk_delete_bookers(app: Application) -> laravel::Result<()> {
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let item = Booker::factory().create().await?;
+
+    app.post("/bookers/bulk-destroy")
+        .acting_as(&researcher)
+        .form(vec![("ids[]", item.id.to_string())])
+        .await
+        .assert_status(403);
+
+    assert!(Booker::find_or_fail(item.id).await?.deleted_at.is_none());
 
     Ok(())
 }

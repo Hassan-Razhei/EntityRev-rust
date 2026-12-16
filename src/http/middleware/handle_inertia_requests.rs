@@ -32,6 +32,8 @@ impl inertia::Middleware for HandleInertiaRequests {
                             "manage_backups": role.can_manage_backups(),
                             "view_audit_logs": role.can_view_audit_logs(),
                             "view_restricted": role.can_view_restricted(),
+                            "soft_delete": role.can_soft_delete(),
+                            "force_delete": role.can_manage_system(),
                         },
                     },
                 })

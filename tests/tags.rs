@@ -194,6 +194,12 @@ async fn a_curator_can_delete_a_tag(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::ChiefEditor).create().await?;
     let tag = Tag::factory().create().await?;
 
+    let editor = User::factory().with_role(UserRole::Editor).create().await?;
+    app.delete(format!("/tags/{}", tag.id))
+        .acting_as(&editor)
+        .await
+        .assert_status(403);
+
     app.delete(format!("/tags/{}", tag.id))
         .acting_as(&user)
         .await
@@ -221,6 +227,42 @@ async fn a_researcher_cannot_change_tags(app: Application) -> laravel::Result<()
         .await
         .assert_status(403);
     app.delete(&uri).acting_as(&user).await.assert_status(403);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn chief_editors_can_bulk_delete_tags(app: Application) -> laravel::Result<()> {
+    let chief = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let first = Tag::factory().create().await?;
+    let second = Tag::factory().create().await?;
+    let kept = Tag::factory().create().await?;
+
+    app.post("/tags/bulk-destroy")
+        .acting_as(&chief)
+        .form(vec![("ids[]", first.id.to_string()), ("ids[]", second.id.to_string())])
+        .await
+        .assert_redirect_to("/tags");
+
+    assert!(Tag::find(first.id).await?.is_none());
+    assert!(Tag::find(second.id).await?.is_none());
+    assert!(Tag::find(kept.id).await?.is_some());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn researchers_cannot_bulk_delete_tags(app: Application) -> laravel::Result<()> {
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let item = Tag::factory().create().await?;
+
+    app.post("/tags/bulk-destroy")
+        .acting_as(&researcher)
+        .form(vec![("ids[]", item.id.to_string())])
+        .await
+        .assert_status(403);
+
+    assert!(Tag::find(item.id).await?.is_some());
 
     Ok(())
 }

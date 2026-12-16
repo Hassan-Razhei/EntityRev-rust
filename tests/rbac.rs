@@ -220,7 +220,9 @@ async fn inertia_shares_the_exact_capabilities_of_every_role(app: Application) -
             .equals("auth.user.can.system_commands", role.can_manage_system())
             .equals("auth.user.can.manage_backups", role.can_manage_backups())
             .equals("auth.user.can.view_audit_logs", role.can_view_audit_logs())
-            .equals("auth.user.can.view_restricted", role.can_view_restricted());
+            .equals("auth.user.can.view_restricted", role.can_view_restricted())
+            .equals("auth.user.can.soft_delete", role.can_soft_delete())
+            .equals("auth.user.can.force_delete", role.can_manage_system());
     }
 
     Ok(())

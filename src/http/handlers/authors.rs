@@ -2,6 +2,8 @@ use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
+use laravel::str::Uuid;
+use laravel::time::Timestamp;
 use laravel::validation::{Sometimes, Valid};
 use serde::Serialize;
 
@@ -83,6 +85,11 @@ pub async fn store(Valid(input): Valid<NewAuthor>) -> laravel::Result<Redirect> 
 pub async fn show(author: Author) -> laravel::Result<Page> {
     ensure_visible(&author)?;
 
+    let author = Author::query()
+        .with_count((Author::books, Author::manuscripts, Author::audios, Author::videos))
+        .find_or_fail(author.id)
+        .await?;
+
     Ok(inertia::render("Authors/Show", props! { author }))
 }
 
@@ -137,7 +144,7 @@ pub async fn update(mut author: Author, Valid(input): Valid<UpdateAuthor>) -> la
 }
 
 pub async fn destroy(user: Authenticated<User>, mut author: Author) -> laravel::Result<Redirect> {
-    user.authorize(UserPolicy::curate_metadata, ()).await?;
+    user.authorize(UserPolicy::soft_delete_records, ()).await?;
     ensure_visible(&author)?;
 
     update!(author {
@@ -146,6 +153,43 @@ pub async fn destroy(user: Authenticated<User>, mut author: Author) -> laravel::
     .await?;
 
     Ok(redirect!(index).with("status", "تم حذف المؤلف بنجاح"))
+}
+
+#[laravel::input]
+#[validate(authorize(UserPolicy::soft_delete_records))]
+pub struct BulkDestroy {
+    #[validate(required, min_items(1), max_items(100))]
+    pub ids: Vec<Uuid>,
+}
+
+pub async fn bulk_destroy(Valid(input): Valid<BulkDestroy>) -> laravel::Result<Redirect> {
+    update!(Author::query().filter(Author::id.is_in(&input.ids) & Author::is_visible()) {
+        deleted_at: laravel::now()
+    })
+    .await?;
+
+    Ok(redirect!(index).with("status", "تم حذف المؤلفين المحددين بنجاح"))
+}
+
+pub async fn restore(user: Authenticated<User>, mut author: Author) -> laravel::Result<Redirect> {
+    user.authorize(UserPolicy::soft_delete_records, ()).await?;
+
+    update!(author {
+        deleted_at: None::<Timestamp>
+    })
+    .await?;
+
+    Ok(redirect!(index).with("status", "تمت استعادة المؤلف بنجاح"))
+}
+
+pub async fn force_delete(user: Authenticated<User>, author: Author) -> laravel::Result<Redirect> {
+    if !user.is_super_admin() {
+        laravel::abort!(403, "الحذف النهائي متاح للمدير العام فقط.");
+    }
+
+    author.delete().await?;
+
+    Ok(redirect!(index).with("status", "تم حذف المؤلف نهائياً بنجاح"))
 }
 
 fn ensure_visible(author: &Author) -> laravel::Result<()> {

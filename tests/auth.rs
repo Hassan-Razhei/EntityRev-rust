@@ -168,3 +168,74 @@ async fn validation_rejects_a_missing_password(app: Application) {
         .assert_redirect()
         .assert_invalid(&["password"]);
 }
+
+#[laravel::test]
+async fn a_guest_can_register_and_is_logged_in(app: Application) -> laravel::Result<()> {
+    let response = app
+        .post("/register")
+        .form([
+            ("name", "New Reader"),
+            ("email", "New@Example.com"),
+            ("password", "secret-password"),
+            ("password_confirmation", "secret-password"),
+        ])
+        .await;
+
+    let user = User::first_where(User::email.eq("new@example.com"))
+        .await?
+        .expect("the user was stored");
+
+    response.assert_redirect_to("/dashboard").assert_authenticated_as(&user);
+    assert_eq!(user.role, UserRole::Guest);
+    assert!(user.is_active);
+
+    app.get("/dashboard").with_cookies_from(&response).await.assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn registration_validates_its_fields(app: Application) -> laravel::Result<()> {
+    app.post("/register")
+        .form([
+            ("name", ""),
+            ("email", "not-an-email"),
+            ("password", "short"),
+            ("password_confirmation", "different"),
+        ])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["name", "email", "password"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_registered_email_cannot_be_reused(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    app.post("/register")
+        .form([
+            ("name", "Copy"),
+            ("email", user.email.as_str()),
+            ("password", "secret-password"),
+            ("password_confirmation", "secret-password"),
+        ])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["email"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_logged_in_user_skips_the_register_page(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    app.get("/register")
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("/dashboard");
+
+    Ok(())
+}

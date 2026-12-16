@@ -1,5 +1,7 @@
 use app::models::{Audio, Book, ContentNode, NodeRevision, StudioEntityType, User, UserRole};
+use laravel::http::client::Attachment;
 use laravel::model::update;
+use laravel::storage;
 use laravel::testing::prelude::*;
 
 fn studio_url(kind: &str, slug: &str) -> String {
@@ -552,6 +554,44 @@ async fn the_editor_records_the_last_studio_position(app: Application) -> larave
     assert_eq!(user.last_studio_type.as_deref(), Some("book"));
     assert_eq!(user.last_studio_slug.as_deref(), Some(book.slug.as_str()));
     assert_eq!(user.last_studio_child_id.as_deref(), Some(node.id.to_string().as_str()));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn studio_staff_can_upload_an_attachment(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Transcriber).create().await?;
+    let disk = storage::fake("public")?;
+
+    let response = app
+        .post("/studio/uploads")
+        .acting_as(&user)
+        .attach("file", Attachment::fake_image("diagram.png", 32, 32))
+        .await;
+
+    let data = response.assert_ok().json();
+    let path = data["path"].as_str().expect("the response names the stored path");
+
+    assert!(path.starts_with(&format!("uploads/{}", user.id)));
+    assert_eq!(data["mime"], "image/png");
+    assert_eq!(data["name"], "diagram.png");
+    assert!(data["url"].as_str().is_some_and(|url| url.contains(path)));
+    disk.assert_exists(path).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_unsupported_attachment_type_is_rejected(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    storage::fake("public")?;
+
+    app.post("/studio/uploads")
+        .acting_as(&user)
+        .attach("file", Attachment::from_data(b"plain text".to_vec(), "notes.txt"))
+        .await
+        .assert_redirect()
+        .assert_invalid(&["file"]);
 
     Ok(())
 }

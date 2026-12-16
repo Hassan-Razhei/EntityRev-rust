@@ -1,4 +1,4 @@
-use app::models::{Collection, User, UserRole};
+use app::models::{Book, Collection, User, UserRole};
 use laravel::model::update;
 use laravel::testing::prelude::*;
 
@@ -184,6 +184,12 @@ async fn a_curator_can_soft_delete_a_collection(app: Application) -> laravel::Re
     let user = User::factory().with_role(UserRole::ChiefEditor).create().await?;
     let collection = Collection::factory().create().await?;
 
+    let editor = User::factory().with_role(UserRole::Editor).create().await?;
+    app.delete(format!("/collections/{}", collection.id))
+        .acting_as(&editor)
+        .await
+        .assert_status(403);
+
     app.delete(format!("/collections/{}", collection.id))
         .acting_as(&user)
         .await
@@ -217,6 +223,37 @@ async fn a_researcher_cannot_change_collections(app: Application) -> laravel::Re
         .await
         .assert_status(403);
     app.delete(&uri).acting_as(&user).await.assert_status(403);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_curator_can_attach_entities_to_a_collection(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let collection = Collection::factory().create().await?;
+    let book = Book::factory().create().await?;
+    let book_id = book.id.to_string();
+
+    app.post(format!("/collections/{}/entities", collection.id))
+        .acting_as(&user)
+        .form([("entity_type", "book"), ("entity_id", book_id.as_str())])
+        .await
+        .assert_redirect_to(format!("/collections/{}", collection.id));
+
+    let attached = collection.books().joined().get().await?;
+    assert_eq!(attached.len(), 1);
+    assert_eq!(attached[0].id, book.id);
+    assert_eq!(attached[0].join.order_column, 1);
+
+    // Attaching the same entity again is a no-op rather than a duplicate-key error.
+    app.post(format!("/collections/{}/entities", collection.id))
+        .acting_as(&user)
+        .form([("entity_type", "book"), ("entity_id", book_id.as_str())])
+        .await
+        .assert_redirect_to(format!("/collections/{}", collection.id));
+    assert_eq!(collection.books().get().await?.len(), 1);
+
+    assert_eq!(Collection::find_or_fail(collection.id).await?.items_count, 1);
 
     Ok(())
 }

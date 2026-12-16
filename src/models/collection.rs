@@ -1,10 +1,11 @@
 use laravel::db::Condition;
-use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, IntoCreate, MorphedByMany, create, factory, model};
 use laravel::prelude::Str;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
-use crate::models::User;
+use crate::models::relations::Collectable;
+use crate::models::{Audio, Book, Manuscript, User, Video};
 
 /// A curated collection of works, owned by a user.
 #[model]
@@ -26,6 +27,14 @@ pub struct Collection {
 
     #[belongs_to]
     pub user: BelongsTo<Option<User>>,
+    #[morphed_by_many(Collectable::entity)]
+    pub books: MorphedByMany<Book, Collectable>,
+    #[morphed_by_many(Collectable::entity)]
+    pub manuscripts: MorphedByMany<Manuscript, Collectable>,
+    #[morphed_by_many(Collectable::entity)]
+    pub audios: MorphedByMany<Audio, Collectable>,
+    #[morphed_by_many(Collectable::entity)]
+    pub videos: MorphedByMany<Video, Collectable>,
 }
 
 impl Collection {

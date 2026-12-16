@@ -50,6 +50,23 @@
                     </div>
                 </dl>
             </section>
+
+            <section class="rounded-2xl border border-white/10 bg-white/5 p-6">
+                <h2 class="mb-4 text-lg font-black text-white">المقتنيات ({{ shelf.versions.length }})</h2>
+                <ul v-if="shelf.versions.length" class="divide-y divide-white/5">
+                    <li
+                        v-for="version in shelf.versions"
+                        :key="version.id"
+                        class="flex flex-wrap items-center justify-between gap-3 py-3"
+                    >
+                        <span class="font-bold text-gray-200">{{ version.title ?? 'نسخة بدون عنوان' }}</span>
+                        <span class="text-xs text-gray-500">
+                            {{ version.publisher?.name ?? 'ناشر غير محدد' }} · الطبعة {{ version.edition_number }}
+                        </span>
+                    </li>
+                </ul>
+                <p v-else class="text-sm text-gray-600">لا توجد نسخ محفوظة على هذا الرف.</p>
+            </section>
         </div>
     </AppLayout>
 </template>
@@ -68,6 +85,12 @@ interface Shelf {
     cabinet_number: string | null;
     shelf_number: string | null;
     description: string | null;
+    versions: {
+        id: string;
+        title: string | null;
+        edition_number: number;
+        publisher: { id: string; name: string } | null;
+    }[];
 }
 
 const props = defineProps<{ shelf: Shelf }>();

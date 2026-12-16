@@ -1,8 +1,10 @@
 use laravel::db::Condition;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::prelude::Str;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
+
+use crate::models::Version;
 
 /// A publishing house of the archive.
 ///
@@ -28,6 +30,9 @@ pub struct Publisher {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     pub deleted_at: Option<Timestamp>,
+
+    #[has_many]
+    pub versions: HasMany<Version>,
 }
 
 impl Publisher {

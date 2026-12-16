@@ -5,12 +5,22 @@
                 <h1 class="text-2xl font-black text-emerald-400">الوسوم</h1>
                 <p class="mt-1 text-xs font-bold tracking-widest text-gray-500 uppercase">تصنيف الكيانات بوسوم حرة</p>
             </div>
-            <Link
-                href="/tags/create"
-                class="rounded-xl bg-emerald-600 px-6 py-3 text-xs font-black text-white shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-500 active:scale-95"
-            >
-                + إضافة وسم جديد
-            </Link>
+            <div class="flex items-center gap-3">
+                <button
+                    v-if="canBulkDelete && selected.length > 0"
+                    type="button"
+                    class="rounded-xl bg-red-600 px-6 py-3 text-xs font-black text-white shadow-lg shadow-red-500/20 transition hover:bg-red-500 active:scale-95"
+                    @click="bulkDestroy('هل أنت متأكد من حذف الوسوم المحددة؟')"
+                >
+                    حذف المحدد ({{ selected.length }})
+                </button>
+                <Link
+                    href="/tags/create"
+                    class="rounded-xl bg-emerald-600 px-6 py-3 text-xs font-black text-white shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-500 active:scale-95"
+                >
+                    + إضافة وسم جديد
+                </Link>
+            </div>
         </div>
 
         <form class="mb-6 flex flex-wrap gap-3" @submit.prevent="search">
@@ -32,6 +42,13 @@
             <table class="w-full text-right text-sm">
                 <thead class="border-b border-white/10 bg-black/20 text-xs tracking-wider text-gray-500 uppercase">
                     <tr>
+                        <th class="w-12 px-5 py-4 text-center">
+                            <input
+                                v-model="allSelected"
+                                type="checkbox"
+                                class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
+                            />
+                        </th>
                         <th class="px-5 py-4">اسم الوسم</th>
                         <th class="px-5 py-4">النوع</th>
                         <th class="px-5 py-4">المعرّف النصي</th>
@@ -41,6 +58,14 @@
                 </thead>
                 <tbody class="divide-y divide-white/5">
                     <tr v-for="tag in tags.data" :key="tag.id" class="transition hover:bg-white/5">
+                        <td class="px-5 py-4 text-center">
+                            <input
+                                v-model="selected"
+                                :value="tag.id"
+                                type="checkbox"
+                                class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
+                            />
+                        </td>
                         <td class="px-5 py-4 font-bold text-white">{{ tag.name }}</td>
                         <td class="px-5 py-4">
                             <span class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400">
@@ -76,7 +101,7 @@
                         </td>
                     </tr>
                     <tr v-if="tags.data.length === 0">
-                        <td colspan="5" class="px-5 py-12 text-center text-gray-500">لا توجد وسوم مطابقة.</td>
+                        <td colspan="6" class="px-5 py-12 text-center text-gray-500">لا توجد وسوم مطابقة.</td>
                     </tr>
                 </tbody>
             </table>
@@ -108,8 +133,9 @@
 
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
+import { useBulkSelection } from '../../composables/useBulkSelection';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface TagRow {
@@ -139,6 +165,11 @@ const props = defineProps<{
     tags: Paginator<TagRow>;
     filters: { q: string; tag_type: string | null };
 }>();
+
+const { allSelected, bulkDestroy, canBulkDelete, selected } = useBulkSelection(
+    computed(() => props.tags.data),
+    '/tags/bulk-destroy',
+);
 
 const term = ref(props.filters.q);
 const tagType = ref(props.filters.tag_type ?? '');

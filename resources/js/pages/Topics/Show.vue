@@ -45,7 +45,7 @@
                     </div>
                 </div>
 
-                <dl class="mt-8 grid gap-4 text-sm sm:grid-cols-3">
+                <dl class="mt-8 grid gap-4 text-sm sm:grid-cols-4">
                     <div class="rounded-xl border border-white/5 bg-black/20 p-4">
                         <dt class="text-xs text-gray-500">المعرّف التسلسلي</dt>
                         <dd class="mt-1 font-black text-white">{{ topic.serial_number }}</dd>
@@ -57,6 +57,10 @@
                     <div class="rounded-xl border border-white/5 bg-black/20 p-4">
                         <dt class="text-xs text-gray-500">عدد الفروع</dt>
                         <dd class="mt-1 font-black text-white">{{ children.length }}</dd>
+                    </div>
+                    <div class="rounded-xl border border-white/5 bg-black/20 p-4">
+                        <dt class="text-xs text-gray-500">الكتب المرتبطة</dt>
+                        <dd class="mt-1 font-black text-emerald-400">{{ topic.books_count }}</dd>
                     </div>
                 </dl>
             </section>
@@ -88,6 +92,7 @@ interface Topic {
     name: string;
     slug: string;
     description: string | null;
+    books_count: number;
 }
 
 const props = defineProps<{

@@ -288,3 +288,19 @@ async fn the_owner_can_soft_delete_a_note(app: Application) -> laravel::Result<(
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_super_admin_can_moderate_any_note(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let admin = User::factory().super_admin().create().await?;
+    let note = Note::factory().written_by(&owner).create().await?;
+
+    app.delete(format!("/notes/{}", note.id))
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/notes");
+
+    assert!(Note::find_or_fail(note.id).await?.deleted_at.is_some());
+
+    Ok(())
+}

@@ -160,10 +160,24 @@ pub async fn store(Valid(input): Valid<NewVideo>) -> laravel::Result<Redirect> {
     Ok(redirect!(show, &video).with("status", "تم إنشاء الفيديو بنجاح"))
 }
 
-pub async fn show(mut video: Video) -> laravel::Result<Page> {
+pub async fn show(user: Authenticated<User>, mut video: Video) -> laravel::Result<Page> {
     ensure_visible(&video)?;
-    video.load((Video::authors, Video::categories)).await?;
-    video.load((Video::book, Video::series, Video::audio)).await?;
+    if video.is_restricted && !user.can_view_restricted() {
+        laravel::abort!(403, "هذا التسجيل المرئي مقيّد الوصول.");
+    }
+    video
+        .load((
+            Video::authors,
+            Video::categories.query(|categories| categories.filter(Category::is_visible())),
+        ))
+        .await?;
+    video
+        .load((
+            Video::book.query(|book| book.filter(Book::is_visible())),
+            Video::series.query(|series| series.filter(Series::is_visible())),
+            Video::audio.query(|audio| audio.filter(Audio::is_visible())),
+        ))
+        .await?;
 
     Ok(inertia::render("Videos/Show", props! { video }))
 }
@@ -277,7 +291,7 @@ pub async fn update(mut video: Video, Valid(input): Valid<UpdateVideo>) -> larav
 }
 
 pub async fn destroy(user: Authenticated<User>, mut video: Video) -> laravel::Result<Redirect> {
-    user.authorize(UserPolicy::curate_metadata, ()).await?;
+    user.authorize(UserPolicy::soft_delete_records, ()).await?;
     ensure_visible(&video)?;
 
     update!(video {

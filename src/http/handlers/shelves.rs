@@ -2,10 +2,11 @@ use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
+use laravel::str::Uuid;
 use laravel::validation::{Sometimes, Valid};
 use serde::Serialize;
 
-use crate::models::{Shelf, User, UserPolicy};
+use crate::models::{Shelf, User, UserPolicy, Version};
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -61,6 +62,16 @@ pub async fn store(Valid(input): Valid<NewShelf>) -> laravel::Result<Redirect> {
 }
 
 pub async fn show(shelf: Shelf) -> laravel::Result<Page> {
+    let shelf = Shelf::query()
+        .with(Shelf::versions.query(|versions| {
+            versions
+                .filter(Version::is_visible())
+                .with(Version::publisher)
+                .order_by(Version::created_at.desc())
+        }))
+        .find_or_fail(shelf.id)
+        .await?;
+
     Ok(inertia::render("Shelves/Show", props! { shelf }))
 }
 
@@ -93,9 +104,22 @@ pub async fn update(mut shelf: Shelf, Valid(input): Valid<UpdateShelf>) -> larav
 }
 
 pub async fn destroy(user: Authenticated<User>, shelf: Shelf) -> laravel::Result<Redirect> {
-    user.authorize(UserPolicy::curate_metadata, ()).await?;
+    user.authorize(UserPolicy::soft_delete_records, ()).await?;
 
     shelf.delete().await?;
 
     Ok(redirect!(index).with("status", "تم حذف الرف بنجاح"))
+}
+
+#[laravel::input]
+#[validate(authorize(UserPolicy::soft_delete_records))]
+pub struct BulkDestroy {
+    #[validate(required, min_items(1), max_items(100))]
+    pub ids: Vec<Uuid>,
+}
+
+pub async fn bulk_destroy(Valid(input): Valid<BulkDestroy>) -> laravel::Result<Redirect> {
+    Shelf::query().filter(Shelf::id.is_in(&input.ids)).delete().await?;
+
+    Ok(redirect!(index).with("status", "تم حذف الرفوف المحددة بنجاح"))
 }

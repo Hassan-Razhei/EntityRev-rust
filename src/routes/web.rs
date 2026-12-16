@@ -20,6 +20,8 @@ pub fn routes(route: &mut Router) {
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth::login::show);
         route.post("/login", auth::login::store);
+        route.get("/register", auth::register::show);
+        route.post("/register", auth::register::store);
     });
 
     route.post("/logout", auth::login::destroy).middleware(Authenticate);
@@ -28,19 +30,32 @@ pub fn routes(route: &mut Router) {
         route.get("/dashboard", dashboard::show);
         route.get("/search", search::show);
 
+        route.post("/categories/bulk-destroy", categories::bulk_destroy);
         resource!(categories);
+        route.post("/authors/bulk-destroy", authors::bulk_destroy);
+        route.post("/authors/{author}/restore", authors::restore);
+        route.delete("/authors/{author}/force-delete", authors::force_delete);
         resource!(authors);
         resource!(books);
         resource!(manuscripts);
         resource!(audios);
         resource!(videos);
+        route.post("/publishers/bulk-destroy", publishers::bulk_destroy);
         resource!(publishers);
+        route.post("/topics/bulk-destroy", topics::bulk_destroy);
         resource!(topics);
+        route.post("/series/bulk-destroy", series::bulk_destroy);
+        route.post("/series/{series}/entities", series::attach_entity);
         resource!(series);
+        route.post("/collections/{collection}/entities", collections::attach_entity);
         resource!(collections);
+        route.post("/tags/bulk-destroy", tags::bulk_destroy);
         resource!(tags);
+        route.post("/languages/bulk-destroy", languages::bulk_destroy);
         resource!(languages);
+        route.post("/shelves/bulk-destroy", shelves::bulk_destroy);
         resource!(shelves);
+        route.post("/bookers/bulk-destroy", bookers::bulk_destroy);
         resource!(bookers);
         resource!(comments);
         resource!(notes);
@@ -56,6 +71,7 @@ pub fn routes(route: &mut Router) {
             .middleware(ensure_user_has_role("transcriber,editor,chief_editor,super_admin"))
             .group(|route| {
                 route.get("/studio/resume", studio::resume);
+                route.post("/studio/uploads", studio::uploads::store);
 
                 route.get("/studio/{type}/{slug}/{child_id?}", studio::editor::show);
                 route.post("/studio/{type}/{slug}/save", studio::editor::save_full);

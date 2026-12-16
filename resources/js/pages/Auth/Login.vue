@@ -68,6 +68,11 @@
                         <span v-else>جاري المعالجة...</span>
                     </button>
                 </form>
+
+                <p class="mt-6 text-center text-sm text-gray-400">
+                    ليس لديك حساب؟
+                    <a href="/register" class="text-purple-400 transition hover:text-purple-300">إنشاء حساب</a>
+                </p>
             </div>
 
             <div class="text-center mt-6 text-sm text-gray-500">

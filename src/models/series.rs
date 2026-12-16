@@ -1,10 +1,11 @@
 use laravel::db::Condition;
-use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, IntoCreate, MorphedByMany, create, factory, model};
 use laravel::prelude::Str;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
-use crate::models::Author;
+use crate::models::relations::Seriable;
+use crate::models::{Audio, Author, Book, Manuscript, Video};
 
 /// An ordered series that groups works together.
 #[model]
@@ -26,6 +27,14 @@ pub struct Series {
 
     #[belongs_to]
     pub author: BelongsTo<Option<Author>>,
+    #[morphed_by_many(Seriable::entity)]
+    pub books: MorphedByMany<Book, Seriable>,
+    #[morphed_by_many(Seriable::entity)]
+    pub manuscripts: MorphedByMany<Manuscript, Seriable>,
+    #[morphed_by_many(Seriable::entity)]
+    pub audios: MorphedByMany<Audio, Seriable>,
+    #[morphed_by_many(Seriable::entity)]
+    pub videos: MorphedByMany<Video, Seriable>,
 }
 
 impl Series {

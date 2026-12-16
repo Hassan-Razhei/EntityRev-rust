@@ -1,6 +1,6 @@
 use laravel::Enum;
 use laravel::db::Condition;
-use laravel::model::{BelongsTo, Faker, IntoCreate, MorphToMany, create, factory, model};
+use laravel::model::{BelongsTo, Faker, IntoCreate, MorphMany, MorphToMany, create, factory, model};
 use laravel::numeric::Decimal;
 use laravel::prelude::Str;
 use laravel::str::Uuid;
@@ -8,7 +8,7 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::models::relations::{Authorable, Bookable, Categorizable, Tagging};
-use crate::models::{Author, Book, Booker, Category, Tag};
+use crate::models::{Author, Book, Booker, Category, Tag, Version};
 
 /// The editorial status of a manuscript, matching the table's check constraint.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -171,6 +171,8 @@ pub struct Manuscript {
     pub tags: MorphToMany<Tag>,
     #[morph_to_many(Bookable::bookable)]
     pub bookers: MorphToMany<Booker, Bookable>,
+    #[morph_many(Version::versionable)]
+    pub versions: MorphMany<Version>,
 }
 
 impl Manuscript {

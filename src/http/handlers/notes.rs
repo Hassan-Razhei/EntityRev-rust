@@ -104,7 +104,12 @@ pub async fn store(
 pub async fn show(Authenticated(user): Authenticated<User>, mut note: Note) -> laravel::Result<Page> {
     ensure_visible(&note)?;
     ensure_readable(&user, &note)?;
-    note.load((Note::user, Note::entity, Note::node)).await?;
+    note.load((
+        Note::user,
+        Note::entity,
+        Note::node.query(|node| node.filter(ContentNode::is_visible())),
+    ))
+    .await?;
 
     Ok(inertia::render("Notes/Show", props! { note }))
 }

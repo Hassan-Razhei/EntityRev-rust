@@ -192,6 +192,40 @@
             </section>
 
             <section class="rounded-2xl border border-white/10 bg-white/5 p-6">
+                <h2 class="mb-4 text-lg font-black text-white">الطبعات ({{ manuscript.versions.length }})</h2>
+                <ul v-if="manuscript.versions.length" class="divide-y divide-white/5">
+                    <li
+                        v-for="version in manuscript.versions"
+                        :key="version.id"
+                        class="flex flex-wrap items-center justify-between gap-3 py-3"
+                    >
+                        <div>
+                            <p class="font-bold text-white">{{ version.title ?? 'طبعة بدون عنوان' }}</p>
+                            <p class="text-xs text-gray-500">
+                                الطبعة {{ version.edition_number }} ·
+                                {{ version.publisher?.name ?? 'ناشر غير محدد' }}
+                                <template v-if="version.edition_gregorian_year">
+                                    · {{ version.edition_gregorian_year }}
+                                </template>
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs font-bold">
+                            <span class="rounded-full border border-white/10 px-3 py-1 text-gray-400">
+                                {{ version.format }}
+                            </span>
+                            <span class="rounded-full border border-sky-500/20 bg-sky-500/10 px-3 py-1 text-sky-400">
+                                {{ version.ocr_status }}
+                            </span>
+                            <span v-if="version.pages_count" class="text-gray-500">
+                                {{ version.pages_count }} صفحة
+                            </span>
+                        </div>
+                    </li>
+                </ul>
+                <p v-else class="text-sm text-gray-600">لا توجد طبعات مسجلة لهذه المخطوطة.</p>
+            </section>
+
+            <section class="rounded-2xl border border-white/10 bg-white/5 p-6">
                 <h2 class="mb-4 text-lg font-black text-white">الملفات</h2>
                 <dl class="space-y-3 text-sm">
                     <div class="flex items-center justify-between gap-4">
@@ -252,6 +286,16 @@ interface Manuscript {
     views_count: number;
     authors: { id: string; full_name: string }[];
     categories: { id: string; name: string }[];
+    versions: {
+        id: string;
+        title: string | null;
+        edition_number: number;
+        edition_gregorian_year: number | null;
+        pages_count: number | null;
+        format: string;
+        ocr_status: string;
+        publisher: { id: string; name: string } | null;
+    }[];
 }
 
 const props = defineProps<{

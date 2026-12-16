@@ -180,6 +180,12 @@ async fn a_curator_can_delete_a_language(app: Application) -> laravel::Result<()
     let user = User::factory().with_role(UserRole::ChiefEditor).create().await?;
     let language = Language::factory().create().await?;
 
+    let editor = User::factory().with_role(UserRole::Editor).create().await?;
+    app.delete(format!("/languages/{}", language.id))
+        .acting_as(&editor)
+        .await
+        .assert_status(403);
+
     app.delete(format!("/languages/{}", language.id))
         .acting_as(&user)
         .await
@@ -207,6 +213,42 @@ async fn a_researcher_cannot_change_languages(app: Application) -> laravel::Resu
         .await
         .assert_status(403);
     app.delete(&uri).acting_as(&user).await.assert_status(403);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn chief_editors_can_bulk_delete_languages(app: Application) -> laravel::Result<()> {
+    let chief = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let first = Language::factory().create().await?;
+    let second = Language::factory().create().await?;
+    let kept = Language::factory().create().await?;
+
+    app.post("/languages/bulk-destroy")
+        .acting_as(&chief)
+        .form(vec![("ids[]", first.id.to_string()), ("ids[]", second.id.to_string())])
+        .await
+        .assert_redirect_to("/languages");
+
+    assert!(Language::find(first.id).await?.is_none());
+    assert!(Language::find(second.id).await?.is_none());
+    assert!(Language::find(kept.id).await?.is_some());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn researchers_cannot_bulk_delete_languages(app: Application) -> laravel::Result<()> {
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let item = Language::factory().create().await?;
+
+    app.post("/languages/bulk-destroy")
+        .acting_as(&researcher)
+        .form(vec![("ids[]", item.id.to_string())])
+        .await
+        .assert_status(403);
+
+    assert!(Language::find(item.id).await?.is_some());
 
     Ok(())
 }

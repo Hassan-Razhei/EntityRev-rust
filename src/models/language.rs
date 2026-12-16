@@ -1,8 +1,10 @@
 use laravel::Enum;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
+
+use crate::models::Version;
 
 /// The writing direction of a language, matching the table's check constraint.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -40,6 +42,9 @@ pub struct Language {
     #[default]
     pub is_active: bool,
     pub created_at: Timestamp,
+
+    #[has_many]
+    pub versions: HasMany<Version>,
 }
 
 #[factory(Language)]

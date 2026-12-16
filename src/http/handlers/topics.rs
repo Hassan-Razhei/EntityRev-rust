@@ -57,8 +57,15 @@ pub async fn store(Valid(input): Valid<NewTopic>) -> laravel::Result<Redirect> {
 pub async fn show(topic: Topic) -> laravel::Result<Page> {
     ensure_visible(&topic)?;
 
+    let topic = Topic::query().with_count(Topic::books).find_or_fail(topic.id).await?;
+
     let parent = match topic.parent_id {
-        Some(parent_id) => Topic::find(parent_id).await?,
+        Some(parent_id) => {
+            Topic::query()
+                .filter(Topic::id.eq(parent_id) & Topic::is_visible())
+                .first()
+                .await?
+        }
         None => None,
     };
     let children = Topic::query()
@@ -108,7 +115,7 @@ pub async fn update(mut topic: Topic, Valid(input): Valid<UpdateTopic>) -> larav
 }
 
 pub async fn destroy(user: Authenticated<User>, mut topic: Topic) -> laravel::Result<Redirect> {
-    user.authorize(UserPolicy::curate_metadata, ()).await?;
+    user.authorize(UserPolicy::soft_delete_records, ()).await?;
     ensure_visible(&topic)?;
 
     update!(topic {
@@ -117,6 +124,22 @@ pub async fn destroy(user: Authenticated<User>, mut topic: Topic) -> laravel::Re
     .await?;
 
     Ok(redirect!(index).with("status", "تم حذف الموضوع بنجاح"))
+}
+
+#[laravel::input]
+#[validate(authorize(UserPolicy::soft_delete_records))]
+pub struct BulkDestroy {
+    #[validate(required, min_items(1), max_items(100))]
+    pub ids: Vec<Uuid>,
+}
+
+pub async fn bulk_destroy(Valid(input): Valid<BulkDestroy>) -> laravel::Result<Redirect> {
+    update!(Topic::query().filter(Topic::id.is_in(&input.ids) & Topic::is_visible()) {
+        deleted_at: laravel::now()
+    })
+    .await?;
+
+    Ok(redirect!(index).with("status", "تم حذف الموضوعات المحددة بنجاح"))
 }
 
 fn ensure_visible(topic: &Topic) -> laravel::Result<()> {
