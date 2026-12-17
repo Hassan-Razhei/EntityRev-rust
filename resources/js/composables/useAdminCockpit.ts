@@ -485,6 +485,7 @@ export interface AdminCockpit {
     getPeopleAsset: (key: PeopleType) => AssetPage<PersonRow> | null;
     getPeopleItems: (key: PeopleType) => PersonRow[];
     getStudioItems: (key: StudioType) => StudioRow[];
+    getStudioAsset: (key: StudioType) => AssetPage<StudioRow> | null;
     getTaxonomyItems: (key: TaxonomyType) => TaxonomyRow[];
 }
 
@@ -585,6 +586,19 @@ export function useAdminCockpit(data: CockpitData = {}): AdminCockpit {
         }
     }
 
+    function getStudioAsset(key: StudioType): AssetPage<StudioRow> | null {
+        switch (key) {
+            case 'studio-manuscripts':
+                return data.studioManuscripts ?? null;
+            case 'studio-audios':
+                return data.studioAudios ?? null;
+            case 'studio-videos':
+                return data.studioVideos ?? null;
+            default:
+                return null;
+        }
+    }
+
     function getTaxonomyItems(key: TaxonomyType): TaxonomyRow[] {
         switch (key) {
             case 'collections':
@@ -643,6 +657,7 @@ export function useAdminCockpit(data: CockpitData = {}): AdminCockpit {
         getPeopleAsset,
         getPeopleItems,
         getStudioItems,
+        getStudioAsset,
         getTaxonomyItems,
     };
 }

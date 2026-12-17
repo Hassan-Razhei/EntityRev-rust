@@ -73,16 +73,27 @@
                     :recent-users="recentUsers"
                     :deletions="deletions"
                     :recent-activities="recentActivities"
+                    :filters="filters"
                 />
 
                 <StudioView
                     v-else-if="isStudioView"
                     :studio-type="studioType"
                     :items="studioItems"
+                    :studio-asset="studioAsset"
                     :versions="versions"
+                    :filters="filters"
+                    :stats="stats"
+                    :status-meta="statusMeta"
                 />
 
-                <TaxonomyView v-else-if="isTaxonomyView" :taxonomy-type="taxonomyType" :items="taxonomyItems" />
+                <TaxonomyView
+                    v-else-if="isTaxonomyView"
+                    :taxonomy-type="taxonomyType"
+                    :items="taxonomyItems"
+                    :filters="filters"
+                    :stats="stats"
+                />
 
                 <OpsView v-else-if="currentViewKey === 'ops'" @navigate="loadView" />
 
@@ -160,6 +171,7 @@ const {
     getLibraryAsset,
     getPeopleAsset,
     getStudioItems,
+    getStudioAsset,
     getTaxonomyItems,
 } = useAdminCockpit(props);
 
@@ -178,6 +190,7 @@ const taxonomyType = computed(() => currentViewKey.value as TaxonomyType);
 const libraryAsset = computed(() => getLibraryAsset(libraryType.value));
 const peopleAsset = computed(() => getPeopleAsset(peopleType.value));
 const studioItems = computed(() => getStudioItems(studioType.value));
+const studioAsset = computed(() => getStudioAsset(studioType.value));
 const taxonomyItems = computed(() => getTaxonomyItems(taxonomyType.value));
 
 function handleSearch(term: string): void {

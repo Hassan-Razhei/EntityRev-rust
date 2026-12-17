@@ -1,0 +1,164 @@
+import type { InjectionKey } from 'vue';
+
+import type { CockpitFilters, StatusMeta } from './useAdminCockpit';
+
+// ─── Shared table contracts ─────────────────────────────────────────────────
+// One typed vocabulary for the whole table system: the generic DataTable, the
+// per-sector column configs, the toolbar controls and the bulk actions all
+// speak these types. Backend-driven values are strings that match the Rust
+// cockpit contract (src/actions/dashboard/cockpit.rs).
+
+/** Where a cell's content sits inside its column. */
+export type ColumnAlign = 'start' | 'center' | 'end';
+
+/** Row height preset shared by the primitives, the table and the toolbar. */
+export type TableDensity = 'comfortable' | 'compact';
+
+/** Breakpoints a column can hide below on narrow screens. */
+export type ColumnBreakpoint = 'sm' | 'md' | 'lg' | 'xl';
+
+/**
+ * One declarative column of a table.
+ *
+ * `key` is the stable identity: it names the `#cell-{key}` slot, the column
+ * picker entry and the sort column when `sortKey` is missing.
+ */
+export interface ColumnDef<T> {
+    /** Stable identity of the column (slot name: `cell-{key}`). */
+    key: string;
+    /** Header label shown to the user. */
+    label: string;
+    /** Registered cell renderer key (see `components/table/cellRegistry.ts`). */
+    cell?: string;
+    /** Row field read by the default text renderer (validated at the config site). */
+    field?: string;
+    /** Backend sort label, only when the backend whitelist contains it. */
+    sortKey?: string;
+    /** Horizontal alignment of header and cells. */
+    align?: ColumnAlign;
+    /** Render as a monospace, LTR value (serial numbers, slugs, ISBN). */
+    mono?: boolean;
+    /** Tailwind width classes for the column. */
+    width?: string;
+    /** Never hideable in the column picker. */
+    required?: boolean;
+    /** Visible by default (defaults to true). */
+    visible?: boolean;
+    /** Hide the column below a breakpoint. */
+    hideBelow?: ColumnBreakpoint;
+    /** Truncate long text, keeping the full value in `title`. */
+    truncate?: boolean;
+    /** Extra classes applied to every cell of the column. */
+    class?: string;
+    /** Static extra props forwarded to the registered cell (e.g. field names). */
+    cellProps?: Record<string, unknown>;
+}
+
+/** The active sort, mirrored in the `sort`/`direction` query parameters. */
+export interface SortState {
+    /** Backend sort label (e.g. `الأحدث`); null keeps the backend default. */
+    key: string | null;
+    direction: 'asc' | 'desc' | null;
+}
+
+/** One entry of a sort select: a backend label plus its direction. */
+export interface SortOption {
+    label: string;
+    sort: string;
+    direction: 'asc' | 'desc';
+}
+
+/**
+ * Injection key for the cockpit status metadata.
+ *
+ * The orchestrator provides it once per page so status cells can color
+ * themselves without threading the map through every column config.
+ */
+export const statusMetaKey: InjectionKey<StatusMeta> = Symbol('cockpit-status-meta');
+
+/**
+ * The list state the toolbar edits.
+ *
+ * It is the parsed query string in input-friendly shape: `search` is always a
+ * string (the input value) while the URL readers keep it nullable.
+ */
+export interface FilterState {
+    page: number;
+    perPage: number;
+    search: string;
+    status: string | null;
+    category: string | null;
+    sort: string | null;
+    direction: 'asc' | 'desc' | null;
+}
+
+/** Normalize the parsed cockpit query into the toolbar's filter state. */
+export function filterStateFrom(filters: CockpitFilters): FilterState {
+    return {
+        page: filters.page,
+        perPage: filters.per_page,
+        search: filters.search ?? '',
+        status: filters.status,
+        category: filters.category,
+        sort: filters.sort,
+        direction: filters.direction,
+    };
+}
+
+/**
+ * One bulk action offered above the table.
+ *
+ * An action is only rendered when `endpoint` is a route that actually exists;
+ * `ability` mirrors the `auth.user.can` map so the UI never offers what the
+ * server would refuse.
+ */
+export interface BulkAction<T> {
+    key: string;
+    label: string;
+    /** Real route the selected ids are posted to. */
+    endpoint: string;
+    /** Ability from `auth.user.can` required to see the action. */
+    ability?: string;
+    /** Confirmation message built from the selected rows. */
+    confirm?: (selected: T[]) => string;
+    /** Style the action as destructive. */
+    danger?: boolean;
+}
+
+/**
+ * Everything one sector table needs to render itself.
+ *
+ * The orchestrator (`AssetTable`) reads it together with the asset page and
+ * the cockpit metadata; config files under `pages/AdminDashboard/assets/`
+ * declare one per asset.
+ */
+export interface AssetTableConfig<T extends { id: string }> {
+    /** View key: drives the stats total and the per-asset status counts. */
+    key: string;
+    title: string;
+    subtitle?: string;
+    /** Header icon (emoji or short glyph). */
+    icon?: string;
+    createUrl?: string;
+    createLabel?: string;
+    /** Declarative columns; only real row fields. */
+    columns: ColumnDef<T>[];
+    /** Backend sort labels offered by this asset (its real whitelist). */
+    sortOptions?: SortOption[];
+    /** Real category rows for the category filter. */
+    categoryOptions?: { value: string; label: string }[];
+    searchPlaceholder?: string;
+    /** Only actions whose route actually exists. */
+    bulkActions?: BulkAction<T>[];
+    /** Static server-truncated list: no server toolbar filters and no pager. */
+    static?: boolean;
+    /** Static lists only: filter the fetched rows locally from the toolbar search. */
+    clientSearch?: boolean;
+    /** Text a client search matches against (defaults to the row's string values). */
+    searchText?: (row: T) => string;
+    emptyTitle?: string;
+    emptyDescription?: string;
+    rowClickable?: boolean;
+    /** Extra handler for custom cell actions. */
+    onRowAction?: (action: string, row: T) => void;
+}
