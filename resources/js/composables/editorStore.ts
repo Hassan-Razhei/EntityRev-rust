@@ -1,11 +1,12 @@
 // ─── Editor store ─────────────────────────────────────────────────────────
-// Pinia-free port of the reference EditorStore. Everything that does not
-// depend on Tiptap is kept: document loading, dirty tracking, the save
-// contract and the lock handshake. The editor instance and the commands that
-// need it are gone; the Studio UI owns the editor itself.
+// Pinia-free port of the reference EditorStore: document loading, dirty
+// tracking, the save contract and the lock handshake, plus the editor
+// presence and command surface from the reference TiptapStore.
 
-import { computed, ref } from 'vue';
+import type { Editor } from '@tiptap/vue-3';
+import { computed, ref, shallowRef } from 'vue';
 
+import { runEditorCommand, type EditorCommandName } from '../components/editor/editorCommands';
 import { createStore } from './store';
 import { StudioApiError } from './studioApi';
 import { requestJson } from './studioApi';
@@ -152,10 +153,27 @@ function createEditorStore() {
     const saveGeneration = ref(0);
     const inFlightSave = ref<Promise<boolean> | null>(null);
 
+    // Editor presence. shallowRef keeps Vue from proxying the Tiptap instance.
+    const editor = shallowRef<Editor | null>(null);
+    const revision = ref(0);
+    let revisionHandler: (() => void) | null = null;
+
     // Getters
     const documentTitle = computed(() => currentContentNode.value?.title || 'مستند جديد');
 
     const hasUnsavedChanges = computed(() => content.value !== savedContentSnapshot.value);
+
+    const canUndo = computed(() => {
+        void revision.value;
+
+        return Boolean(editor.value?.can().undo());
+    });
+
+    const canRedo = computed(() => {
+        void revision.value;
+
+        return Boolean(editor.value?.can().redo());
+    });
 
     // Actions
     const setBaseContentHashes = (html: string | null | undefined) => {
@@ -236,6 +254,39 @@ function createEditorStore() {
 
     const setDocumentLockToken = (token: string | null | undefined) => {
         documentLockToken.value = token || null;
+    };
+
+    const setEditor = (instance: Editor | null) => {
+        if (editor.value && revisionHandler) {
+            editor.value.off('transaction', revisionHandler);
+            editor.value.off('selectionUpdate', revisionHandler);
+        }
+
+        editor.value = instance;
+        revisionHandler = instance
+            ? () => {
+                  revision.value += 1;
+              }
+            : null;
+
+        if (instance && revisionHandler) {
+            instance.on('transaction', revisionHandler);
+            instance.on('selectionUpdate', revisionHandler);
+        }
+    };
+
+    const executeCommand = (command: EditorCommandName, value: number | string | null = null): boolean =>
+        runEditorCommand(editor.value, command, value);
+
+    const isActive = (name: string, attributes: Record<string, unknown> = {}): boolean => {
+        // Read the revision so toolbar active states re-render on transactions.
+        void revision.value;
+
+        if (!editor.value) {
+            return false;
+        }
+
+        return editor.value.isActive(name, attributes);
     };
 
     const performSave = async (options: EditorSaveOptions = {}): Promise<boolean> => {
@@ -440,10 +491,14 @@ function createEditorStore() {
         baseContentHashes,
         saveGeneration,
         inFlightSave,
+        editor,
+        revision,
 
         // Getters
         documentTitle,
         hasUnsavedChanges,
+        canUndo,
+        canRedo,
 
         // Actions
         setDocumentLockToken,
@@ -454,6 +509,9 @@ function createEditorStore() {
         setEditorMode,
         setResourceData,
         setTitle,
+        setEditor,
+        executeCommand,
+        isActive,
         save,
     });
 }
