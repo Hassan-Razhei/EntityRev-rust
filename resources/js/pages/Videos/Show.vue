@@ -62,8 +62,20 @@
                         </p>
 
                         <div class="mt-6">
-                            <video v-if="sourceUrl" controls class="w-full rounded-xl bg-black" :src="sourceUrl" />
-                            <p v-else class="rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-gray-500">
+                            <MediaPlayer
+                                v-if="source.src"
+                                :src="source.src"
+                                :title="video.title"
+                                type="video"
+                                embedded
+                                :can-manage-segments="false"
+                                :duration-hint="video.duration_ms > 0 ? video.duration_ms / 1000 : null"
+                                :format-label="video.format"
+                            />
+                            <p
+                                v-else
+                                class="rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-gray-500"
+                            >
                                 لا يوجد ملف مرئي مرتبط بهذه المرئية.
                             </p>
                         </div>
@@ -122,7 +134,11 @@
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">الأبعاد</dt>
                             <dd class="font-bold text-white" dir="ltr">
-                                {{ video.width_pixels && video.height_pixels ? `${video.width_pixels}x${video.height_pixels}` : '—' }}
+                                {{
+                                    video.width_pixels && video.height_pixels
+                                        ? `${video.width_pixels}x${video.height_pixels}`
+                                        : '—'
+                                }}
                             </dd>
                         </div>
                         <div class="flex items-center justify-between gap-4">
@@ -143,7 +159,9 @@
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">مسار الملف</dt>
-                            <dd class="max-w-[60%] truncate font-bold text-white" dir="ltr">{{ video.file_path ?? '—' }}</dd>
+                            <dd class="max-w-[60%] truncate font-bold text-white" dir="ltr">
+                                {{ video.file_path ?? '—' }}
+                            </dd>
                         </div>
                     </dl>
                 </div>
@@ -161,7 +179,9 @@
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">المكان</dt>
-                            <dd class="max-w-[60%] truncate font-bold text-white">{{ video.recording_location ?? '—' }}</dd>
+                            <dd class="max-w-[60%] truncate font-bold text-white">
+                                {{ video.recording_location ?? '—' }}
+                            </dd>
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">المدينة / البلد</dt>
@@ -172,7 +192,11 @@
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">الكتاب / السلسلة / الصوت</dt>
                             <dd class="max-w-[60%] truncate font-bold text-white">
-                                {{ [video.book?.title, video.series?.title, video.audio?.title].filter(Boolean).join('، ') || '—' }}
+                                {{
+                                    [video.book?.title, video.series?.title, video.audio?.title]
+                                        .filter(Boolean)
+                                        .join('، ') || '—'
+                                }}
                             </dd>
                         </div>
                     </dl>
@@ -196,6 +220,8 @@
 import { Link, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
+import MediaPlayer from '../../components/player/MediaPlayer.vue';
+import { buildPlayerSource } from '../../composables/playerSource';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface Video {
@@ -264,13 +290,12 @@ const transcriptionLabels: Record<string, string> = {
     final: 'نهائي',
 };
 
-const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/');
-
-const sourceUrl = computed(() => {
-    if (props.video.stream_url) return props.video.stream_url;
-    if (props.video.file_path) return `/stream/video/${encodePath(props.video.file_path)}`;
-    return null;
-});
+const source = computed(() =>
+    buildPlayerSource({
+        media: { stream_url: props.video.stream_url, file_path: props.video.file_path },
+        type: 'video',
+    }),
+);
 
 const formatSerial = (value: number) => `#${String(value).padStart(5, '0')}`;
 

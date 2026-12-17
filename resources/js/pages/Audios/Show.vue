@@ -62,8 +62,22 @@
                         </p>
 
                         <div class="mt-6">
-                            <audio v-if="sourceUrl" controls class="w-full" :src="sourceUrl" />
-                            <p v-else class="rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-gray-500">
+                            <MediaPlayer
+                                v-if="source.src"
+                                :src="source.src"
+                                :title="audio.title"
+                                type="audio"
+                                embedded
+                                :can-manage-segments="false"
+                                :duration-hint="audio.duration_ms > 0 ? audio.duration_ms / 1000 : null"
+                                :format-label="audio.format"
+                                :channels-label="audio.channels"
+                                :sample-rate-label="audio.sample_rate ? `${audio.sample_rate} Hz` : null"
+                            />
+                            <p
+                                v-else
+                                class="rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-gray-500"
+                            >
                                 لا يوجد ملف صوتي مرتبط بهذا التسجيل.
                             </p>
                         </div>
@@ -129,11 +143,15 @@
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">حالة التفريغ</dt>
-                            <dd class="font-bold text-white">{{ transcriptionLabels[audio.transcription_status] ?? audio.transcription_status }}</dd>
+                            <dd class="font-bold text-white">
+                                {{ transcriptionLabels[audio.transcription_status] ?? audio.transcription_status }}
+                            </dd>
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">مسار الملف</dt>
-                            <dd class="max-w-[60%] truncate font-bold text-white" dir="ltr">{{ audio.file_path ?? '—' }}</dd>
+                            <dd class="max-w-[60%] truncate font-bold text-white" dir="ltr">
+                                {{ audio.file_path ?? '—' }}
+                            </dd>
                         </div>
                     </dl>
                 </div>
@@ -151,7 +169,9 @@
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">المكان</dt>
-                            <dd class="max-w-[60%] truncate font-bold text-white">{{ audio.recording_location ?? '—' }}</dd>
+                            <dd class="max-w-[60%] truncate font-bold text-white">
+                                {{ audio.recording_location ?? '—' }}
+                            </dd>
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">المدينة / البلد</dt>
@@ -186,6 +206,8 @@
 import { Link, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
+import MediaPlayer from '../../components/player/MediaPlayer.vue';
+import { buildPlayerSource } from '../../composables/playerSource';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface Audio {
@@ -249,13 +271,12 @@ const transcriptionLabels: Record<string, string> = {
     final: 'نهائي',
 };
 
-const encodePath = (path: string) => path.split('/').map(encodeURIComponent).join('/');
-
-const sourceUrl = computed(() => {
-    if (props.audio.stream_url) return props.audio.stream_url;
-    if (props.audio.file_path) return `/stream/audio/${encodePath(props.audio.file_path)}`;
-    return null;
-});
+const source = computed(() =>
+    buildPlayerSource({
+        media: { stream_url: props.audio.stream_url, file_path: props.audio.file_path },
+        type: 'audio',
+    }),
+);
 
 const formatSerial = (value: number) => `#${String(value).padStart(5, '0')}`;
 
