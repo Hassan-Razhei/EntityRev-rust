@@ -1,32 +1,40 @@
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
+use app::config::media::Media;
 use laravel::testing::prelude::*;
 
-/// Where media tests keep their fixtures, outside the repository.
-const MEDIA_ROOT: &str = "/tmp/opencode/entityrev-media-tests";
-
 fn media_app() -> Application {
-    app::testing::configure().with_env("MEDIA_ROOT", MEDIA_ROOT).create()
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let root = std::env::temp_dir().join(format!(
+        "entityrev-media-tests-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).expect("the media root is writable");
+
+    app::testing::configure()
+        .with_env("MEDIA_ROOT", root.to_string_lossy().into_owned())
+        .create()
 }
 
-/// Start a test from an empty media root and write `relative` with `contents`.
-fn fixture(relative: &str, contents: &[u8]) -> PathBuf {
-    let path = Path::new(MEDIA_ROOT).join(relative);
+fn media_root(app: &Application) -> PathBuf {
+    PathBuf::from(&app.config().section::<Media>().root)
+}
+
+/// Write `relative` with `contents` under the test's media root.
+fn fixture(root: &Path, relative: &str, contents: &[u8]) -> PathBuf {
+    let path = root.join(relative);
     std::fs::create_dir_all(path.parent().expect("the fixture has a directory")).expect("the media root is writable");
     std::fs::write(&path, contents).expect("the fixture is written");
 
     path
 }
 
-fn reset_media_root() {
-    let _ = std::fs::remove_dir_all(MEDIA_ROOT);
-    std::fs::create_dir_all(MEDIA_ROOT).expect("the media root is writable");
-}
-
 #[laravel::test(app = media_app)]
 async fn audio_is_streamed_with_range_support(app: Application) {
-    reset_media_root();
-    fixture("audio/sample.mp3", b"0123456789");
+    fixture(&media_root(&app), "audio/sample.mp3", b"0123456789");
 
     let response = app.get("/stream/audio/audio/sample.mp3").await;
     response
@@ -48,8 +56,7 @@ async fn audio_is_streamed_with_range_support(app: Application) {
 
 #[laravel::test(app = media_app)]
 async fn video_paths_fall_back_to_the_videos_directory(app: Application) {
-    reset_media_root();
-    fixture("videos/clip.mp4", b"video-bytes");
+    fixture(&media_root(&app), "videos/clip.mp4", b"video-bytes");
 
     app.get("/stream/video/clip.mp4")
         .await
@@ -61,16 +68,13 @@ async fn video_paths_fall_back_to_the_videos_directory(app: Application) {
 
 #[laravel::test(app = media_app)]
 async fn missing_media_is_not_found(app: Application) {
-    reset_media_root();
-
     app.get("/stream/audio/does-not-exist.mp3").await.assert_not_found();
     app.get("/stream/video/does-not-exist.mp4").await.assert_not_found();
 }
 
 #[laravel::test(app = media_app)]
 async fn media_outside_the_root_is_not_served(app: Application) {
-    reset_media_root();
-    std::fs::write(Path::new(MEDIA_ROOT).join("secret.txt"), b"secret").expect("the secret is written");
+    std::fs::write(media_root(&app).join("secret.txt"), b"secret").expect("the secret is written");
 
     app.get("/stream/audio/%2e%2e/secret.txt").await.assert_not_found();
     app.get("/stream/audio/%2e%2e%2fsecret.txt").await.assert_not_found();
@@ -79,13 +83,13 @@ async fn media_outside_the_root_is_not_served(app: Application) {
 #[cfg(unix)]
 #[laravel::test(app = media_app)]
 async fn symlinks_cannot_escape_the_media_root(app: Application) {
-    reset_media_root();
-    fixture("audio/real.mp3", b"inside");
+    let root = media_root(&app);
+    fixture(&root, "audio/real.mp3", b"inside");
 
-    let outside = Path::new("/tmp/opencode/entityrev-media-outside.txt");
-    std::fs::write(outside, b"outside").expect("the outside file is written");
-    let link = Path::new(MEDIA_ROOT).join("audio/link.txt");
-    std::os::unix::fs::symlink(outside, &link).expect("the symlink is created");
+    let outside = root.with_extension("outside.txt");
+    std::fs::write(&outside, b"outside").expect("the outside file is written");
+    let link = root.join("audio/link.txt");
+    std::os::unix::fs::symlink(&outside, &link).expect("the symlink is created");
 
     app.get("/stream/audio/audio/real.mp3").await.assert_ok();
     app.get("/stream/audio/audio/link.txt").await.assert_not_found();
