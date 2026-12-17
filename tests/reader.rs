@@ -1,0 +1,247 @@
+use app::models::{Book, ContentNode, Manuscript, ReadingPosition, StudioEntityType, User, UserRole};
+use laravel::model::update;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn a_guest_can_read_a_public_book(app: Application) -> laravel::Result<()> {
+    let book = Book::factory().titled("Al-Shifa").create().await?;
+    ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .titled("الباب الأول")
+        .ordered(1)
+        .create()
+        .await?;
+    let second = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .titled("الباب الثاني")
+        .ordered(2)
+        .create()
+        .await?;
+
+    app.get(format!("/reader/book/{}", book.slug))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Reader/Show")
+        .equals("type", "book")
+        .equals("entity.title", "Al-Shifa")
+        .equals("is_full_view", true)
+        .equals("hierarchy.0.title", "الباب الأول")
+        .equals("hierarchy.1.title", "الباب الثاني")
+        .equals("reading_position", serde_json::Value::Null)
+        .has("html_content");
+
+    app.get(format!("/reader/book/{}/{}", book.slug, second.id))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("is_full_view", false)
+        .equals("active_child_id", second.id.to_string())
+        .equals("active_slug", second.slug.clone());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_reader_rejects_unknown_entities_and_nodes(app: Application) -> laravel::Result<()> {
+    let book = Book::factory().create().await?;
+
+    app.get("/reader/book/does-not-exist").await.assert_status(404);
+    app.get("/reader/scroll/whatever").await.assert_status(404);
+    app.get(format!("/reader/book/{}/does-not-exist", book.slug))
+        .await
+        .assert_status(404);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn restricted_entities_need_a_privileged_reader(app: Application) -> laravel::Result<()> {
+    let mut book = Book::factory().create().await?;
+    update!(book { is_restricted: true }).await?;
+    let url = format!("/reader/book/{}", book.slug);
+
+    app.get(&url).await.assert_status(404);
+
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    app.get(&url).acting_as(&researcher).await.assert_status(404);
+
+    let verified = User::factory().with_role(UserRole::VerifiedResearcher).create().await?;
+    app.get(&url).acting_as(&verified).await.assert_ok().assert_inertia();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_book_reader_is_reached_by_slug(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let book = Book::factory().titled("Al-Shifa").create().await?;
+    let url = format!("/books/{}/reader", book.slug);
+
+    app.get(&url).await.assert_redirect_to("/login");
+    app.get(&url)
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Reader/Show")
+        .equals("entity.title", "Al-Shifa");
+    app.get("/books/missing/reader")
+        .acting_as(&user)
+        .await
+        .assert_status(404);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_manuscript_reader_receives_every_page(app: Application) -> laravel::Result<()> {
+    let manuscript = Manuscript::factory().create().await?;
+    ContentNode::factory()
+        .for_entity(StudioEntityType::Manuscript, manuscript.id)
+        .titled("الصفحة الأولى")
+        .ordered(1)
+        .create()
+        .await?;
+    ContentNode::factory()
+        .for_entity(StudioEntityType::Manuscript, manuscript.id)
+        .titled("الصفحة الثانية")
+        .ordered(2)
+        .create()
+        .await?;
+
+    app.get(format!("/reader/manuscript/{}", manuscript.slug))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("type", "manuscript")
+        .equals("siblings_content.0.title", "الصفحة الأولى")
+        .equals("siblings_content.1.title", "الصفحة الثانية");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_authenticated_user_can_search_inside_an_entity(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let book = Book::factory().create().await?;
+    let mut node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .titled("فصل الطب")
+        .create()
+        .await?;
+    update!(node {
+        plain_text: Some("الطب يعالج الأبدان بإذن الله.".to_owned())
+    })
+    .await?;
+    let url = format!("/reader/book/{}/search", book.slug);
+
+    app.get(&url).await.assert_redirect_to("/login");
+
+    app.get(format!("{url}?q=الأبدان"))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_json_path("count", 1)
+        .assert_json_path("results.0.id", node.id.to_string())
+        .assert_json_path("results.0.title", "فصل الطب")
+        .assert_json_path("results.0.snippet", "الطب يعالج الأبدان بإذن الله.");
+
+    app.get(&url)
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_json_path("count", 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_reader_can_save_and_move_their_reading_position(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let book = Book::factory().create().await?;
+    let node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .create()
+        .await?;
+
+    app.post("/api/reader/position")
+        .acting_as(&user)
+        .json(json!({
+            "entity_id": book.id,
+            "entity_type": "book",
+            "node_slug": node.slug,
+            "scroll_offset": 120,
+        }))
+        .await
+        .assert_ok()
+        .assert_json_path("message", "تم حفظ موضع القراءة");
+
+    let position = ReadingPosition::first_where(ReadingPosition::user_id.eq(user.id))
+        .await?
+        .expect("the position was stored");
+    assert_eq!(position.entity_type, "book");
+    assert_eq!(position.entity_id, book.id);
+    assert_eq!(position.scroll_offset, 120);
+
+    app.post("/api/reader/position")
+        .acting_as(&user)
+        .json(json!({
+            "entity_id": book.id,
+            "entity_type": "book",
+            "node_slug": "second-node",
+            "scroll_offset": 480,
+        }))
+        .await
+        .assert_ok();
+
+    let position = ReadingPosition::first_where(ReadingPosition::user_id.eq(user.id))
+        .await?
+        .expect("the position still exists");
+    assert_eq!(position.scroll_offset, 480);
+    assert_eq!(position.node_slug.as_deref(), Some("second-node"));
+
+    app.post("/api/reader/position")
+        .json(json!({ "entity_id": book.id, "entity_type": "book" }))
+        .await
+        .assert_status(401);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_reader_restores_a_saved_position(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let book = Book::factory().create().await?;
+    ReadingPosition::factory()
+        .for_entity(user.id, "book", book.id)
+        .at_offset(240)
+        .create()
+        .await?;
+
+    app.get(format!("/reader/book/{}", book.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("reading_position.scroll_offset", 240);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn saving_a_position_requires_a_known_entity(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    app.post("/api/reader/position")
+        .acting_as(&user)
+        .json(json!({
+            "entity_id": laravel::str::Uuid::from_u128(1),
+            "entity_type": "book",
+            "scroll_offset": 0,
+        }))
+        .await
+        .assert_status(404);
+
+    Ok(())
+}

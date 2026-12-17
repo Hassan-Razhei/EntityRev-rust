@@ -824,7 +824,7 @@ fn manuscript_row(manuscript: Manuscript) -> ManuscriptRow {
         .description
         .clone()
         .unwrap_or_else(|| "مخطوط نفيس من ذخائر المجموعات التراثية.".to_owned());
-    let reader_url = format!("/dev/manuscripter/{}", manuscript.slug);
+    let reader_url = format!("/reader/manuscript/{}", manuscript.slug);
     let studio_url = format!("/studio/manuscript/{}", manuscript.slug);
     let edit_url = format!("/manuscripts/{}/edit", manuscript.id);
 

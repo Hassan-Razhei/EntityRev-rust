@@ -15,6 +15,7 @@ pub mod media;
 pub mod notes;
 pub mod options;
 pub mod publishers;
+pub mod reader;
 pub mod search;
 pub mod series;
 pub mod shelves;

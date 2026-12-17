@@ -10,6 +10,12 @@
 
                 <div class="flex items-center gap-2 text-xs font-bold">
                     <Link
+                        :href="`/reader/audio/${audio.slug}`"
+                        class="rounded-xl border border-sky-500/20 px-5 py-2.5 text-sky-400 transition hover:border-sky-500/50"
+                    >
+                        قراءة
+                    </Link>
+                    <Link
                         :href="`/audios/${audio.id}/edit`"
                         class="rounded-xl border border-emerald-500/20 px-5 py-2.5 text-emerald-400 transition hover:border-emerald-500/50"
                     >

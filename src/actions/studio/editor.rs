@@ -81,6 +81,16 @@ impl StudioEntity {
             Self::Book(_) | Self::Manuscript(_) => None,
         }
     }
+
+    /// Whether reading the entity's content needs a privileged account.
+    pub fn is_restricted(&self) -> bool {
+        match self {
+            Self::Book(book) => book.is_restricted,
+            Self::Manuscript(manuscript) => manuscript.is_restricted,
+            Self::Audio(audio) => audio.is_restricted,
+            Self::Video(video) => video.is_restricted,
+        }
+    }
 }
 
 /// The uniform entity shape the editor page receives.

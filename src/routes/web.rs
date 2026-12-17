@@ -4,7 +4,8 @@ use laravel::routing::resource;
 
 use crate::http::handlers::{
     activities, audios, auth, authors, bookers, books, categories, collections, comments, dashboard, deletions,
-    languages, manuscripts, media, notes, publishers, search, series, shelves, studio, system, tags, topics, videos,
+    languages, manuscripts, media, notes, publishers, reader, search, series, shelves, studio, system, tags, topics,
+    videos,
 };
 use crate::http::middleware::{ensure_user_has_role, ensure_user_is_active};
 
@@ -29,6 +30,10 @@ pub fn routes(route: &mut Router) {
     route.middleware((Authenticate, ensure_user_is_active)).group(|route| {
         route.get("/dashboard", dashboard::show);
         route.get("/search", search::show);
+
+        route.get("/reader/{entity_type}/{slug}/search", reader::search);
+        route.post("/api/reader/position", reader::save_position);
+        route.get("/books/{book}/reader/{child_id?}", reader::book_show);
 
         route.post("/categories/bulk-destroy", categories::bulk_destroy);
         resource!(categories);
@@ -121,6 +126,10 @@ pub fn routes(route: &mut Router) {
             route.post("/api/system/list-files", system::list_files);
         });
     });
+
+    // The public reader is registered after the authenticated routes so
+    // `/reader/{type}/{slug}/search` matches its own route first.
+    route.get("/reader/{entity_type}/{slug}/{child_id?}", reader::show);
 
     route.fallback(async || laravel::abort(404));
 }
