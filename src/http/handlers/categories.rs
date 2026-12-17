@@ -140,22 +140,6 @@ pub async fn destroy(user: Authenticated<User>, mut category: Category) -> larav
     Ok(redirect!(index).with("status", "تم حذف التصنيف بنجاح"))
 }
 
-#[laravel::input]
-#[validate(authorize(UserPolicy::soft_delete_records))]
-pub struct BulkDestroy {
-    #[validate(required, min_items(1), max_items(100))]
-    pub ids: Vec<Uuid>,
-}
-
-pub async fn bulk_destroy(Valid(input): Valid<BulkDestroy>) -> laravel::Result<Redirect> {
-    update!(Category::query().filter(Category::id.is_in(&input.ids) & Category::is_visible()) {
-        deleted_at: laravel::now()
-    })
-    .await?;
-
-    Ok(redirect!(index).with("status", "تم حذف التصنيفات المحددة بنجاح"))
-}
-
 fn ensure_visible(category: &Category) -> laravel::Result<()> {
     if category.deleted_at.is_some() {
         laravel::abort!(404, "التصنيف غير موجود.");

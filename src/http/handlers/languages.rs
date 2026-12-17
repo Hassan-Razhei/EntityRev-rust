@@ -2,7 +2,6 @@ use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
-use laravel::str::Uuid;
 use laravel::validation::{Sometimes, Valid};
 use serde::Serialize;
 
@@ -128,22 +127,6 @@ pub async fn destroy(user: Authenticated<User>, language: Language) -> laravel::
     language.delete().await?;
 
     Ok(redirect!(index).with("status", "تم حذف اللغة بنجاح"))
-}
-
-#[laravel::input]
-#[validate(authorize(UserPolicy::soft_delete_records))]
-pub struct BulkDestroy {
-    #[validate(required, min_items(1), max_items(100))]
-    pub ids: Vec<Uuid>,
-}
-
-pub async fn bulk_destroy(Valid(input): Valid<BulkDestroy>) -> laravel::Result<Redirect> {
-    Language::query()
-        .filter(Language::id.is_in(&input.ids))
-        .delete()
-        .await?;
-
-    Ok(redirect!(index).with("status", "تم حذف اللغات المحددة بنجاح"))
 }
 
 #[derive(Serialize)]

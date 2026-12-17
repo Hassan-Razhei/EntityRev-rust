@@ -3,9 +3,11 @@ use laravel::prelude::*;
 use laravel::routing::resource;
 
 use crate::http::handlers::{
-    activities, audios, auth, authors, bookers, books, categories, collections, comments, dashboard, deletions,
-    languages, manuscripts, media, notes, publishers, reader, search, series, shelves, studio, system, tags, topics,
-    videos,
+    activities, audios, auth, author_bulk_deletions, author_force_deletions, author_restorations, authors,
+    booker_bulk_deletions, bookers, books, categories, category_bulk_deletions, collections, comments, dashboard,
+    deletions, language_bulk_deletions, languages, manuscripts, media, notes, publisher_bulk_deletions, publishers,
+    reader, search, series, series_bulk_deletions, shelf_bulk_deletions, shelves, studio, system, tag_bulk_deletions,
+    tags, topic_bulk_deletions, topics, videos,
 };
 use crate::http::middleware::{ensure_user_has_role, ensure_user_is_active};
 
@@ -35,32 +37,32 @@ pub fn routes(route: &mut Router) {
         route.post("/api/reader/position", reader::save_position);
         route.get("/books/{book}/reader/{child_id?}", reader::book_show);
 
-        route.post("/categories/bulk-destroy", categories::bulk_destroy);
+        route.post("/categories/bulk-destroy", category_bulk_deletions::store);
         resource!(categories);
-        route.post("/authors/bulk-destroy", authors::bulk_destroy);
-        route.post("/authors/{author}/restore", authors::restore);
-        route.delete("/authors/{author}/force-delete", authors::force_delete);
+        route.post("/authors/bulk-destroy", author_bulk_deletions::store);
+        route.post("/authors/{author}/restore", author_restorations::store);
+        route.delete("/authors/{author}/force-delete", author_force_deletions::destroy);
         resource!(authors);
         resource!(books);
         resource!(manuscripts);
         resource!(audios);
         resource!(videos);
-        route.post("/publishers/bulk-destroy", publishers::bulk_destroy);
+        route.post("/publishers/bulk-destroy", publisher_bulk_deletions::store);
         resource!(publishers);
-        route.post("/topics/bulk-destroy", topics::bulk_destroy);
+        route.post("/topics/bulk-destroy", topic_bulk_deletions::store);
         resource!(topics);
-        route.post("/series/bulk-destroy", series::bulk_destroy);
-        route.post("/series/{series}/entities", series::attach_entity);
+        route.post("/series/bulk-destroy", series_bulk_deletions::store);
+        resource!(series::entities);
         resource!(series);
-        route.post("/collections/{collection}/entities", collections::attach_entity);
+        resource!(collections::entities);
         resource!(collections);
-        route.post("/tags/bulk-destroy", tags::bulk_destroy);
+        route.post("/tags/bulk-destroy", tag_bulk_deletions::store);
         resource!(tags);
-        route.post("/languages/bulk-destroy", languages::bulk_destroy);
+        route.post("/languages/bulk-destroy", language_bulk_deletions::store);
         resource!(languages);
-        route.post("/shelves/bulk-destroy", shelves::bulk_destroy);
+        route.post("/shelves/bulk-destroy", shelf_bulk_deletions::store);
         resource!(shelves);
-        route.post("/bookers/bulk-destroy", bookers::bulk_destroy);
+        route.post("/bookers/bulk-destroy", booker_bulk_deletions::store);
         resource!(bookers);
         resource!(comments);
         resource!(notes);

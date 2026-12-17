@@ -2,7 +2,6 @@ use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
-use laravel::str::Uuid;
 use laravel::validation::{Sometimes, Valid};
 use serde::Serialize;
 
@@ -133,22 +132,6 @@ pub async fn destroy(user: Authenticated<User>, mut booker: Booker) -> laravel::
     .await?;
 
     Ok(redirect!(index).with("status", "تم حذف المساهم بنجاح"))
-}
-
-#[laravel::input]
-#[validate(authorize(UserPolicy::soft_delete_records))]
-pub struct BulkDestroy {
-    #[validate(required, min_items(1), max_items(100))]
-    pub ids: Vec<Uuid>,
-}
-
-pub async fn bulk_destroy(Valid(input): Valid<BulkDestroy>) -> laravel::Result<Redirect> {
-    update!(Booker::query().filter(Booker::id.is_in(&input.ids) & Booker::is_visible()) {
-        deleted_at: laravel::now()
-    })
-    .await?;
-
-    Ok(redirect!(index).with("status", "تم حذف المساهمين المحددين بنجاح"))
 }
 
 fn ensure_visible(booker: &Booker) -> laravel::Result<()> {

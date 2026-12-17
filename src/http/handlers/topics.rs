@@ -126,22 +126,6 @@ pub async fn destroy(user: Authenticated<User>, mut topic: Topic) -> laravel::Re
     Ok(redirect!(index).with("status", "تم حذف الموضوع بنجاح"))
 }
 
-#[laravel::input]
-#[validate(authorize(UserPolicy::soft_delete_records))]
-pub struct BulkDestroy {
-    #[validate(required, min_items(1), max_items(100))]
-    pub ids: Vec<Uuid>,
-}
-
-pub async fn bulk_destroy(Valid(input): Valid<BulkDestroy>) -> laravel::Result<Redirect> {
-    update!(Topic::query().filter(Topic::id.is_in(&input.ids) & Topic::is_visible()) {
-        deleted_at: laravel::now()
-    })
-    .await?;
-
-    Ok(redirect!(index).with("status", "تم حذف الموضوعات المحددة بنجاح"))
-}
-
 fn ensure_visible(topic: &Topic) -> laravel::Result<()> {
     if topic.deleted_at.is_some() {
         laravel::abort!(404, "الموضوع غير موجود.");
