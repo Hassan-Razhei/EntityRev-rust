@@ -1,0 +1,122 @@
+import type { AssetTableConfig } from '../../../composables/tableContracts';
+import type { StudioRow, StudioType } from '../../../composables/useAdminCockpit';
+
+// ─── Studio sector ───────────────────────────────────────────────────────
+// The manuscript, audio and video queues are paginated studio assets backed
+// by the cockpit page; the book queue and the version ledger arrive as plain
+// arrays and are filtered client-side. Every `field` is a real row field
+// (useAdminCockpit.ts) and the shared AssetTable reads the rest from here.
+
+const studioBooks: AssetTableConfig<StudioRow> = {
+    key: 'studio-books',
+    title: 'الكتب',
+    subtitle: 'متابعة مسار التحرير والمقابلة ونسبة الإنجاز في المصنفات النشطة.',
+    icon: '✍️',
+    static: true,
+    clientSearch: true,
+    searchPlaceholder: 'ابحث بالعنوان أو المؤلف أو المحرر…',
+    emptyTitle: 'لا توجد كتب قيد التحرير حالياً',
+    columns: [
+        { key: 'serial', label: 'التسلسل', field: 'serial_number', mono: true, width: 'w-24' },
+        {
+            key: 'title',
+            label: 'العنوان',
+            field: 'title',
+            required: true,
+            truncate: true,
+            cell: 'entity-link',
+            cellProps: { hrefField: 'studio_url' },
+        },
+        { key: 'author', label: 'المؤلف', field: 'author', truncate: true },
+        { key: 'node', label: 'العقدة الحالية', field: 'current_node', truncate: true },
+        { key: 'progress', label: 'نسبة الإنجاز', field: 'progress_percent', align: 'end', class: 'tabular-nums' },
+        { key: 'editor', label: 'المحرر', field: 'editor_name' },
+        { key: 'updated', label: 'آخر تحديث', field: 'updated_at_human', cell: 'date' },
+        { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
+    ],
+};
+
+const studioManuscripts: AssetTableConfig<StudioRow> = {
+    key: 'studio-manuscripts',
+    title: 'المخطوطات',
+    subtitle: 'منصة مقارنة اللوحات الخطية وتفريغ النصوص المسندة.',
+    icon: '📜',
+    searchPlaceholder: 'ابحث بالعنوان أو المؤلف أو المكتبة المصدر…',
+    emptyTitle: 'لا توجد مخطوطات قيد المقابلة حالياً',
+    columns: [
+        { key: 'serial', label: 'التسلسل', field: 'serial', mono: true, width: 'w-24' },
+        { key: 'title', label: 'العنوان', field: 'title', required: true, truncate: true },
+        { key: 'author', label: 'المؤلف', field: 'author', truncate: true },
+        { key: 'status', label: 'الحالة', field: 'status', cell: 'status' },
+        { key: 'shelf', label: 'رقم الرف', field: 'shelf_number', mono: true, hideBelow: 'lg' },
+        { key: 'source', label: 'المكتبة المصدر', field: 'source_library', hideBelow: 'xl' },
+        { key: 'created', label: 'أضيف في', field: 'created_at_human', cell: 'date' },
+        { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
+    ],
+};
+
+const studioAudios: AssetTableConfig<StudioRow> = {
+    key: 'studio-audios',
+    title: 'الصوتيات',
+    subtitle: 'تجزئة المسارات الصوتية وتوليد الشرائح وتفريغ النصوص.',
+    icon: '🎙️',
+    searchPlaceholder: 'ابحث بالعنوان أو المؤلف أو الرمز…',
+    emptyTitle: 'لا توجد جلسات صوتية قيد التقطيع حالياً',
+    columns: [
+        { key: 'serial', label: 'التسلسل', field: 'serial', mono: true, width: 'w-24' },
+        { key: 'title', label: 'العنوان', field: 'title', required: true, truncate: true },
+        { key: 'author', label: 'المؤلف', field: 'author', truncate: true },
+        { key: 'duration', label: 'المدة', field: 'duration', mono: true },
+        { key: 'format', label: 'الصيغة', field: 'format' },
+        { key: 'status', label: 'الحالة', field: 'status', cell: 'status' },
+        { key: 'created', label: 'أضيف في', field: 'created_at_human', cell: 'date' },
+        { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
+    ],
+};
+
+const studioVideos: AssetTableConfig<StudioRow> = {
+    key: 'studio-videos',
+    title: 'المرئيات',
+    subtitle: 'تقسيم المحاضرات والندوات المصورة وربط الفصول التفاعلية.',
+    icon: '🎬',
+    searchPlaceholder: 'ابحث بالعنوان أو المؤلف أو الرمز…',
+    emptyTitle: 'لا توجد تسجيلات مرئية قيد التقطيع حالياً',
+    columns: [
+        { key: 'serial', label: 'التسلسل', field: 'serial', mono: true, width: 'w-24' },
+        { key: 'title', label: 'العنوان', field: 'title', required: true, truncate: true },
+        { key: 'author', label: 'المؤلف', field: 'author', truncate: true },
+        { key: 'duration', label: 'المدة', field: 'duration', mono: true },
+        { key: 'format', label: 'الصيغة', field: 'format' },
+        { key: 'status', label: 'الحالة', field: 'status', cell: 'status' },
+        { key: 'created', label: 'أضيف في', field: 'created_at_human', cell: 'date' },
+        { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
+    ],
+};
+
+const versions: AssetTableConfig<StudioRow> = {
+    key: 'versions',
+    title: 'الإصدارات',
+    subtitle: 'مقارنة النسخ والمطابقة النصية وتتبع تاريخ التعديلات.',
+    icon: '🗂️',
+    static: true,
+    clientSearch: true,
+    searchPlaceholder: 'ابحث بالعنوان أو الجهة أو الناشر…',
+    emptyTitle: 'لا توجد إصدارات أو نسخ مقارنة حالياً',
+    columns: [
+        { key: 'title', label: 'العنوان', field: 'title', required: true, truncate: true },
+        { key: 'edition', label: 'الإصدار', field: 'edition_number', align: 'end', mono: true },
+        { key: 'entity', label: 'الجهة', field: 'versionable_title', truncate: true },
+        { key: 'publisher', label: 'الناشر', field: 'publisher_name' },
+        { key: 'format', label: 'الصيغة', field: 'format' },
+        { key: 'size', label: 'الحجم', field: 'file_size_human', align: 'end' },
+        { key: 'created', label: 'أنشئ في', field: 'created_at_human', cell: 'date' },
+    ],
+};
+
+export const studioConfigs: Record<StudioType, AssetTableConfig<StudioRow>> = {
+    'studio-books': studioBooks,
+    'studio-manuscripts': studioManuscripts,
+    'studio-audios': studioAudios,
+    'studio-videos': studioVideos,
+    versions,
+};
