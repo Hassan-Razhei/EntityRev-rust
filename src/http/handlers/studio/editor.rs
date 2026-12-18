@@ -9,10 +9,11 @@ use laravel::time::Timestamp;
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::actions::manuscript_viewer::{ViewerManuscript, siblings_for};
 use crate::actions::studio::editor::{
-    SaveFailure, SaveMode, SavePayload, StudioEntityProps, VersionSummary, aggregate_content, branch_content,
-    count_versions, find_node, find_version, nodes_for, resolve_entity_or_fail, restore_payload, save_node,
-    version_summaries,
+    SaveFailure, SaveMode, SavePayload, StudioEntity, StudioEntityProps, VersionSummary, aggregate_content,
+    branch_content, count_versions, find_node, find_version, nodes_for, resolve_entity_or_fail, restore_payload,
+    save_node, version_summaries,
 };
 use crate::actions::studio::full_save::{self, FullSaveFailure, FullSavePayload, SegmentPayload};
 use crate::http::handlers::studio::responses::{lock_conflict, status_json};
@@ -126,6 +127,8 @@ struct StudioPageProps {
     content_versions: Vec<VersionSummary>,
     content_versions_count: i64,
     node_types: Vec<NodeTypeOption>,
+    manuscript: Option<ViewerManuscript>,
+    siblings: Vec<ViewerManuscript>,
     title: String,
 }
 
@@ -137,6 +140,14 @@ pub async fn show(
     let entity_type = parse_entity_type(&entity_type)?;
     let entity = resolve_entity_or_fail(entity_type, &slug).await?;
     let nodes = nodes_for(&entity).await?;
+
+    let (manuscript, siblings) = match &entity {
+        StudioEntity::Manuscript(manuscript) => (
+            Some(ViewerManuscript::new(manuscript, &nodes)),
+            siblings_for(manuscript, user.can_view_restricted()).await?,
+        ),
+        _ => (None, Vec::new()),
+    };
 
     let requested = child_id.as_deref().filter(|id| *id != "full");
     let active = match requested {
@@ -183,6 +194,8 @@ pub async fn show(
             content_versions,
             content_versions_count,
             node_types: node_type_options(entity_type),
+            manuscript,
+            siblings,
             title: format!("{} | استوديو الكيان", entity.title()),
         },
     ))

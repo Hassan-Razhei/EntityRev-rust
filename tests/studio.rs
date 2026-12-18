@@ -1,4 +1,4 @@
-use app::models::{Audio, Book, ContentNode, NodeRevision, StudioEntityType, User, UserRole, Video};
+use app::models::{Audio, Book, ContentNode, Manuscript, NodeRevision, StudioEntityType, User, UserRole, Video};
 use laravel::http::client::Attachment;
 use laravel::model::{create, update};
 use laravel::storage;
@@ -123,6 +123,73 @@ async fn the_editor_renders_the_entity_and_its_tree(app: Application) -> laravel
         .acting_as(&user)
         .await
         .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_manuscript_studio_embeds_the_manuscripter_payload(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let mut manuscript = Manuscript::factory().titled("Al-Shifa").create().await?;
+    update!(manuscript {
+        code: Some("SHIFA-1".to_owned()),
+        cover_path: Some("covers/shifa.jpg".to_owned()),
+    })
+    .await?;
+    let mut first = ContentNode::factory()
+        .for_entity(StudioEntityType::Manuscript, manuscript.id)
+        .titled("الصفحة الأولى")
+        .ordered(1)
+        .create()
+        .await?;
+    update!(first {
+        metadata: json!({ "image_url": "manuscripts/shifa/page-1.jpg" })
+    })
+    .await?;
+    ContentNode::factory()
+        .for_entity(StudioEntityType::Manuscript, manuscript.id)
+        .titled("الصفحة الثانية")
+        .ordered(2)
+        .create()
+        .await?;
+
+    let mut sibling = Manuscript::factory().titled("نسخة أخرى").create().await?;
+    update!(sibling {
+        code: Some("SHIFA-1".to_owned())
+    })
+    .await?;
+    ContentNode::factory()
+        .for_entity(StudioEntityType::Manuscript, sibling.id)
+        .titled("صفحة النسخة")
+        .ordered(1)
+        .create()
+        .await?;
+
+    app.get(studio_url("manuscript", &manuscript.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Studio/Show")
+        .equals("manuscript.id", manuscript.id.to_string())
+        .equals("manuscript.children.0.title", "الصفحة الأولى")
+        .equals("manuscript.children.1.title", "الصفحة الثانية")
+        .equals(
+            "manuscript.children.0.image_url",
+            "/stream/image/manuscripts/shifa/page-1.jpg",
+        )
+        .equals("manuscript.children.1.image_url", "/stream/image/covers/shifa.jpg")
+        .equals("siblings.0.title", "نسخة أخرى")
+        .equals("siblings.0.children.0.title", "صفحة النسخة");
+
+    let book = Book::factory().create().await?;
+    app.get(studio_url("book", &book.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("manuscript", serde_json::Value::Null)
+        .equals("siblings", serde_json::json!([]));
 
     Ok(())
 }

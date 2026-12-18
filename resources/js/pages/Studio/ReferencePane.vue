@@ -6,13 +6,25 @@
 
 import { computed } from 'vue';
 
+import type { ManuscriptVersionData } from '../../composables/manuscriptStore';
 import type { NodeSummary, StudioEntity } from '../../composables/studioContracts';
+import ManuscriptClient from '../../components/manuscripter/ManuscriptClient.vue';
 
-const props = defineProps<{
-    entity: StudioEntity;
-    nodes: NodeSummary[];
-    activeChildId: string | null;
-}>();
+const props = withDefaults(
+    defineProps<{
+        entity: StudioEntity;
+        nodes: NodeSummary[];
+        activeChildId: string | null;
+        manuscript?: ManuscriptVersionData | null;
+        siblings?: ManuscriptVersionData[];
+    }>(),
+    {
+        manuscript: null,
+        siblings: () => [],
+    },
+);
+
+const showManuscripter = computed(() => props.entity.entity_type === 'manuscript' && props.manuscript !== null);
 
 const emit = defineEmits<{
     navigate: [id: string];
@@ -40,7 +52,15 @@ const indentFor = (depth: number): string => `${0.75 + Math.min(Math.max(depth, 
 </script>
 
 <template>
-    <div class="flex h-full flex-col overflow-hidden bg-[#151515] text-gray-300">
+    <ManuscriptClient
+        v-if="showManuscripter && manuscript"
+        :manuscript="manuscript"
+        :siblings="siblings"
+        :active-child-id="activeChildId"
+        @navigate="(id) => emit('navigate', id)"
+    />
+
+    <div v-else class="flex h-full flex-col overflow-hidden bg-[#151515] text-gray-300">
         <header class="shrink-0 border-b border-gray-800 px-4 py-3">
             <h2 class="flex items-center justify-between gap-2 text-sm font-black text-white">
                 <span>شجرة المحتوى</span>

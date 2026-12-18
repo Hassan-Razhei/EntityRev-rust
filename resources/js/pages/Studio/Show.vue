@@ -3,6 +3,7 @@
 // Thin Inertia entry: receives the Rust StudioPageProps and hands them to the
 // full-screen StudioLayout (no AppLayout).
 
+import type { ManuscriptVersionData } from '../../composables/manuscriptStore';
 import type {
     ContentNode,
     NodeSummary,
@@ -24,6 +25,8 @@ defineProps<{
     content_versions: VersionSummary[];
     content_versions_count: number;
     node_types: NodeTypeOption[];
+    manuscript: ManuscriptVersionData | null;
+    siblings: ManuscriptVersionData[];
     title: string;
 }>();
 </script>
@@ -40,6 +43,8 @@ defineProps<{
         :content_versions="content_versions"
         :content_versions_count="content_versions_count"
         :node_types="node_types"
+        :manuscript="manuscript"
+        :siblings="siblings"
         :title="title"
     />
 </template>

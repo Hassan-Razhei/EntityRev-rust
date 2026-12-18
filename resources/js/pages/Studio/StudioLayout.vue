@@ -10,6 +10,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { confirmAction } from '../../composables/confirmDialog';
 import { useDocumentLock } from '../../composables/documentLock';
 import { useEditorStore, type SaveMode } from '../../composables/editorStore';
+import type { ManuscriptVersionData } from '../../composables/manuscriptStore';
 import { useMediaStore, type MediaSegment, type MediaType } from '../../composables/mediaStore';
 import { STUDIO_VISIT_OPTIONS, studioVisitUrl } from '../../composables/studioNavigation';
 import { reloadAfterMediaDeletion } from '../../composables/studioMediaDeletion';
@@ -47,6 +48,8 @@ const props = defineProps<{
     content_versions: VersionSummary[];
     content_versions_count: number;
     node_types: NodeTypeOption[];
+    manuscript?: ManuscriptVersionData | null;
+    siblings?: ManuscriptVersionData[];
     title: string;
 }>();
 
@@ -1084,6 +1087,8 @@ onUnmounted(() => {
                         :entity="entity"
                         :nodes="nodes"
                         :active-child-id="active_child_id"
+                        :manuscript="manuscript ?? null"
+                        :siblings="siblings ?? []"
                         @navigate="navigateToChild"
                     />
                 </template>
