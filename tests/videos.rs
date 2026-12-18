@@ -215,6 +215,38 @@ async fn the_show_page_displays_a_video(app: Application) -> laravel::Result<()>
 }
 
 #[laravel::test]
+async fn the_show_page_exposes_video_playback_fields(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let mut video = Video::factory().titled("Lecture One").create().await?;
+    update!(video {
+        duration_ms: 90_000,
+        format: "MP4".to_owned(),
+        resolution: Some("1080p".to_owned()),
+        width_pixels: Some(1920),
+        height_pixels: Some(1080),
+        file_path: Some("videos/lecture one.mp4".to_owned()),
+        stream_url: Some("https://cdn.example.test/lecture.mp4".to_owned()),
+    })
+    .await?;
+
+    app.get(format!("/videos/{}", video.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Videos/Show")
+        .equals("video.duration_ms", 90_000)
+        .equals("video.format", "MP4")
+        .equals("video.resolution", "1080p")
+        .equals("video.width_pixels", 1920)
+        .equals("video.height_pixels", 1080)
+        .equals("video.file_path", "videos/lecture one.mp4")
+        .equals("video.stream_url", "https://cdn.example.test/lecture.mp4");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_edit_form_is_filled_with_the_video(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Cataloger).create().await?;
     let video = Video::factory().titled("Lecture One").create().await?;

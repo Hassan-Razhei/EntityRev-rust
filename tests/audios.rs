@@ -216,6 +216,38 @@ async fn the_show_page_displays_an_audio(app: Application) -> laravel::Result<()
 }
 
 #[laravel::test]
+async fn the_show_page_exposes_audio_playback_fields(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let mut audio = Audio::factory().titled("Lesson One").create().await?;
+    update!(audio {
+        duration_ms: 65_000,
+        format: "MP3".to_owned(),
+        bitrate: Some(128),
+        sample_rate: Some(44_100),
+        channels: "Stereo".to_owned(),
+        file_path: Some("audio/lesson one.mp3".to_owned()),
+        stream_url: Some("https://cdn.example.test/lesson.mp3".to_owned()),
+    })
+    .await?;
+
+    app.get(format!("/audios/{}", audio.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Audios/Show")
+        .equals("audio.duration_ms", 65_000)
+        .equals("audio.format", "MP3")
+        .equals("audio.bitrate", 128)
+        .equals("audio.sample_rate", 44_100)
+        .equals("audio.channels", "Stereo")
+        .equals("audio.file_path", "audio/lesson one.mp3")
+        .equals("audio.stream_url", "https://cdn.example.test/lesson.mp3");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_edit_form_is_filled_with_the_audio(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Cataloger).create().await?;
     let audio = Audio::factory().titled("Lesson One").create().await?;

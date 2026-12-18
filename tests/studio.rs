@@ -240,7 +240,10 @@ async fn media_nodes_are_listed_in_recording_order(app: Application) -> laravel:
         .assert_ok()
         .assert_inertia()
         .equals("nodes.0.title", "الأول زمنياً")
-        .equals("nodes.1.title", "الثاني زمنياً");
+        .equals("nodes.0.start_ms", 1_000)
+        .equals("nodes.0.end_ms", 4_000)
+        .equals("nodes.1.title", "الثاني زمنياً")
+        .equals("nodes.1.start_ms", 9_000);
 
     Ok(())
 }
@@ -251,6 +254,7 @@ async fn media_entities_expose_their_playback_urls(app: Application) -> laravel:
 
     let mut audio = Audio::factory().create().await?;
     update!(audio {
+        duration_ms: 120_000,
         stream_url: Some("https://cdn.example.com/audio/lecture.mp3".to_owned()),
         file_path: Some("audio/lecture.mp3".to_owned()),
     })
@@ -262,10 +266,12 @@ async fn media_entities_expose_their_playback_urls(app: Application) -> laravel:
         .assert_ok()
         .assert_inertia()
         .equals("entity.stream_url", "https://cdn.example.com/audio/lecture.mp3")
-        .equals("entity.file_path", "audio/lecture.mp3");
+        .equals("entity.file_path", "audio/lecture.mp3")
+        .equals("entity.duration_ms", 120_000);
 
     let mut video = Video::factory().create().await?;
     update!(video {
+        duration_ms: 90_000,
         stream_url: Some("https://cdn.example.com/video/lecture.mp4".to_owned()),
         file_path: Some("video/lecture.mp4".to_owned()),
     })
@@ -277,7 +283,8 @@ async fn media_entities_expose_their_playback_urls(app: Application) -> laravel:
         .assert_ok()
         .assert_inertia()
         .equals("entity.stream_url", "https://cdn.example.com/video/lecture.mp4")
-        .equals("entity.file_path", "video/lecture.mp4");
+        .equals("entity.file_path", "video/lecture.mp4")
+        .equals("entity.duration_ms", 90_000);
 
     let book = Book::factory().create().await?;
 
@@ -706,6 +713,33 @@ async fn an_unsupported_attachment_type_is_rejected(app: Application) -> laravel
         .await
         .assert_redirect()
         .assert_invalid(&["file"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn studio_uploads_require_a_file_and_accept_supported_documents(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let disk = storage::fake("public")?;
+
+    app.post("/studio/uploads")
+        .acting_as(&user)
+        .await
+        .assert_redirect()
+        .assert_invalid(&["file"]);
+
+    let response = app
+        .post("/studio/uploads")
+        .acting_as(&user)
+        .attach("file", Attachment::from_data(b"%PDF-1.4".to_vec(), "notes.pdf"))
+        .await;
+    let data = response.assert_ok().json();
+    let path = data["path"].as_str().expect("the response names the stored path");
+
+    assert!(path.starts_with(&format!("uploads/{}", user.id)));
+    assert_eq!(data["name"], "notes.pdf");
+    assert_eq!(data["size"], 8);
+    disk.assert_exists(path).await;
 
     Ok(())
 }

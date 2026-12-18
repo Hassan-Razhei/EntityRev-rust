@@ -1,4 +1,4 @@
-use app::models::{Book, ContentNode, Manuscript, ReadingPosition, StudioEntityType, User, UserRole};
+use app::models::{Audio, Book, ContentNode, Manuscript, ReadingPosition, StudioEntityType, User, UserRole, Video};
 use laravel::model::update;
 use laravel::testing::prelude::*;
 
@@ -242,6 +242,69 @@ async fn saving_a_position_requires_a_known_entity(app: Application) -> laravel:
         }))
         .await
         .assert_status(404);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn media_readers_expose_playback_fields_and_timed_segments(app: Application) -> laravel::Result<()> {
+    let mut audio = Audio::factory().titled("Lesson One").create().await?;
+    update!(audio {
+        duration_ms: 65_000,
+        file_path: Some("audio/lesson one.mp3".to_owned()),
+        stream_url: Some("https://cdn.example.test/lesson.mp3".to_owned()),
+    })
+    .await?;
+    let later = ContentNode::factory()
+        .for_entity(StudioEntityType::Audio, audio.id)
+        .titled("Second")
+        .with_time(20_000, 30_000)
+        .ordered(1)
+        .create()
+        .await?;
+    let first = ContentNode::factory()
+        .for_entity(StudioEntityType::Audio, audio.id)
+        .titled("First")
+        .with_time(5_000, 15_000)
+        .ordered(2)
+        .create()
+        .await?;
+
+    app.get(format!("/reader/audio/{}", audio.slug))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Reader/Show")
+        .equals("type", "audio")
+        .equals("entity.id", audio.id.to_string())
+        .equals("entity.entity_type", "audio")
+        .equals("entity.is_media", true)
+        .equals("entity.duration_ms", 65_000)
+        .equals("entity.file_path", "audio/lesson one.mp3")
+        .equals("entity.stream_url", "https://cdn.example.test/lesson.mp3")
+        .equals("hierarchy.0.id", first.id.to_string())
+        .equals("hierarchy.0.start_ms", 5_000)
+        .equals("hierarchy.0.end_ms", 15_000)
+        .equals("hierarchy.1.id", later.id.to_string())
+        .equals("hierarchy.1.start_ms", 20_000);
+
+    let mut video = Video::factory().create().await?;
+    update!(video {
+        stream_url: Some("https://cdn.example.test/clip.mp4".to_owned()),
+        file_path: None,
+    })
+    .await?;
+
+    app.get(format!("/reader/video/{}", video.slug))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("type", "video")
+        .equals("entity.entity_type", "video")
+        .equals("entity.is_media", true)
+        .equals("entity.duration_ms", 0)
+        .equals("entity.file_path", serde_json::Value::Null)
+        .equals("entity.stream_url", "https://cdn.example.test/clip.mp4");
 
     Ok(())
 }
