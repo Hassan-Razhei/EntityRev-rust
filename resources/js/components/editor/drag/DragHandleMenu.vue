@@ -218,16 +218,40 @@ function moveBlock(direction: -1 | 1): void {
     }
 }
 
+let attachedDom: HTMLElement | null = null;
+
+const editorDom = (): HTMLElement | null => {
+    if (!props.editor || props.editor.isDestroyed) {
+        return null;
+    }
+
+    try {
+        return props.editor.view.dom;
+    } catch {
+        return null;
+    }
+};
+
 onMounted(() => {
-    props.editor.view.dom.addEventListener('pointermove', onPointerMove);
-    props.editor.view.dom.addEventListener('pointerleave', onPointerLeave);
+    attachedDom = editorDom();
+
+    if (attachedDom) {
+        attachedDom.addEventListener('pointermove', onPointerMove);
+        attachedDom.addEventListener('pointerleave', onPointerLeave);
+    }
+
     window.addEventListener('scroll', onScroll, true);
 });
 
 onBeforeUnmount(() => {
     cancelHide();
-    props.editor.view.dom.removeEventListener('pointermove', onPointerMove);
-    props.editor.view.dom.removeEventListener('pointerleave', onPointerLeave);
+
+    if (attachedDom) {
+        attachedDom.removeEventListener('pointermove', onPointerMove);
+        attachedDom.removeEventListener('pointerleave', onPointerLeave);
+        attachedDom = null;
+    }
+
     window.removeEventListener('scroll', onScroll, true);
 });
 </script>
