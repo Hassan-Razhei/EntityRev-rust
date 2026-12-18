@@ -4,7 +4,7 @@
 // Stores and toolbars delegate here so the command surface cannot drift.
 
 import type { Level } from '@tiptap/extension-heading';
-import type { Editor } from '@tiptap/vue-3';
+import type { Editor } from '@tiptap/core';
 
 export type EditorCommandName =
     | 'bold'

@@ -1,14 +1,15 @@
 <script setup lang="ts">
 // ─── Editor toolbar ────────────────────────────────────────────────────
-// MVP toolbar shell: history, structure, formatting, lists, blocks and
-// alignment. Save/close/pin controls live in the Studio header, and the
-// Insert/Scientific/Heritage groups are omitted because their commands
-// (link, image, table, footnotes, poetry, quran) are not in the MVP.
+// History, structure, formatting, lists, blocks, insertions, scientific
+// marks and alignment. Link/image/table and the poetry/quran heritage
+// commands remain omitted because their extensions are not installed.
 
 import BlockGroup from './groups/BlockGroup.vue';
 import FormattingGroup from './groups/FormattingGroup.vue';
 import HistoryGroup from './groups/HistoryGroup.vue';
+import InsertGroup from './groups/InsertGroup.vue';
 import ListGroup from './groups/ListGroup.vue';
+import ScientificGroup from './groups/ScientificGroup.vue';
 import StructureGroup from './groups/StructureGroup.vue';
 import TextAlignGroup from './groups/TextAlignGroup.vue';
 import ToolbarDivider from './ToolbarDivider.vue';
@@ -30,6 +31,10 @@ import ToolbarDivider from './ToolbarDivider.vue';
         <ListGroup />
         <ToolbarDivider />
         <BlockGroup />
+        <ToolbarDivider />
+        <InsertGroup />
+        <ToolbarDivider />
+        <ScientificGroup />
         <ToolbarDivider />
         <TextAlignGroup />
     </div>

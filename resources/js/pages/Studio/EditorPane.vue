@@ -4,7 +4,7 @@
 // node metadata, the integrated media player and the media segment tools.
 
 import { router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import { confirmAction } from '../../composables/confirmDialog';
 import { useEditorStore, type SaveMode } from '../../composables/editorStore';
@@ -13,6 +13,8 @@ import { buildPlayerSource } from '../../composables/playerSource';
 import { failureMessage, requestJson } from '../../composables/studioApi';
 import type { ContentNode, ContentNodeType, StudioEntity } from '../../composables/studioContracts';
 import { STUDIO_MEDIA_DELETED_PROPS } from '../../composables/studioMediaDeletion';
+import { EDITOR_UPLOAD_ERROR_EVENT } from '../../components/editor/drag/DragAndDropExtension';
+import FootnoteEditor from '../../components/editor/footnotes/FootnoteEditor.vue';
 import EditorSurface from '../../components/editor/EditorSurface.vue';
 import EditorToolbar from '../../components/editor/toolbar/EditorToolbar.vue';
 import MediaPlayer from '../../components/player/MediaPlayer.vue';
@@ -47,6 +49,19 @@ const mediaStore = useMediaStore();
 
 const segmentError = ref('');
 const segmentMessage = ref('');
+const uploadError = ref('');
+
+interface UploadErrorDetail {
+    message?: string;
+}
+
+const onUploadError = (event: Event): void => {
+    const detail = (event as CustomEvent<UploadErrorDetail>).detail;
+    uploadError.value = detail?.message || 'تعذر رفع الملف.';
+};
+
+onMounted(() => window.addEventListener(EDITOR_UPLOAD_ERROR_EVENT, onUploadError));
+onBeforeUnmount(() => window.removeEventListener(EDITOR_UPLOAD_ERROR_EVENT, onUploadError));
 
 const isMedia = computed(() => props.entity.is_media);
 const currentNode = computed(() => editorStore.currentContentNode);
@@ -264,6 +279,14 @@ const handlePlayerSegmentChange = (segment: MediaSegment): void => {
             </section>
 
             <!-- Tiptap editor: the toolbar sits above the editable surface -->
+            <p
+                v-if="uploadError"
+                class="flex items-center justify-between gap-2 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-1.5 text-[11px] font-bold text-red-400"
+            >
+                <span>{{ uploadError }}</span>
+                <button type="button" aria-label="إغلاق" @click="uploadError = ''">✕</button>
+            </p>
+
             <div class="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-xl border border-white/10 bg-black/35">
                 <EditorToolbar />
                 <div class="min-h-0 flex-1 overflow-y-auto">
@@ -281,5 +304,7 @@ const handlePlayerSegmentChange = (segment: MediaSegment): void => {
                 placeholder="ملخص التغيير (اختياري)"
             />
         </div>
+
+        <FootnoteEditor />
     </div>
 </template>

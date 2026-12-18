@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // ─── Editor surface ────────────────────────────────────────────────────────
-// MVP port of the reference Core/TiptapEditor.vue: the Tiptap instance, the
-// structure-aware extensions and segment-link navigation. Toolbars and the
-// remaining reference extensions come later.
+// Port of the reference Core/TiptapEditor.vue: the Tiptap instance, the
+// structure-aware extensions, segment-link navigation, the P1 footnote,
+// file, drag & drop, slash-command and menu extensions.
 
 import { Extension, type JSONContent } from '@tiptap/core';
 import type { Level } from '@tiptap/extension-heading';
@@ -15,6 +15,16 @@ import { onBeforeUnmount, watch } from 'vue';
 
 import { useEditorStore } from '../../composables/editorStore';
 import { useMediaStore } from '../../composables/mediaStore';
+import CommandList from './commands/CommandList.vue';
+import { CommandExtension } from './commands/CommandExtension';
+import { DragAndDrop } from './drag/DragAndDropExtension';
+import { DragHandleExtension } from './drag/DragHandleExtension';
+import DragHandleMenu from './drag/DragHandleMenu.vue';
+import ScientificFootnote from './footnotes/FootnoteExtension';
+import { useFootnoteStore } from './footnotes/footnoteStore';
+import EditorBubbleMenu from './menus/EditorBubbleMenu.vue';
+import EditorFloatingMenu from './menus/EditorFloatingMenu.vue';
+import FileNode from './nodes/FileNode';
 import { SegmentLink } from './segmentLink';
 import { CustomHeading, CustomParagraph } from './structureExtensions';
 
@@ -124,6 +134,7 @@ const emit = defineEmits<{
 
 const store = useEditorStore();
 const mediaStore = useMediaStore();
+const footnoteStore = useFootnoteStore();
 
 let lastEmittedHtml = '';
 
@@ -148,6 +159,11 @@ const editor = useEditor({
             placeholder: 'ابدأ الكتابة هنا...',
         }),
         SegmentLink,
+        ScientificFootnote,
+        FileNode,
+        DragAndDrop,
+        DragHandleExtension,
+        CommandExtension,
         ContentNodeCommands,
     ],
     editorProps: {
@@ -158,36 +174,58 @@ const editor = useEditor({
         handleClick: (view: EditorView, pos: number, event: MouseEvent): boolean => {
             const target = event.target;
 
-            if (!(target instanceof HTMLElement) || !target.closest('.segment-link')) {
+            if (!(target instanceof HTMLElement)) {
                 return false;
             }
 
-            const node = view.state.doc.nodeAt(pos);
-            const mark =
-                node?.marks.find((candidate) => candidate.type.name === 'segmentLink') ??
-                view.state.selection.$from
-                    .marks()
-                    .find((candidate) => candidate.type.name === 'segmentLink');
+            const markAtClick = (name: string) => {
+                const node = view.state.doc.nodeAt(pos);
 
-            if (!mark || mark.attrs.startTime === null || mark.attrs.startTime === undefined) {
-                return false;
+                return (
+                    node?.marks.find((candidate) => candidate.type.name === name) ??
+                    view.state.selection.$from.marks().find((candidate) => candidate.type.name === name)
+                );
+            };
+
+            if (target.closest('.segment-link')) {
+                const mark = markAtClick('segmentLink');
+
+                if (!mark || mark.attrs.startTime === null || mark.attrs.startTime === undefined) {
+                    return false;
+                }
+
+                const startTime = Number.parseFloat(String(mark.attrs.startTime));
+
+                if (!Number.isFinite(startTime)) {
+                    return false;
+                }
+
+                mediaStore.requestSeek(startTime);
+
+                const segmentId: unknown = mark.attrs.segmentId;
+
+                if (typeof segmentId === 'string' && segmentId !== '') {
+                    emit('navigate', segmentId);
+                }
+
+                return true;
             }
 
-            const startTime = Number.parseFloat(String(mark.attrs.startTime));
+            if (target.closest('.scientific-footnote')) {
+                const mark = markAtClick('scientificFootnote');
+                const instance = editor.value;
+                const footnoteId: unknown = mark?.attrs.id;
 
-            if (!Number.isFinite(startTime)) {
-                return false;
+                if (!mark || !instance || typeof footnoteId !== 'string' || footnoteId === '') {
+                    return false;
+                }
+
+                footnoteStore.openEditor(instance, footnoteId, mark.attrs.type, mark.attrs.content_json ?? null);
+
+                return true;
             }
 
-            mediaStore.requestSeek(startTime);
-
-            const segmentId: unknown = mark.attrs.segmentId;
-
-            if (typeof segmentId === 'string' && segmentId !== '') {
-                emit('navigate', segmentId);
-            }
-
-            return true;
+            return false;
         },
     },
     onUpdate: ({ editor: instance }) => {
@@ -235,6 +273,13 @@ onBeforeUnmount(() => {
 <template>
     <div class="tiptap-surface" dir="rtl">
         <EditorContent :editor="editor" />
+
+        <template v-if="editor">
+            <EditorBubbleMenu :editor="editor" />
+            <EditorFloatingMenu :editor="editor" />
+            <CommandList />
+            <DragHandleMenu :editor="editor" />
+        </template>
     </div>
 </template>
 
@@ -258,5 +303,10 @@ onBeforeUnmount(() => {
 :deep(.structure-marker:hover) {
     color: #1d4ed8;
     border-bottom: 1px solid #2563eb;
+}
+
+:deep(.slash-command-query) {
+    border-radius: 3px;
+    background: rgba(16, 185, 129, 0.18);
 }
 </style>
