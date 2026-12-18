@@ -88,8 +88,6 @@ describe('Studio pane deleted forwarding', () => {
                     EditorSurface: { name: 'EditorSurface', template: '<div />' },
                     EditorToolbar: { name: 'EditorToolbar', template: '<div />' },
                     FootnoteEditor: { name: 'FootnoteEditor', template: '<div />' },
-                    AudioSegmentEditor: { name: 'AudioSegmentEditor', template: '<div />' },
-                    VideoSceneEditor: { name: 'VideoSceneEditor', template: '<div />' },
                 },
             },
         });
@@ -104,10 +102,7 @@ describe('Studio pane deleted forwarding', () => {
         confirm!.click();
         await flushPromises();
 
-        expect(fetchMock).toHaveBeenCalledWith(
-            '/api/segments/seg-1',
-            expect.objectContaining({ method: 'DELETE' }),
-        );
+        expect(fetchMock).toHaveBeenCalledWith('/api/segments/seg-1', expect.objectContaining({ method: 'DELETE' }));
         expect(wrapper.emitted('deleted')).toHaveLength(1);
 
         wrapper.unmount();
@@ -126,8 +121,6 @@ describe('Studio pane deleted forwarding', () => {
                     EditorSurface: { name: 'EditorSurface', template: '<div />' },
                     EditorToolbar: { name: 'EditorToolbar', template: '<div />' },
                     FootnoteEditor: { name: 'FootnoteEditor', template: '<div />' },
-                    AudioSegmentEditor: { name: 'AudioSegmentEditor', template: '<div />' },
-                    VideoSceneEditor: { name: 'VideoSceneEditor', template: '<div />' },
                 },
             },
         });

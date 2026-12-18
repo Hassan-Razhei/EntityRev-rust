@@ -180,7 +180,8 @@ describe('Studio EditorPane media player hosting', () => {
             isStudioContext: true,
         });
         expect(wrapper.find('audio').attributes('src')).toBe('/stream/audio/audio/lesson%20one.mp3');
-        expect(wrapper.text()).toContain('تفريغ المقاطع الصوتية');
+        expect(wrapper.text()).not.toContain('محرر المقاطع');
+        expect(wrapper.text()).not.toContain('تفريغ المقاطع الصوتية');
         expect(wrapper.find('[role="status"]').exists()).toBe(false);
     });
 
@@ -198,7 +199,8 @@ describe('Studio EditorPane media player hosting', () => {
         expect(video.findComponent(MediaPlayer).props('src')).toBe('https://cdn.example.test/lesson.mp4');
         expect(video.findComponent(MediaPlayer).props('type')).toBe('video');
         expect(video.find('video').attributes('src')).toBe('https://cdn.example.test/lesson.mp4');
-        expect(video.text()).toContain('فهرسة المشاهد المرئية');
+        expect(video.text()).not.toContain('محرر المقاطع');
+        expect(video.text()).not.toContain('فهرسة المشاهد المرئية');
 
         await video.setProps({
             entity: { ...ENTITY, stream_url: null, file_path: null },
@@ -207,7 +209,7 @@ describe('Studio EditorPane media player hosting', () => {
         expect(video.find('[role="status"]').text()).toContain('الوسائط غير متاحة');
     });
 
-    it('hides the player and segment editors for non-media entities', () => {
+    it('hides the player for non-media entities', () => {
         const wrapper = mountPane({
             entity: {
                 ...ENTITY,
@@ -219,8 +221,7 @@ describe('Studio EditorPane media player hosting', () => {
         });
 
         expect(wrapper.findComponent(MediaPlayer).exists()).toBe(false);
-        expect(wrapper.text()).not.toContain('تفريغ المقاطع الصوتية');
-        expect(wrapper.text()).not.toContain('فهرسة المشاهد المرئية');
+        expect(wrapper.text()).not.toContain('محرر المقاطع');
         expect(wrapper.find('[data-test="editor-surface"]').exists()).toBe(true);
     });
 
@@ -239,41 +240,6 @@ describe('Studio EditorPane media player hosting', () => {
 
         expect(withoutType.emitted('add-node')).toBeUndefined();
         expect(withoutType.text()).toContain('نوع العقدة غير متاح.');
-    });
-
-    it('creates segments through the real audio segment editor', async () => {
-        const wrapper = mountPane();
-
-        await wrapper
-            .findAll('button')
-            .find((button) => button.text() === 'إضافة عند الموضع')!
-            .trigger('click');
-        await nextTick();
-
-        await wrapper.find('input[aria-label="عنوان العنصر الجديد"]').setValue('Part Two');
-        await wrapper.find('input[aria-label="وقت البداية"]').setValue('0:30');
-        await wrapper.find('input[aria-label="وقت النهاية"]').setValue('0:45');
-        await wrapper.find('form').trigger('submit');
-        await flushPromises();
-
-        expect(fetchMock).toHaveBeenCalledWith(
-            '/api/segments',
-            expect.objectContaining({
-                method: 'POST',
-                body: JSON.stringify({
-                    entity_id: 'entity-1',
-                    entity_type: 'audio',
-                    title: 'Part Two',
-                    start_time: 30,
-                    end_time: 45,
-                }),
-            }),
-        );
-        expect(wrapper.text()).toContain('تم إنشاء المقطع.');
-        expect(mocks.reload).toHaveBeenCalledWith({
-            only: expect.arrayContaining(['entity', 'nodes', 'content_node', 'active_child_id']),
-        });
-        expect(mocks.visit).not.toHaveBeenCalled();
     });
 
     it('updates and deletes persisted segments from player events with confirmation', async () => {
@@ -375,7 +341,7 @@ describe('Studio EditorPane media player hosting', () => {
         expect(mocks.confirmAction).not.toHaveBeenCalled();
     });
 
-    it('navigates on segment change and segment editor open/seek actions', async () => {
+    it('navigates on segment change with an identifier', async () => {
         mediaStore().segments = [SEGMENT];
         const wrapper = mountPane();
         const player = wrapper.findComponent(MediaPlayer);
@@ -387,37 +353,6 @@ describe('Studio EditorPane media player hosting', () => {
         player.vm.$emit('segment-change', { title: 'No id' });
         await nextTick();
         expect(wrapper.emitted('navigate')).toHaveLength(1);
-
-        await wrapper.find('button[title="انتقال إلى 0:10"]').trigger('click');
-        expect(mediaStore().seekRequest.time).toBe(10);
-
-        await wrapper.find('button[title="فتح تفريغ المقطع في المحرر"]').trigger('click');
-        expect(wrapper.emitted('navigate')).toEqual([['seg-1'], ['seg-1']]);
-    });
-
-    it('forwards segment editor row updates through the API', async () => {
-        mediaStore().segments = [SEGMENT];
-        const wrapper = mountPane();
-
-        const titleInput = wrapper.find('input[aria-label="عنوان المقطع"]');
-        await titleInput.setValue('Updated');
-        const saveButton = wrapper.findAll('button').find((button) => button.text() === 'حفظ')!;
-        await saveButton.trigger('click');
-        await flushPromises();
-
-        expect(fetchMock).toHaveBeenCalledWith(
-            '/api/segments/seg-1',
-            expect.objectContaining({
-                method: 'PUT',
-                body: JSON.stringify({
-                    entity_id: 'entity-1',
-                    entity_type: 'audio',
-                    title: 'Updated',
-                    start_time: 10,
-                    end_time: 20,
-                }),
-            }),
-        );
     });
 
     it('updates preview props for video entities and forwards navigate-full', async () => {
@@ -520,17 +455,18 @@ describe('Studio EditorPane media player hosting', () => {
         expect(mediaStore().activeSegmentSlug).toBe('seg-1');
     });
 
-    it('seeks the media element from segment editor controls and external requests', async () => {
+    it('seeks the media element from external requests', async () => {
         mediaStore().segments = [{ ...SEGMENT }];
         const wrapper = mountPane();
         const media = await preparePaneMedia(wrapper, 120);
 
-        await wrapper.find('button[title="انتقال إلى 0:10"]').trigger('click');
+        mediaStore().requestSeek(10);
         await nextTick();
         await nextTick();
 
         expect(mediaStore().seekRequest.time).toBe(10);
         expect(media.currentTime).toBe(10);
+        expect(mediaStore().currentTime).toBe(10);
         expect(wrapper.find('.big-time').text()).toBe('0:10');
 
         mediaStore().requestSeek(45);
@@ -711,26 +647,6 @@ describe('Studio EditorPane media player hosting', () => {
         );
         expect(wrapper.text()).toContain('تم تحديث المقطع.');
         expect(mocks.reload).toHaveBeenCalledTimes(1);
-    });
-
-    it('deletes a segment from the segment editor row after confirmation', async () => {
-        mediaStore().segments = [{ ...SEGMENT }];
-        mocks.confirmAction.mockResolvedValueOnce(true);
-
-        const wrapper = mountPane();
-        await preparePaneMedia(wrapper, 120);
-        await wrapper.find('button[aria-label="حذف المقطع"]').trigger('click');
-        await flushPromises();
-
-        expect(fetchMock).toHaveBeenCalledWith(
-            '/api/segments/seg-1',
-            expect.objectContaining({
-                method: 'DELETE',
-                body: JSON.stringify({ entity_id: 'entity-1', entity_type: 'audio' }),
-            }),
-        );
-        expect(mediaStore().segments).toEqual([]);
-        expect(wrapper.emitted('deleted')).toEqual([[SEGMENT]]);
     });
 
     it('collapses, cycles size, resets layout from the menu and closes the window', async () => {
