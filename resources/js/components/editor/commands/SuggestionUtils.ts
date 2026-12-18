@@ -93,6 +93,16 @@ export const COMMAND_ITEMS: CommandItem[] = [
             insertFootnoteMark(editor, { type: 'comment' });
         },
     },
+    {
+        title: 'بيت شعر',
+        icon: '═',
+        command: ({ editor, range }) => runCommand(editor, range, 'insertHeritagePoetry'),
+    },
+    {
+        title: 'آية قرآنية',
+        icon: '﴿﴾',
+        command: ({ editor, range }) => runCommand(editor, range, 'insertQuranicVerse'),
+    },
 ];
 
 /** Filter the catalogue by the text typed after the slash. */

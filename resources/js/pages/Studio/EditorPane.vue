@@ -18,6 +18,9 @@ import FootnoteEditor from '../../components/editor/footnotes/FootnoteEditor.vue
 import EditorSurface from '../../components/editor/EditorSurface.vue';
 import EditorToolbar from '../../components/editor/toolbar/EditorToolbar.vue';
 import MediaPlayer from '../../components/player/MediaPlayer.vue';
+import AudioSegmentEditor from '../../components/player/segments/AudioSegmentEditor.vue';
+import type { SegmentCreatePayload } from '../../components/player/segments/segmentEditor';
+import VideoSceneEditor from '../../components/player/segments/VideoSceneEditor.vue';
 
 const props = withDefaults(
     defineProps<{
@@ -88,6 +91,16 @@ const mediaSource = computed(() =>
     }),
 );
 
+const mediaDuration = computed<number>(() => {
+    if (mediaStore.mediaDuration > 0) {
+        return mediaStore.mediaDuration;
+    }
+
+    return props.entity.duration_ms !== null && props.entity.duration_ms !== undefined
+        ? props.entity.duration_ms / 1000
+        : 0;
+});
+
 const contentModel = computed({
     get: () => editorStore.content,
     set: (value: string) => editorStore.updateContent(value),
@@ -127,6 +140,8 @@ const handlePlayerAddSegment = (payload: { start: number; title: string }): void
 
 const handlePlayerUpdateSegment = async (segment: MediaSegment): Promise<void> => {
     if (segment.id === undefined || segment.id === null) {
+        segmentError.value = 'لا يمكن تعديل مقطع غير محفوظ بعد.';
+
         return;
     }
 
@@ -141,6 +156,7 @@ const handlePlayerUpdateSegment = async (segment: MediaSegment): Promise<void> =
                 entity_type: props.entity.entity_type,
                 title: segment.title ?? segment.label ?? undefined,
                 start_time: segment.start === undefined || segment.start === null ? undefined : Number(segment.start),
+                end_time: segment.end === undefined || segment.end === null ? undefined : Number(segment.end),
             },
         });
         segmentMessage.value = 'تم تحديث المقطع.';
@@ -152,6 +168,8 @@ const handlePlayerUpdateSegment = async (segment: MediaSegment): Promise<void> =
 
 const handlePlayerDeleteSegment = async (segment: MediaSegment): Promise<void> => {
     if (segment.id === undefined || segment.id === null) {
+        segmentError.value = 'لا يمكن حذف مقطع غير محفوظ بعد.';
+
         return;
     }
 
@@ -191,6 +209,40 @@ const handlePlayerSegmentChange = (segment: MediaSegment): void => {
     }
 
     emit('navigate', String(id));
+};
+
+const handleSegmentCreate = async (payload: SegmentCreatePayload): Promise<void> => {
+    segmentError.value = '';
+    segmentMessage.value = '';
+
+    try {
+        await requestJson('/api/segments', {
+            method: 'POST',
+            body: {
+                entity_id: props.entity.id,
+                entity_type: props.entity.entity_type,
+                title: payload.title,
+                start_time: payload.start,
+                end_time: payload.end ?? undefined,
+            },
+        });
+        segmentMessage.value = 'تم إنشاء المقطع.';
+        reloadStudioProps();
+    } catch (error) {
+        segmentError.value = failureMessage(error);
+    }
+};
+
+const handleSegmentSeek = (seconds: number): void => {
+    mediaStore.requestSeek(seconds);
+};
+
+const handleSegmentOpen = (segment: MediaSegment): void => {
+    const id = segment.id ?? segment.slug;
+
+    if (id !== undefined && id !== null && id !== '') {
+        emit('navigate', String(id));
+    }
 };
 </script>
 
@@ -276,6 +328,38 @@ const handlePlayerSegmentChange = (segment: MediaSegment): void => {
 
                 <p v-if="segmentError" class="text-[11px] font-bold text-red-400">{{ segmentError }}</p>
                 <p v-if="segmentMessage" class="text-[11px] font-bold text-emerald-400">{{ segmentMessage }}</p>
+
+                <details class="rounded-xl border border-white/10 bg-black/25" open>
+                    <summary
+                        class="cursor-pointer px-3 py-2 text-[10px] font-bold text-gray-400 transition hover:text-white"
+                    >
+                        محرر المقاطع
+                    </summary>
+                    <div class="p-2 pt-0">
+                        <AudioSegmentEditor
+                            v-if="mediaType === 'audio'"
+                            :segments="mediaStore.segments"
+                            :current-time="mediaStore.currentTime"
+                            :duration="mediaDuration"
+                            @create="handleSegmentCreate"
+                            @update="handlePlayerUpdateSegment"
+                            @delete="handlePlayerDeleteSegment"
+                            @seek="handleSegmentSeek"
+                            @open="handleSegmentOpen"
+                        />
+                        <VideoSceneEditor
+                            v-else
+                            :segments="mediaStore.segments"
+                            :current-time="mediaStore.currentTime"
+                            :duration="mediaDuration"
+                            @create="handleSegmentCreate"
+                            @update="handlePlayerUpdateSegment"
+                            @delete="handlePlayerDeleteSegment"
+                            @seek="handleSegmentSeek"
+                            @open="handleSegmentOpen"
+                        />
+                    </div>
+                </details>
             </section>
 
             <!-- Tiptap editor: the toolbar sits above the editable surface -->
@@ -287,7 +371,9 @@ const handlePlayerSegmentChange = (segment: MediaSegment): void => {
                 <button type="button" aria-label="إغلاق" @click="uploadError = ''">✕</button>
             </p>
 
-            <div class="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-xl border border-white/10 bg-black/35">
+            <div
+                class="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-xl border border-white/10 bg-black/35"
+            >
                 <EditorToolbar />
                 <div class="min-h-0 flex-1 overflow-y-auto">
                     <EditorSurface

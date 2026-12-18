@@ -29,6 +29,7 @@ import { useVersionSummaries } from '../../composables/useVersionSummaries';
 
 import DocumentLockStatus from './DocumentLockStatus.vue';
 import EditorPane from './EditorPane.vue';
+import FullViewSegments from './FullViewSegments.vue';
 import ReferencePane from './ReferencePane.vue';
 import SplitPane from './SplitPane.vue';
 import StudioAddButton from './StudioAddButton.vue';
@@ -1073,7 +1074,13 @@ onUnmounted(() => {
                     />
                 </template>
                 <template #pane-2>
+                    <FullViewSegments
+                        v-if="localFullView"
+                        :active-child-id="active_child_id"
+                        @navigate="navigateToChild"
+                    />
                     <ReferencePane
+                        v-else
                         :entity="entity"
                         :nodes="nodes"
                         :active-child-id="active_child_id"

@@ -6,6 +6,9 @@
 import type { Level } from '@tiptap/extension-heading';
 import type { Editor } from '@tiptap/core';
 
+import type { PoetryAttributes } from './heritage/PoetryExtension';
+import type { QuranicVerseAttributes } from './heritage/QuranExtension';
+
 export type EditorCommandName =
     | 'bold'
     | 'italic'
@@ -26,7 +29,11 @@ export type EditorCommandName =
     | 'alignLeft'
     | 'alignJustify'
     | 'unsetAllMarks'
-    | 'clearNodes';
+    | 'clearNodes'
+    | 'insertHeritagePoetry'
+    | 'insertQuranicVerse';
+
+export type EditorCommandValue = number | string | Record<string, unknown> | null;
 
 function isHeadingLevel(value: number): value is Level {
     return Number.isInteger(value) && value >= 1 && value <= 6;
@@ -36,12 +43,12 @@ function isHeadingLevel(value: number): value is Level {
  * Run one editor command through a focused chain.
  *
  * Returns whether the command was recognized; `value` carries the heading
- * level or text alignment when the command needs one.
+ * level, text alignment or heritage attributes when the command needs them.
  */
 export function runEditorCommand(
     editor: Editor | null,
     command: EditorCommandName,
-    value: number | string | null = null,
+    value: EditorCommandValue = null,
 ): boolean {
     if (!editor) {
         return false;
@@ -84,6 +91,12 @@ export function runEditorCommand(
         alignJustify: () => chain.setTextAlign('justify').run(),
         unsetAllMarks: () => chain.unsetAllMarks().run(),
         clearNodes: () => chain.clearNodes().run(),
+        insertHeritagePoetry: () =>
+            chain.setPoetry((typeof value === 'object' && value !== null ? value : {}) as PoetryAttributes).run(),
+        insertQuranicVerse: () =>
+            chain
+                .setQuranicVerse((typeof value === 'object' && value !== null ? value : {}) as QuranicVerseAttributes)
+                .run(),
     };
 
     const run = commands[command];

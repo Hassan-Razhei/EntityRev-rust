@@ -4,9 +4,13 @@
 // presence and command surface from the reference TiptapStore.
 
 import type { Editor } from '@tiptap/vue-3';
+import type { JSONContent } from '@tiptap/core';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { computed, ref, shallowRef } from 'vue';
 
-import { runEditorCommand, type EditorCommandName } from '../components/editor/editorCommands';
+import { splitFullViewSegments } from '../components/editor/fullView/splitFullView';
+import { splitFootnoteBodies } from '../components/editor/footnotes/footnoteJson';
+import { runEditorCommand, type EditorCommandName, type EditorCommandValue } from '../components/editor/editorCommands';
 import { createStore } from './store';
 import { StudioApiError } from './studioApi';
 import { requestJson } from './studioApi';
@@ -81,8 +85,31 @@ export interface EditorSaveOptions {
     summary?: string;
 }
 
+/** One read of the live editor, reused by the save payload and exporters. */
+export interface EditorSnapshot {
+    html: string;
+    text: string;
+    json: JSONContent | null;
+    doc: ProseMirrorNode | null;
+    hasEditor: boolean;
+}
+
+interface StudioSaveContent {
+    html: string;
+    json?: JSONContent;
+    text?: string;
+}
+
+/** One child slice of a full-view save. */
+interface StudioSaveSegment {
+    id: string;
+    title?: string;
+    json: JSONContent[];
+    footnotes?: Record<string, unknown>;
+}
+
 interface StudioSavePayload {
-    content: { html: string };
+    content: StudioSaveContent;
     title: string;
     summary?: string;
     save_mode: SaveMode;
@@ -90,7 +117,13 @@ interface StudioSavePayload {
     document_lock_token?: string;
     lock_node_id?: string;
     base_content_hashes?: Record<string, string>;
+    footnotes?: Record<string, unknown>;
+    json_content?: JSONContent;
+    plain_text?: string;
+    segments?: StudioSaveSegment[];
 }
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface ErrorResponse {
     status?: number;
@@ -275,7 +308,7 @@ function createEditorStore() {
         }
     };
 
-    const executeCommand = (command: EditorCommandName, value: number | string | null = null): boolean =>
+    const executeCommand = (command: EditorCommandName, value: EditorCommandValue = null): boolean =>
         runEditorCommand(editor.value, command, value);
 
     const isActive = (name: string, attributes: Record<string, unknown> = {}): boolean => {
@@ -287,6 +320,23 @@ function createEditorStore() {
         }
 
         return editor.value.isActive(name, attributes);
+    };
+
+    /** Read the live editor once; exporters and the save payload reuse it. */
+    const snapshotEditor = (): EditorSnapshot => {
+        const instance = editor.value;
+
+        if (!instance) {
+            return { html: content.value, text: '', json: null, doc: null, hasEditor: false };
+        }
+
+        return {
+            html: instance.getHTML(),
+            text: instance.getText(),
+            json: instance.getJSON(),
+            doc: instance.state.doc,
+            hasEditor: true,
+        };
     };
 
     const performSave = async (options: EditorSaveOptions = {}): Promise<boolean> => {
@@ -341,11 +391,28 @@ function createEditorStore() {
         isSaving.value = true;
 
         try {
+            const snapshot = snapshotEditor();
+            const html = snapshot.hasEditor ? snapshot.html : content.value;
+
+            if (html !== content.value) {
+                content.value = html;
+            }
+
+            const { json: strippedJson, footnotes } = splitFootnoteBodies(snapshot.json);
+
             const payload: StudioSavePayload = {
-                content: { html: content.value },
+                content: {
+                    html,
+                    ...(strippedJson ? { json: strippedJson } : {}),
+                    ...(snapshot.text ? { text: snapshot.text } : {}),
+                },
                 title: node.title || '',
                 save_mode: saveMode,
             };
+
+            if (Object.keys(footnotes).length > 0) {
+                payload.footnotes = footnotes;
+            }
 
             if (options.summary) {
                 payload.summary = options.summary;
@@ -354,6 +421,31 @@ function createEditorStore() {
             if (childId === 'full') {
                 payload.base_content_hashes = { ...baseContentHashes.value };
                 payload.document_lock_token = documentLockToken.value ?? undefined;
+
+                if (strippedJson) {
+                    payload.json_content = strippedJson;
+                }
+
+                if (snapshot.text) {
+                    payload.plain_text = snapshot.text;
+                }
+
+                payload.segments = splitFullViewSegments(snapshot.doc)
+                    .filter((segment) => UUID_PATTERN.test(segment.id))
+                    .map((segment) => {
+                        const segmentDoc: JSONContent = {
+                            type: 'doc',
+                            content: segment.nodes.map((child) => child.toJSON() as JSONContent),
+                        };
+                        const split = splitFootnoteBodies(segmentDoc);
+
+                        return {
+                            id: segment.id,
+                            ...(segment.title ? { title: segment.title } : {}),
+                            json: split.json?.content ?? [],
+                            ...(Object.keys(split.footnotes).length > 0 ? { footnotes: split.footnotes } : {}),
+                        };
+                    });
 
                 if (lockToken && lockNodeId) {
                     payload.lock_token = lockToken;
@@ -512,6 +604,7 @@ function createEditorStore() {
         setEditor,
         executeCommand,
         isActive,
+        snapshotEditor,
         save,
     });
 }

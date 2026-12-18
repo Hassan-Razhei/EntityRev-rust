@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // ─── Editor toolbar ────────────────────────────────────────────────────
 // History, structure, formatting, lists, blocks, insertions, scientific
-// marks and alignment. Link/image/table and the poetry/quran heritage
-// commands remain omitted because their extensions are not installed.
+// marks, heritage nodes, alignment and document actions. Link/image/table
+// remain omitted because their extensions are not installed.
 
 import BlockGroup from './groups/BlockGroup.vue';
+import DocumentGroup from './groups/DocumentGroup.vue';
 import FormattingGroup from './groups/FormattingGroup.vue';
+import HeritageGroup from './groups/HeritageGroup.vue';
 import HistoryGroup from './groups/HistoryGroup.vue';
 import InsertGroup from './groups/InsertGroup.vue';
 import ListGroup from './groups/ListGroup.vue';
@@ -36,6 +38,10 @@ import ToolbarDivider from './ToolbarDivider.vue';
         <ToolbarDivider />
         <ScientificGroup />
         <ToolbarDivider />
+        <HeritageGroup />
+        <ToolbarDivider />
         <TextAlignGroup />
+        <ToolbarDivider />
+        <DocumentGroup />
     </div>
 </template>

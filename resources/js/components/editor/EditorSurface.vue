@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // ─── Editor surface ────────────────────────────────────────────────────────
 // Port of the reference Core/TiptapEditor.vue: the Tiptap instance, the
-// structure-aware extensions, segment-link navigation, the P1 footnote,
-// file, drag & drop, slash-command and menu extensions.
+// structure-aware extensions, segment-link navigation, the footnote, file,
+// drag & drop, slash-command and menu extensions, plus the heritage poetry
+// and Quranic verse nodes and the heritage/export dialogs.
 
 import { Extension, type JSONContent } from '@tiptap/core';
 import type { Level } from '@tiptap/extension-heading';
@@ -20,8 +21,14 @@ import { CommandExtension } from './commands/CommandExtension';
 import { DragAndDrop } from './drag/DragAndDropExtension';
 import { DragHandleExtension } from './drag/DragHandleExtension';
 import DragHandleMenu from './drag/DragHandleMenu.vue';
+import { useEditorPanels } from './editorPanels';
+import ExportModal from './export/ExportModal.vue';
 import ScientificFootnote from './footnotes/FootnoteExtension';
 import { useFootnoteStore } from './footnotes/footnoteStore';
+import HeritagePoetry, { insertPoetry } from './heritage/PoetryExtension';
+import PoetryModal from './heritage/PoetryModal.vue';
+import QuranicVerse, { insertQuranicVerse } from './heritage/QuranExtension';
+import QuranicVerseModal from './heritage/QuranicVerseModal.vue';
 import EditorBubbleMenu from './menus/EditorBubbleMenu.vue';
 import EditorFloatingMenu from './menus/EditorFloatingMenu.vue';
 import FileNode from './nodes/FileNode';
@@ -83,8 +90,7 @@ const ContentNodeCommands = Extension.create({
                                 'data-segment-link': 'true',
                                 'data-type': type,
                                 'data-start-time': metadata.time ?? 0,
-                                'data-content-hash':
-                                    metadata.contentHash || metadata['data-content-hash'] || null,
+                                'data-content-hash': metadata.contentHash || metadata['data-content-hash'] || null,
                             },
                             content: [
                                 {
@@ -135,6 +141,7 @@ const emit = defineEmits<{
 const store = useEditorStore();
 const mediaStore = useMediaStore();
 const footnoteStore = useFootnoteStore();
+const { activePanel, close: closePanel } = useEditorPanels();
 
 let lastEmittedHtml = '';
 
@@ -160,6 +167,8 @@ const editor = useEditor({
         }),
         SegmentLink,
         ScientificFootnote,
+        HeritagePoetry,
+        QuranicVerse,
         FileNode,
         DragAndDrop,
         DragHandleExtension,
@@ -280,6 +289,18 @@ onBeforeUnmount(() => {
             <CommandList />
             <DragHandleMenu :editor="editor" />
         </template>
+
+        <PoetryModal
+            :open="activePanel === 'poetry'"
+            @close="closePanel"
+            @insert="(attributes) => insertPoetry(store.editor, attributes)"
+        />
+        <QuranicVerseModal
+            :open="activePanel === 'quran'"
+            @close="closePanel"
+            @insert="(attributes) => insertQuranicVerse(store.editor, attributes)"
+        />
+        <ExportModal :open="activePanel === 'export'" @close="closePanel" />
     </div>
 </template>
 
