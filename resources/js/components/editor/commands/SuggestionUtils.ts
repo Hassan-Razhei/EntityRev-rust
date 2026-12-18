@@ -7,6 +7,8 @@ import type { Editor } from '@tiptap/core';
 
 import { runEditorCommand, type EditorCommandName } from '../editorCommands';
 import { insertFootnoteMark } from '../footnotes/FootnoteExtension';
+import { FOOTNOTE_TYPES } from '../footnotes/footnoteTypes';
+import { TOOLBAR_COMMANDS } from '../toolbar/toolbarItems';
 
 export interface CommandRange {
     from: number;
@@ -53,55 +55,55 @@ export const COMMAND_ITEMS: CommandItem[] = [
     {
         title: 'نـص عـادي',
         icon: '¶',
-        command: ({ editor, range }) => runCommand(editor, range, 'setParagraph'),
+        command: ({ editor, range }) => runCommand(editor, range, TOOLBAR_COMMANDS.PARAGRAPH),
     },
     {
         title: 'عـنوان 1',
         icon: 'H1',
-        command: ({ editor, range }) => runCommand(editor, range, 'heading', 1),
+        command: ({ editor, range }) => runCommand(editor, range, TOOLBAR_COMMANDS.HEADING, 1),
     },
     {
         title: 'عـنوان 2',
         icon: 'H2',
-        command: ({ editor, range }) => runCommand(editor, range, 'heading', 2),
+        command: ({ editor, range }) => runCommand(editor, range, TOOLBAR_COMMANDS.HEADING, 2),
     },
     {
         title: 'قائمة نقطية',
         icon: '•',
-        command: ({ editor, range }) => runCommand(editor, range, 'bulletList'),
+        command: ({ editor, range }) => runCommand(editor, range, TOOLBAR_COMMANDS.BULLET_LIST),
     },
     {
         title: 'قائمة رقمية',
         icon: '1.',
-        command: ({ editor, range }) => runCommand(editor, range, 'orderedList'),
+        command: ({ editor, range }) => runCommand(editor, range, TOOLBAR_COMMANDS.ORDERED_LIST),
     },
     {
         title: 'اقـتباس',
         icon: '❝',
-        command: ({ editor, range }) => runCommand(editor, range, 'blockquote'),
+        command: ({ editor, range }) => runCommand(editor, range, TOOLBAR_COMMANDS.BLOCKQUOTE),
     },
     {
         title: 'فاصل أفقي',
         icon: '―',
-        command: ({ editor, range }) => runCommand(editor, range, 'horizontalRule'),
+        command: ({ editor, range }) => runCommand(editor, range, TOOLBAR_COMMANDS.HORIZONTAL_RULE),
     },
     {
         title: 'حاشية علمية',
         icon: 'ح',
         command: ({ editor, range }) => {
             editor.chain().focus().deleteRange(range).run();
-            insertFootnoteMark(editor, { type: 'comment' });
+            insertFootnoteMark(editor, { type: FOOTNOTE_TYPES.COMMENT });
         },
     },
     {
         title: 'بيت شعر',
         icon: '═',
-        command: ({ editor, range }) => runCommand(editor, range, 'insertHeritagePoetry'),
+        command: ({ editor, range }) => runCommand(editor, range, TOOLBAR_COMMANDS.HERITAGE_POETRY),
     },
     {
         title: 'آية قرآنية',
         icon: '﴿﴾',
-        command: ({ editor, range }) => runCommand(editor, range, 'insertQuranicVerse'),
+        command: ({ editor, range }) => runCommand(editor, range, TOOLBAR_COMMANDS.QURANIC_VERSE),
     },
 ];
 

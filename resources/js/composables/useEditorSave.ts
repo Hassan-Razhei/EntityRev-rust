@@ -2,7 +2,7 @@
 // 30-second autosave loop for the editor store, plus a best-effort flush when
 // the component that owns it unmounts.
 
-import { onMounted, onUnmounted } from 'vue';
+import { getCurrentInstance, getCurrentScope, onMounted, onScopeDispose } from 'vue';
 
 import { useEditorStore, type EditorSaveOptions } from './editorStore';
 import { isStudioLockableNodeId } from './studioLock';
@@ -54,18 +54,20 @@ export function useEditorSave({ autoStart = false }: UseEditorSaveOptions = {}) 
         return await save({ mode: 'autosave', silent: true });
     };
 
-    if (autoStart) {
+    if (autoStart && getCurrentInstance()) {
         onMounted(() => {
             startAutoSave();
         });
     }
 
-    onUnmounted(() => {
-        // Best-effort flush before the editor is destroyed. The store's mutex
-        // makes this a no-op when another save is already in flight.
-        void flush();
-        stopAutoSave();
-    });
+    if (getCurrentScope()) {
+        onScopeDispose(() => {
+            // Best-effort flush before the editor is destroyed. The store's mutex
+            // makes this a no-op when another save is already in flight.
+            void flush();
+            stopAutoSave();
+        });
+    }
 
     return {
         save,

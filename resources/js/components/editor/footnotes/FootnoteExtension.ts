@@ -7,7 +7,7 @@ import { Mark, mergeAttributes, type Attributes } from '@tiptap/core';
 import type { Editor, JSONContent } from '@tiptap/core';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 
-import { normalizeFootnoteType } from './footnoteTypes';
+import { FOOTNOTE_TYPES, normalizeFootnoteType } from './footnoteTypes';
 
 export type FootnoteContent = JSONContent | JSONContent[] | null;
 
@@ -97,7 +97,7 @@ export const ScientificFootnote = Mark.create({
                 },
             },
             type: {
-                default: 'comment',
+                default: FOOTNOTE_TYPES.COMMENT,
                 parseHTML: (element: HTMLElement): string => normalizeFootnoteType(element.getAttribute('data-type')),
                 renderHTML: (attributes: Record<string, unknown>): Record<string, string> => ({
                     'data-type': normalizeFootnoteType(attributes.type),
@@ -266,7 +266,7 @@ export function insertFootnoteMark(editor: Editor | null, attributes: FootnoteAt
     return editor
         .chain()
         .focus()
-        .insertFootnote({ type: 'comment', ...attributes })
+        .insertFootnote({ type: FOOTNOTE_TYPES.COMMENT, ...attributes })
         .run();
 }
 

@@ -15,6 +15,12 @@ export default defineConfig({
         singleQuote: true,
         ignorePatterns: ['**/*.md', 'resources/views/**'],
     },
+    test: {
+        // Frontend tests live beside the modules they cover, as in the
+        // reference app; the runner is the Vitest bundled with Vite+.
+        include: ['resources/js/**/__tests__/**/*.test.ts'],
+        restoreMocks: true,
+    },
     plugins: lazyPlugins(() => [
         laravel({
             input: 'resources/js/app.ts',

@@ -5,17 +5,16 @@
 // with a lone attributes object, which Tiptap never matches.
 
 import { useEditorStore } from '../../../../composables/editorStore';
+import { TOOLBAR_COMMANDS, type TextAlignment } from '../toolbarItems';
 import ToolbarButton from '../ToolbarButton.vue';
 
 const store = useEditorStore();
-
-type TextAlignment = 'right' | 'center' | 'left' | 'justify';
 
 const isAligned = (alignment: TextAlignment): boolean =>
     store.isActive('paragraph', { textAlign: alignment }) || store.isActive('heading', { textAlign: alignment });
 
 const align = (alignment: TextAlignment): void => {
-    store.executeCommand('textAlign', alignment);
+    store.executeCommand(TOOLBAR_COMMANDS.TEXT_ALIGN, alignment);
 };
 </script>
 

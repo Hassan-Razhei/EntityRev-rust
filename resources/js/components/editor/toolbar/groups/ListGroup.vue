@@ -3,6 +3,7 @@
 // Bullet and ordered lists from StarterKit.
 
 import { useEditorStore } from '../../../../composables/editorStore';
+import { TOOLBAR_COMMANDS } from '../toolbarItems';
 import ToolbarButton from '../ToolbarButton.vue';
 
 const store = useEditorStore();
@@ -12,8 +13,8 @@ const store = useEditorStore();
     <div class="flex items-center gap-0.5">
         <ToolbarButton
             title="قائمة نقطية"
-            :active="store.isActive('bulletList')"
-            @click="store.executeCommand('bulletList')"
+            :active="store.isActive(TOOLBAR_COMMANDS.BULLET_LIST)"
+            @click="store.executeCommand(TOOLBAR_COMMANDS.BULLET_LIST)"
         >
             <span class="flex items-center gap-1" aria-hidden="true">
                 <span class="text-[10px] leading-none">•</span>
@@ -27,8 +28,8 @@ const store = useEditorStore();
 
         <ToolbarButton
             title="قائمة رقمية"
-            :active="store.isActive('orderedList')"
-            @click="store.executeCommand('orderedList')"
+            :active="store.isActive(TOOLBAR_COMMANDS.ORDERED_LIST)"
+            @click="store.executeCommand(TOOLBAR_COMMANDS.ORDERED_LIST)"
         >
             <span class="flex items-center gap-1" aria-hidden="true">
                 <span class="text-[9px] leading-none">1.</span>

@@ -5,12 +5,13 @@
 
 import { useEditorStore } from '../../../../composables/editorStore';
 import { insertFootnoteMark } from '../../footnotes/FootnoteExtension';
+import { FOOTNOTE_TYPES } from '../../footnotes/footnoteTypes';
 import ToolbarButton from '../ToolbarButton.vue';
 
 const store = useEditorStore();
 
 const addFootnote = (): void => {
-    insertFootnoteMark(store.editor, { type: 'comment' });
+    insertFootnoteMark(store.editor, { type: FOOTNOTE_TYPES.COMMENT });
 };
 </script>
 

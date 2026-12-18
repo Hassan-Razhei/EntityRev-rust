@@ -42,8 +42,9 @@ function isHeadingLevel(value: number): value is Level {
 /**
  * Run one editor command through a focused chain.
  *
- * Returns whether the command was recognized; `value` carries the heading
- * level, text alignment or heritage attributes when the command needs them.
+ * Returns whether the command was recognized and ran; `value` carries the
+ * heading level, text alignment or heritage attributes when the command
+ * needs them.
  */
 export function runEditorCommand(
     editor: Editor | null,
@@ -105,7 +106,5 @@ export function runEditorCommand(
         return false;
     }
 
-    run();
-
-    return true;
+    return run();
 }

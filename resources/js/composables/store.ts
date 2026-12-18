@@ -3,7 +3,7 @@
 // returned ref. Components therefore read and write `store.content` directly.
 // createStore reproduces that surface with plain property accessors.
 
-import { isRef, type Ref } from 'vue';
+import { isReadonly, isRef, type Ref } from 'vue';
 
 type Unwrapped<T> = T extends Ref<infer V> ? V : T;
 
@@ -14,6 +14,11 @@ export type StoreState<T extends Record<string, unknown>> = {
 
 /** Whether a ref (or computed) exposes a writable `value` setter. */
 function hasValueSetter(target: object): boolean {
+    // Computed refs expose a setter that only warns; they must stay getter-only.
+    if (isReadonly(target)) {
+        return false;
+    }
+
     let current: object | null = target;
 
     while (current) {

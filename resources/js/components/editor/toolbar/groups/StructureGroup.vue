@@ -7,31 +7,19 @@
 import { ref } from 'vue';
 
 import { useEditorStore } from '../../../../composables/editorStore';
+import { HEADING_LABELS, HEADING_LEVELS, TOOLBAR_COMMANDS, type HeadingLevel } from '../toolbarItems';
 import ToolbarButton from '../ToolbarButton.vue';
 
 const store = useEditorStore();
 const isOpen = ref(false);
 
-const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const;
-
-type HeadingLevel = (typeof HEADING_LEVELS)[number];
-
-const HEADING_LABELS: Record<HeadingLevel, string> = {
-    1: 'عنوان رئيسي 1',
-    2: 'عنوان فرعي 2',
-    3: 'عنوان صغير 3',
-    4: 'عنوان مقطع 4',
-    5: 'عنوان فرعي 5',
-    6: 'عنوان فرعي 6',
-};
-
 const setHeading = (level: HeadingLevel): void => {
-    store.executeCommand('heading', level);
+    store.executeCommand(TOOLBAR_COMMANDS.HEADING, level);
     isOpen.value = false;
 };
 
 const setParagraph = (): void => {
-    store.executeCommand('setParagraph');
+    store.executeCommand(TOOLBAR_COMMANDS.PARAGRAPH);
     isOpen.value = false;
 };
 

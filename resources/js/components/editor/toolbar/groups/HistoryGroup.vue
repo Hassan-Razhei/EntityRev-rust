@@ -3,6 +3,7 @@
 // Undo/redo, disabled whenever the editor's history stack is empty.
 
 import { useEditorStore } from '../../../../composables/editorStore';
+import { TOOLBAR_COMMANDS } from '../toolbarItems';
 import ToolbarButton from '../ToolbarButton.vue';
 
 const store = useEditorStore();
@@ -10,7 +11,11 @@ const store = useEditorStore();
 
 <template>
     <div class="flex items-center gap-0.5">
-        <ToolbarButton title="تراجع (Ctrl+Z)" :disabled="!store.canUndo" @click="store.executeCommand('undo')">
+        <ToolbarButton
+            title="تراجع (Ctrl+Z)"
+            :disabled="!store.canUndo"
+            @click="store.executeCommand(TOOLBAR_COMMANDS.UNDO)"
+        >
             <svg
                 class="h-4 w-4"
                 viewBox="0 0 24 24"
@@ -26,7 +31,11 @@ const store = useEditorStore();
             </svg>
         </ToolbarButton>
 
-        <ToolbarButton title="إعادة (Ctrl+Y)" :disabled="!store.canRedo" @click="store.executeCommand('redo')">
+        <ToolbarButton
+            title="إعادة (Ctrl+Y)"
+            :disabled="!store.canRedo"
+            @click="store.executeCommand(TOOLBAR_COMMANDS.REDO)"
+        >
             <svg
                 class="h-4 w-4"
                 viewBox="0 0 24 24"
