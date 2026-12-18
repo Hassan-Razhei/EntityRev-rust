@@ -737,7 +737,34 @@ const setInsertionError = (message: string): void => {
     insertionError.value = message;
 };
 
-const handleMediaDeleted = (): void => {
+const handleMediaDeleted = (segment?: MediaSegment): void => {
+    if (segment) {
+        const activeChild = props.active_child_id;
+        const activeNode = props.content_node;
+        const deletedId = segment.id !== undefined && segment.id !== null ? String(segment.id) : null;
+        const deletedSlug = segment.slug ?? null;
+        const matchesActive =
+            (activeChild !== null &&
+                (activeChild === deletedId || (deletedSlug !== null && activeChild === deletedSlug))) ||
+            (activeNode !== undefined &&
+                activeNode !== null &&
+                (String(activeNode.id) === deletedId || (deletedSlug !== null && activeNode.slug === deletedSlug)));
+
+        if (matchesActive) {
+            const deletedIndex = props.nodes.findIndex(
+                (node) => String(node.id) === deletedId || (deletedSlug !== null && node.slug === deletedSlug),
+            );
+            const remaining = props.nodes.filter(
+                (node) => String(node.id) !== deletedId && (deletedSlug === null || node.slug !== deletedSlug),
+            );
+            const next = remaining[Math.min(Math.max(deletedIndex, 0), remaining.length - 1)] ?? null;
+            const target = studioVisitUrl(props.entity.entity_type, props.entity.slug, next?.id ?? null);
+
+            router.get(target, {}, STUDIO_VISIT_OPTIONS);
+            return;
+        }
+    }
+
     reloadAfterMediaDeletion(router);
 };
 

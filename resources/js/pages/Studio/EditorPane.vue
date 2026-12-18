@@ -42,7 +42,7 @@ const emit = defineEmits<{
     navigate: [id: string];
     'navigate-full': [];
     'add-node': [payload: { type: ContentNodeType; title: string; time: number | null }];
-    deleted: [];
+    deleted: [segment: MediaSegment];
     'update:saveMode': [mode: SaveMode];
     'update:changeSummary': [summary: string];
 }>();
@@ -195,7 +195,7 @@ const handlePlayerDeleteSegment = async (segment: MediaSegment): Promise<void> =
             },
         });
         mediaStore.removeSegment(segment.id);
-        emit('deleted');
+        emit('deleted', segment);
     } catch (error) {
         segmentError.value = failureMessage(error);
     }
