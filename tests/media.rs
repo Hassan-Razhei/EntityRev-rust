@@ -104,3 +104,85 @@ async fn symlinks_cannot_escape_the_media_root(app: Application) {
     app.get("/stream/audio/audio/real.mp3").await.assert_ok();
     app.get("/stream/audio/audio/link.txt").await.assert_not_found();
 }
+
+#[laravel::test(app = media_app)]
+async fn video_is_streamed_with_range_support(app: Application) {
+    fixture(&media_root(&app), "videos/clip.mp4", b"0123456789");
+
+    let response = app.get("/stream/video/videos/clip.mp4").await;
+    response
+        .assert_ok()
+        .assert_header("accept-ranges", "bytes")
+        .assert_header("content-type", "video/mp4")
+        .assert_header("cache-control", "public, max-age=31536000");
+    assert_eq!(response.text(), "0123456789");
+
+    let partial = app
+        .get("/stream/video/videos/clip.mp4")
+        .header("range", "bytes=2-5")
+        .await;
+    partial
+        .assert_status(206)
+        .assert_header("content-range", "bytes 2-5/10")
+        .assert_header("content-length", "4");
+    assert_eq!(partial.text(), "2345");
+
+    let tail = app
+        .get("/stream/video/videos/clip.mp4")
+        .header("range", "bytes=7-")
+        .await;
+    tail.assert_status(206)
+        .assert_header("content-range", "bytes 7-9/10")
+        .assert_header("content-length", "3");
+    assert_eq!(tail.text(), "789");
+}
+
+#[laravel::test(app = media_app)]
+async fn audio_and_image_paths_fall_back_to_their_media_directories(app: Application) {
+    fixture(&media_root(&app), "imports/legacy.mp3", b"legacy-audio");
+    fixture(&media_root(&app), "images/covers/cover.jpg", b"cover-image");
+
+    for path in ["/stream/audio/legacy.mp3", "/stream/audio/imports/legacy.mp3"] {
+        let response = app.get(path).await;
+        response.assert_ok().assert_header("content-type", "audio/mpeg");
+        assert_eq!(response.text(), "legacy-audio");
+    }
+
+    let response = app.get("/stream/image/covers/cover.jpg").await;
+    response.assert_ok().assert_header("content-type", "image/jpeg");
+    assert_eq!(response.text(), "cover-image");
+}
+
+#[laravel::test(app = media_app)]
+async fn percent_encoded_media_paths_are_streamed(app: Application) {
+    fixture(&media_root(&app), "audio/my lesson.mp3", b"encoded-audio");
+    fixture(&media_root(&app), "audio/درس 1.mp3", b"arabic-audio");
+
+    let response = app.get("/stream/audio/audio/my%20lesson.mp3").await;
+    response.assert_ok().assert_header("content-type", "audio/mpeg");
+    assert_eq!(response.text(), "encoded-audio");
+
+    let response = app.get("/stream/audio/audio/%D8%AF%D8%B1%D8%B3%201.mp3").await;
+    response.assert_ok().assert_header("content-type", "audio/mpeg");
+    assert_eq!(response.text(), "arabic-audio");
+}
+
+#[laravel::test(app = media_app)]
+async fn media_without_an_extension_uses_the_route_content_type(app: Application) {
+    fixture(&media_root(&app), "audio/raw_audio", b"raw-audio");
+    fixture(&media_root(&app), "videos/raw_video", b"raw-video");
+    fixture(&media_root(&app), "images/raw_image", b"raw-image");
+
+    app.get("/stream/audio/audio/raw_audio")
+        .await
+        .assert_ok()
+        .assert_header("content-type", "audio/mpeg");
+    app.get("/stream/video/raw_video")
+        .await
+        .assert_ok()
+        .assert_header("content-type", "video/mp4");
+    app.get("/stream/image/raw_image")
+        .await
+        .assert_ok()
+        .assert_header("content-type", "image/jpeg");
+}
