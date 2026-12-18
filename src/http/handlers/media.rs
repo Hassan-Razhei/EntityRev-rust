@@ -16,6 +16,11 @@ pub async fn video(media: Section<Media>, Params(path): Params<String>) -> larav
     stream(&media.root, &path, "videos/", "video/mp4").await
 }
 
+/// Serve a manuscript page or cover image from the media root.
+pub async fn image(media: Section<Media>, Params(path): Params<String>) -> laravel::Result<File> {
+    stream(&media.root, &path, "images/", "image/jpeg").await
+}
+
 /// Resolve `path` inside the media root and serve it.
 ///
 /// Paths come from the URL, so the same guards as the PHP app apply: the path may not climb out

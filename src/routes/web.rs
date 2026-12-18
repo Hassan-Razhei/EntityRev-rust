@@ -5,9 +5,9 @@ use laravel::routing::resource;
 use crate::http::handlers::{
     activities, audios, auth, author_bulk_deletions, author_force_deletions, author_restorations, authors,
     booker_bulk_deletions, bookers, books, categories, category_bulk_deletions, collections, comments, dashboard,
-    deletions, language_bulk_deletions, languages, manuscripts, media, notes, publisher_bulk_deletions, publishers,
-    reader, search, series, series_bulk_deletions, shelf_bulk_deletions, shelves, studio, system, tag_bulk_deletions,
-    tags, topic_bulk_deletions, topics, videos,
+    deletions, language_bulk_deletions, languages, manuscript_viewers, manuscripts, media, notes,
+    publisher_bulk_deletions, publishers, reader, search, series, series_bulk_deletions, shelf_bulk_deletions, shelves,
+    studio, system, tag_bulk_deletions, tags, topic_bulk_deletions, topics, videos,
 };
 use crate::http::middleware::{ensure_user_has_role, ensure_user_is_active};
 
@@ -18,6 +18,7 @@ pub fn routes(route: &mut Router) {
     route.prefix("/stream").group(|route| {
         route.get("/audio/{*path}", media::audio);
         route.get("/video/{*path}", media::video);
+        route.get("/image/{*path}", media::image);
     });
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
@@ -44,6 +45,7 @@ pub fn routes(route: &mut Router) {
         route.delete("/authors/{author}/force-delete", author_force_deletions::destroy);
         resource!(authors);
         resource!(books);
+        route.get("/manuscripts/{manuscript}/viewer/{child_id?}", manuscript_viewers::show);
         resource!(manuscripts);
         resource!(audios);
         resource!(videos);

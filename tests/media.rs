@@ -67,9 +67,19 @@ async fn video_paths_fall_back_to_the_videos_directory(app: Application) {
 }
 
 #[laravel::test(app = media_app)]
+async fn manuscript_images_are_streamed_from_the_media_root(app: Application) {
+    fixture(&media_root(&app), "manuscripts/bundle/page-1.jpg", b"image-bytes");
+
+    let response = app.get("/stream/image/manuscripts/bundle/page-1.jpg").await;
+    response.assert_ok().assert_header("content-type", "image/jpeg");
+    assert_eq!(response.text(), "image-bytes");
+}
+
+#[laravel::test(app = media_app)]
 async fn missing_media_is_not_found(app: Application) {
     app.get("/stream/audio/does-not-exist.mp3").await.assert_not_found();
     app.get("/stream/video/does-not-exist.mp4").await.assert_not_found();
+    app.get("/stream/image/does-not-exist.jpg").await.assert_not_found();
 }
 
 #[laravel::test(app = media_app)]

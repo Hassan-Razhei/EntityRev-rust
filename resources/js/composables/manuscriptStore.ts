@@ -1,6 +1,6 @@
 // ─── Manuscript store ─────────────────────────────────────────────────────
-// Pinia-free port of the reference ManuscriptStore: the data and view state a
-// future Manuscripter/Reader screen needs. No UI is wired to it yet.
+// Pinia-free port of the reference ManuscriptStore: the data and view state
+// the Manuscripter viewer consumes.
 
 import { computed, ref } from 'vue';
 
@@ -10,6 +10,10 @@ export interface ManuscriptPageData {
     id?: string;
     _id?: string;
     slug?: string;
+    title?: string;
+    order?: number;
+    page_number?: number | null;
+    folio_number?: number | null;
     image_url?: string;
     metadata?: { image_url?: string; [key: string]: unknown };
     [key: string]: unknown;
@@ -111,7 +115,7 @@ function createManuscriptStore() {
         ) {
             return rawUrl;
         }
-        return '/media/' + rawUrl;
+        return '/stream/image/' + rawUrl;
     };
 
     const getVersionShot = (versionId: string): number => versionShots.value[versionId] || shotNumber.value;

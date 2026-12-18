@@ -1,4 +1,4 @@
-use app::models::{Author, Category, Manuscript, ManuscriptStatus, User, UserRole};
+use app::models::{Author, Category, ContentNode, Manuscript, ManuscriptStatus, StudioEntityType, User, UserRole};
 use laravel::model::update;
 use laravel::testing::prelude::*;
 
@@ -307,6 +307,145 @@ async fn a_restricted_manuscript_is_hidden_from_roles_without_clearance(app: App
 
     app.get(&uri).acting_as(&researcher).await.assert_status(403);
     app.get(&uri).acting_as(&verified).await.assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_guest_is_redirected_to_login_from_the_manuscript_viewer(app: Application) -> laravel::Result<()> {
+    let manuscript = Manuscript::factory().create().await?;
+
+    app.get(format!("/manuscripts/{}/viewer", manuscript.id))
+        .await
+        .assert_redirect_to("/login");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_manuscript_viewer_shows_ordered_pages_and_same_code_siblings(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Researcher).create().await?;
+    let mut manuscript = Manuscript::factory().titled("Al-Shifa").create().await?;
+    update!(manuscript {
+        code: Some("SHIFA-1".to_owned()),
+        cover_path: Some("covers/shifa.jpg".to_owned()),
+    })
+    .await?;
+
+    let mut third = ContentNode::factory()
+        .for_entity(StudioEntityType::Manuscript, manuscript.id)
+        .titled("Page 3")
+        .ordered(3)
+        .create()
+        .await?;
+    update!(third {
+        metadata: serde_json::json!({ "image_url": "" })
+    })
+    .await?;
+    let mut second = ContentNode::factory()
+        .for_entity(StudioEntityType::Manuscript, manuscript.id)
+        .titled("Page 2")
+        .ordered(2)
+        .create()
+        .await?;
+    update!(second {
+        metadata: serde_json::json!({ "image_url": "manuscripts/shifa/page-2.jpg" })
+    })
+    .await?;
+    let mut first = ContentNode::factory()
+        .for_entity(StudioEntityType::Manuscript, manuscript.id)
+        .titled("Page 1")
+        .ordered(1)
+        .create()
+        .await?;
+    update!(first {
+        metadata: serde_json::json!({ "image_url": "https://example.test/page-1.jpg" })
+    })
+    .await?;
+
+    let mut sibling = Manuscript::factory().titled("Al-Shifa copy").create().await?;
+    update!(sibling {
+        code: Some("SHIFA-1".to_owned())
+    })
+    .await?;
+    ContentNode::factory()
+        .for_entity(StudioEntityType::Manuscript, sibling.id)
+        .titled("Copy page 1")
+        .ordered(1)
+        .create()
+        .await?;
+
+    let mut unrelated = Manuscript::factory().titled("Al-Qanun").create().await?;
+    update!(unrelated {
+        code: Some("SHIFA-2".to_owned())
+    })
+    .await?;
+    ContentNode::factory()
+        .for_entity(StudioEntityType::Manuscript, unrelated.id)
+        .titled("Unrelated page")
+        .create()
+        .await?;
+
+    app.get(format!("/manuscripts/{}/viewer", manuscript.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Manuscripts/Viewer")
+        .equals("manuscript.title", "Al-Shifa")
+        .equals("manuscript.children.0.title", "Page 1")
+        .equals("manuscript.children.1.title", "Page 2")
+        .equals("manuscript.children.2.title", "Page 3")
+        .equals("manuscript.children.0.image_url", "https://example.test/page-1.jpg")
+        .equals(
+            "manuscript.children.1.image_url",
+            "/stream/image/manuscripts/shifa/page-2.jpg",
+        )
+        .equals("manuscript.children.2.image_url", "/stream/image/covers/shifa.jpg")
+        .equals("siblings.0.title", "Al-Shifa copy")
+        .equals("siblings.0.children.0.title", "Copy page 1")
+        .missing("siblings.1")
+        .equals("active_child_id", serde_json::Value::Null);
+
+    app.get(format!("/manuscripts/{}/viewer/{}", manuscript.id, second.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("active_child_id", second.id.to_string());
+
+    app.get(format!("/manuscripts/{}/viewer/does-not-exist", manuscript.id))
+        .acting_as(&user)
+        .await
+        .assert_status(404);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_manuscript_viewer_enforces_restricted_access_and_visibility(app: Application) -> laravel::Result<()> {
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let verified = User::factory().with_role(UserRole::VerifiedResearcher).create().await?;
+    let mut restricted = Manuscript::factory().create().await?;
+    update!(restricted { is_restricted: true }).await?;
+    let mut deleted = Manuscript::factory().create().await?;
+    update!(deleted {
+        deleted_at: laravel::now()
+    })
+    .await?;
+
+    let restricted_uri = format!("/manuscripts/{}/viewer", restricted.id);
+    app.get(&restricted_uri).acting_as(&researcher).await.assert_status(403);
+    app.get(&restricted_uri)
+        .acting_as(&verified)
+        .await
+        .assert_ok()
+        .assert_inertia();
+
+    app.get(format!("/manuscripts/{}/viewer", deleted.id))
+        .acting_as(&researcher)
+        .await
+        .assert_status(404);
 
     Ok(())
 }

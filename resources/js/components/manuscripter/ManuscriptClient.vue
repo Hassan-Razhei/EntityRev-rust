@@ -1,0 +1,119 @@
+<script setup lang="ts">
+import { onMounted, onUnmounted, watch } from 'vue';
+
+import { useManuscriptStore, type ManuscriptVersionData } from '../../composables/manuscriptStore';
+import CompareView from './CompareView.vue';
+import DefaultView from './DefaultView.vue';
+import GridView from './GridView.vue';
+import ManuscriptFooter from './ManuscriptFooter.vue';
+import ManuscriptHeader from './ManuscriptHeader.vue';
+import SingleView from './SingleView.vue';
+
+const props = withDefaults(
+    defineProps<{
+        manuscript: ManuscriptVersionData;
+        siblings?: ManuscriptVersionData[];
+        activeChildId?: string | null;
+    }>(),
+    {
+        siblings: () => [],
+        activeChildId: null,
+    },
+);
+
+const emit = defineEmits<{ navigate: [pageId: string] }>();
+const store = useManuscriptStore();
+
+let scrollTimer: ReturnType<typeof setTimeout> | null = null;
+
+const setResource = (): void => {
+    store.setResource(props.manuscript, props.siblings, props.activeChildId);
+};
+
+onMounted(setResource);
+
+// Re-initialize when the parent switches entity: state never leaks between manuscripts.
+watch(
+    () => props.manuscript?.id,
+    () => setResource(),
+);
+
+watch(
+    () => props.activeChildId,
+    (newId) => {
+        if (!newId) {
+            return;
+        }
+
+        const pages = store.allVersions[0]?.pages ?? [];
+        const index = pages.findIndex((page) => (page._id || page.id) === newId || page.slug === newId);
+
+        if (index !== -1) {
+            store.shotNumber = index + 1;
+        }
+    },
+);
+
+// Shot changes navigate to the page's content-node id, not its slug.
+watch(
+    () => store.shotNumber,
+    (newShot) => {
+        const page = store.allVersions[0]?.pages[newShot - 1];
+        const pageId = page?._id || page?.id;
+
+        // Shot 1 on first load is the default visual state, not a route change.
+        if (!props.activeChildId && newShot === 1) {
+            return;
+        }
+
+        if (pageId && pageId !== props.activeChildId) {
+            emit('navigate', pageId);
+        }
+    },
+);
+
+watch(
+    () => store.viewMode,
+    (newMode) => {
+        if (newMode !== 'list') {
+            return;
+        }
+
+        if (scrollTimer) {
+            clearTimeout(scrollTimer);
+        }
+
+        scrollTimer = setTimeout(() => {
+            document
+                .getElementById(`shot-${store.shotNumber}`)
+                ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 100);
+    },
+);
+
+onUnmounted(() => {
+    if (scrollTimer) {
+        clearTimeout(scrollTimer);
+        scrollTimer = null;
+    }
+});
+</script>
+
+<template>
+    <div class="relative flex h-full w-full flex-col overflow-hidden bg-stone-900 font-sans text-gray-800" dir="rtl">
+        <!-- The content layer -->
+        <main class="relative z-0 flex-1 overflow-hidden bg-[#0c0c0c]">
+            <DefaultView v-if="store.viewMode === 'default'" />
+            <GridView v-else-if="store.viewMode === 'grid'" />
+
+            <div v-else-if="store.viewMode === 'list'" class="h-full w-full">
+                <CompareView v-if="store.isCompareMode" />
+                <SingleView v-else />
+            </div>
+        </main>
+
+        <!-- Overlays -->
+        <ManuscriptHeader />
+        <ManuscriptFooter />
+    </div>
+</template>

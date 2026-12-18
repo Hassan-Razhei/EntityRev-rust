@@ -16,6 +16,7 @@ pub mod dashboard;
 pub mod deletions;
 pub mod language_bulk_deletions;
 pub mod languages;
+pub mod manuscript_viewers;
 pub mod manuscripts;
 pub mod media;
 pub mod notes;

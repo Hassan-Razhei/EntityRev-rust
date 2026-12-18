@@ -300,7 +300,7 @@ pub async fn destroy(user: Authenticated<User>, mut manuscript: Manuscript) -> l
     Ok(redirect!(index).with("status", "تم حذف المخطوطة بنجاح"))
 }
 
-fn ensure_visible(manuscript: &Manuscript) -> laravel::Result<()> {
+pub(crate) fn ensure_visible(manuscript: &Manuscript) -> laravel::Result<()> {
     if manuscript.deleted_at.is_some() {
         laravel::abort!(404, "المخطوطة غير موجودة.");
     }
