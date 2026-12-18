@@ -1,0 +1,152 @@
+// @vitest-environment happy-dom
+import { mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+
+const routerDelete = vi.hoisted(() => vi.fn());
+
+vi.mock('@inertiajs/vue3', () => ({
+    Link: {
+        name: 'Link',
+        props: ['href'],
+        template: '<a :href="href"><slot /></a>',
+    },
+    router: { delete: routerDelete },
+}));
+
+import MediaPlayer from '../../../components/player/MediaPlayer.vue';
+import { describeEmbeddedPlayerOperations } from '../../../components/player/__tests__/embeddedPlayerSuite';
+import VideosShow from '../Show.vue';
+
+const makeVideo = (overrides: Record<string, unknown> = {}) => ({
+    id: 'video-1',
+    serial_number: 7,
+    title: 'Lecture One',
+    subtitle: 'Introduction',
+    slug: 'lecture-one',
+    status: 'published',
+    is_restricted: false,
+    is_featured: false,
+    speaker: 'Ibn Sina',
+    duration_ms: 90_000,
+    resolution: '1080p',
+    width_pixels: 1920,
+    height_pixels: 1080,
+    format: 'MP4',
+    video_codec: 'h264',
+    audio_codec: 'aac',
+    bitrate: 2000,
+    recording_date: '2024-05-01',
+    recording_hijri_year: 1445,
+    recording_location: 'Damascus',
+    recording_city: 'Damascus',
+    recording_country: 'Syria',
+    file_path: null,
+    cover_path: null,
+    thumbnail_path: null,
+    stream_url: null,
+    transcription_status: 'final',
+    abstract_text: 'Abstract',
+    description: 'Description',
+    views_count: 10,
+    plays_count: 5,
+    authors: [],
+    categories: [],
+    book: null,
+    series: null,
+    audio: null,
+    ...overrides,
+});
+
+const AppLayoutStub = { name: 'AppLayout', props: ['title'], template: '<div><slot /></div>' };
+
+const wrappers: Array<{ unmount: () => void }> = [];
+
+const mountPage = (video = makeVideo()) => {
+    const wrapper = mount(VideosShow, {
+        props: { video: video as never },
+        global: { stubs: { AppLayout: AppLayoutStub } },
+    });
+    wrappers.push(wrapper);
+
+    return wrapper;
+};
+
+afterEach(() => {
+    while (wrappers.length > 0) {
+        wrappers.pop()?.unmount();
+    }
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    routerDelete.mockReset();
+    document.body.innerHTML = '';
+});
+
+describe('Videos/Show player integration', () => {
+    it('mounts the embedded video player with the resolved stream URL', () => {
+        const wrapper = mountPage(
+            makeVideo({
+                stream_url: 'https://cdn.example.test/lecture.mp4',
+                file_path: 'videos/lecture.mp4',
+            }),
+        );
+        const player = wrapper.findComponent(MediaPlayer);
+        const video = wrapper.find('video');
+
+        expect(player.exists()).toBe(true);
+        expect(player.props()).toMatchObject({
+            src: 'https://cdn.example.test/lecture.mp4',
+            title: 'Lecture One',
+            type: 'video',
+            embedded: true,
+            canManageSegments: false,
+            durationHint: 90,
+            formatLabel: 'MP4',
+        });
+        expect(video.exists()).toBe(true);
+        expect(video.attributes('src')).toBe('https://cdn.example.test/lecture.mp4');
+        expect(wrapper.text()).not.toContain('لا يوجد ملف مرئي مرتبط بهذه المرئية.');
+    });
+
+    it('builds the encoded video stream route from the file path', () => {
+        const wrapper = mountPage(makeVideo({ file_path: 'videos/lecture one.mp4' }));
+
+        expect(wrapper.findComponent(MediaPlayer).props('src')).toBe('/stream/video/videos/lecture%20one.mp4');
+        expect(wrapper.find('video').attributes('src')).toBe('/stream/video/videos/lecture%20one.mp4');
+    });
+
+    it('shows the explicit unavailable message instead of a player without a source', () => {
+        const wrapper = mountPage(makeVideo({ stream_url: null, file_path: null }));
+
+        expect(wrapper.findComponent(MediaPlayer).exists()).toBe(false);
+        expect(wrapper.find('video').exists()).toBe(false);
+        expect(wrapper.text()).toContain('لا يوجد ملف مرئي مرتبط بهذه المرئية.');
+    });
+
+    it('deletes the video only after confirmation', async () => {
+        const confirm = vi.fn().mockReturnValue(true);
+        vi.stubGlobal('confirm', confirm);
+        const wrapper = mountPage();
+        const deleteButton = wrapper.findAll('button').find((button) => button.text() === 'حذف')!;
+
+        await deleteButton.trigger('click');
+
+        expect(confirm).toHaveBeenCalledWith('هل تريد حذف المرئية «Lecture One»؟');
+        expect(routerDelete).toHaveBeenCalledWith('/videos/video-1');
+    });
+
+    it('does not delete when confirmation is refused', async () => {
+        vi.stubGlobal('confirm', vi.fn().mockReturnValue(false));
+        const wrapper = mountPage();
+        const deleteButton = wrapper.findAll('button').find((button) => button.text() === 'حذف')!;
+
+        await deleteButton.trigger('click');
+
+        expect(routerDelete).not.toHaveBeenCalled();
+    });
+});
+
+describeEmbeddedPlayerOperations({
+    description: 'Videos/Show embedded player operations',
+    mediaTag: 'video',
+    mountHost: () => mountPage(makeVideo({ file_path: 'videos/lecture one.mp4' })),
+});

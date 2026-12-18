@@ -1,0 +1,149 @@
+// @vitest-environment happy-dom
+import { mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+
+const routerDelete = vi.hoisted(() => vi.fn());
+
+vi.mock('@inertiajs/vue3', () => ({
+    Link: {
+        name: 'Link',
+        props: ['href'],
+        template: '<a :href="href"><slot /></a>',
+    },
+    router: { delete: routerDelete },
+}));
+
+import MediaPlayer from '../../../components/player/MediaPlayer.vue';
+import { describeEmbeddedPlayerOperations } from '../../../components/player/__tests__/embeddedPlayerSuite';
+import AudiosShow from '../Show.vue';
+
+const makeAudio = (overrides: Record<string, unknown> = {}) => ({
+    id: 'audio-1',
+    serial_number: 12,
+    title: 'Lesson One',
+    subtitle: 'Introduction',
+    slug: 'lesson-one',
+    status: 'published',
+    is_restricted: false,
+    is_featured: false,
+    speaker: 'Ibn Sina',
+    duration_ms: 65_000,
+    format: 'MP3',
+    bitrate: 128,
+    sample_rate: 44100,
+    channels: 'Stereo',
+    recording_date: '2024-05-01',
+    recording_hijri_year: 1445,
+    recording_location: 'Damascus',
+    recording_city: 'Damascus',
+    recording_country: 'Syria',
+    file_path: null,
+    cover_path: null,
+    stream_url: null,
+    transcription_status: 'final',
+    abstract_text: 'Abstract',
+    description: 'Description',
+    views_count: 10,
+    plays_count: 5,
+    authors: [],
+    categories: [],
+    book: null,
+    series: null,
+    ...overrides,
+});
+
+const AppLayoutStub = { name: 'AppLayout', props: ['title'], template: '<div><slot /></div>' };
+
+const wrappers: Array<{ unmount: () => void }> = [];
+
+const mountPage = (audio = makeAudio()) => {
+    const wrapper = mount(AudiosShow, {
+        props: { audio: audio as never },
+        global: { stubs: { AppLayout: AppLayoutStub } },
+    });
+    wrappers.push(wrapper);
+
+    return wrapper;
+};
+
+afterEach(() => {
+    while (wrappers.length > 0) {
+        wrappers.pop()?.unmount();
+    }
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    routerDelete.mockReset();
+    document.body.innerHTML = '';
+});
+
+describe('Audios/Show player integration', () => {
+    it('mounts the embedded audio player with the resolved stream URL', () => {
+        const wrapper = mountPage(
+            makeAudio({
+                stream_url: 'https://cdn.example.test/lecture.mp3',
+                file_path: 'audio/lesson.mp3',
+            }),
+        );
+        const player = wrapper.findComponent(MediaPlayer);
+        const audio = wrapper.find('audio');
+
+        expect(player.exists()).toBe(true);
+        expect(player.props()).toMatchObject({
+            src: 'https://cdn.example.test/lecture.mp3',
+            title: 'Lesson One',
+            type: 'audio',
+            embedded: true,
+            canManageSegments: false,
+            durationHint: 65,
+            formatLabel: 'MP3',
+            channelsLabel: 'Stereo',
+            sampleRateLabel: '44100 Hz',
+        });
+        expect(audio.exists()).toBe(true);
+        expect(audio.attributes('src')).toBe('https://cdn.example.test/lecture.mp3');
+        expect(wrapper.text()).not.toContain('لا يوجد ملف صوتي مرتبط بهذا التسجيل.');
+    });
+
+    it('builds the encoded audio stream route from the file path', () => {
+        const wrapper = mountPage(makeAudio({ file_path: 'audio/lesson one.mp3' }));
+
+        expect(wrapper.findComponent(MediaPlayer).props('src')).toBe('/stream/audio/audio/lesson%20one.mp3');
+        expect(wrapper.find('audio').attributes('src')).toBe('/stream/audio/audio/lesson%20one.mp3');
+    });
+
+    it('shows the explicit unavailable message instead of a player without a source', () => {
+        const wrapper = mountPage(makeAudio({ stream_url: null, file_path: null }));
+
+        expect(wrapper.findComponent(MediaPlayer).exists()).toBe(false);
+        expect(wrapper.find('audio').exists()).toBe(false);
+        expect(wrapper.text()).toContain('لا يوجد ملف صوتي مرتبط بهذا التسجيل.');
+    });
+
+    it('deletes the audio only after confirmation', async () => {
+        const confirm = vi.fn().mockReturnValue(true);
+        vi.stubGlobal('confirm', confirm);
+        const wrapper = mountPage();
+        const deleteButton = wrapper.findAll('button').find((button) => button.text() === 'حذف')!;
+
+        await deleteButton.trigger('click');
+
+        expect(confirm).toHaveBeenCalledWith('هل تريد حذف التسجيل «Lesson One»؟');
+        expect(routerDelete).toHaveBeenCalledWith('/audios/audio-1');
+    });
+
+    it('does not delete when confirmation is refused', async () => {
+        vi.stubGlobal('confirm', vi.fn().mockReturnValue(false));
+        const wrapper = mountPage();
+        const deleteButton = wrapper.findAll('button').find((button) => button.text() === 'حذف')!;
+
+        await deleteButton.trigger('click');
+
+        expect(routerDelete).not.toHaveBeenCalled();
+    });
+});
+
+describeEmbeddedPlayerOperations({
+    description: 'Audios/Show embedded player operations',
+    mediaTag: 'audio',
+    mountHost: () => mountPage(makeAudio({ file_path: 'audio/lesson one.mp3' })),
+});

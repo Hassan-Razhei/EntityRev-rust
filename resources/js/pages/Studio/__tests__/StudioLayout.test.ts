@@ -147,6 +147,7 @@ const EditorPaneStub = defineComponent({
         <div data-test="editor-pane">
             <button data-test="editor-add" @click="$emit('add-node', { type: 'segment', title: 'New', time: 5 })">add</button>
             <button data-test="editor-deleted" @click="$emit('deleted')">deleted</button>
+            <button data-test="editor-deleted-active" @click="$emit('deleted', { id: '${NODE_ID}', slug: 'node-one', title: 'One' })">deleted-active</button>
             <button data-test="editor-navigate-full" @click="$emit('navigate-full')">navigate-full</button>
         </div>
     `,
@@ -371,5 +372,127 @@ describe('StudioLayout', () => {
 
         expect(wrapper.find('[data-test="split-pane"]').exists()).toBe(true);
         expect(wrapper.find('[data-test="reference-pane"]').exists()).toBe(true);
+    });
+
+    it('loads media segments and playback metadata into the shared player store', async () => {
+        const secondId = '22222222-2222-4222-8222-222222222222';
+        const nodes = [
+            {
+                id: NODE_ID,
+                parent_id: null,
+                title: 'المقطع الأول',
+                slug: 'segment-one',
+                node_type: 'segment',
+                node_type_label: 'مقطع',
+                order: 1,
+                depth: 0,
+                is_leaf: true,
+                start_ms: 5_000,
+                end_ms: 10_000,
+                content_hash: null,
+            },
+            {
+                id: secondId,
+                parent_id: null,
+                title: 'المقطع الثاني',
+                slug: 'segment-two',
+                node_type: 'segment',
+                node_type_label: 'مقطع',
+                order: 2,
+                depth: 0,
+                is_leaf: true,
+                start_ms: 15_000,
+                end_ms: 20_000,
+                content_hash: null,
+            },
+        ];
+
+        const wrapper = mountLayout({
+            nodes,
+            entity: { ...ENTITY, file_path: 'audio/lesson.mp3' },
+        });
+        wrappers.push(wrapper);
+        await flushPromises();
+
+        const media = useMediaStore();
+        expect(media.type).toBe('audio');
+        expect(media.segments).toEqual([
+            { id: NODE_ID, slug: 'segment-one', title: 'المقطع الأول', label: 'المقطع الأول', start: 5, end: 10 },
+            { id: secondId, slug: 'segment-two', title: 'المقطع الثاني', label: 'المقطع الثاني', start: 15, end: 20 },
+        ]);
+        expect(media.currentMedia).toMatchObject({
+            id: 'entity-1',
+            title: 'Audio One',
+            slug: 'audio-one',
+            entity_type: 'audio',
+            duration: 120,
+            stream_url: undefined,
+        });
+    });
+
+    it('reopens the player from the toolbar after closing it', async () => {
+        const wrapper = mountLayout();
+        wrappers.push(wrapper);
+        await flushPromises();
+
+        const media = useMediaStore();
+        expect(media.isOpen).toBe(true);
+        expect(wrapper.find('button[title="فتح المشغل"]').exists()).toBe(false);
+
+        media.setOpen(false);
+        await nextTick();
+
+        const reopen = wrapper.find('button[title="فتح المشغل"]');
+        expect(reopen.exists()).toBe(true);
+        await reopen.trigger('click');
+        expect(media.isOpen).toBe(true);
+        expect(wrapper.find('button[title="فتح المشغل"]').exists()).toBe(false);
+    });
+
+    it('routes to a remaining sibling when the deleted segment is the active node', async () => {
+        const secondId = '22222222-2222-4222-8222-222222222222';
+        const nodes = [
+            {
+                id: NODE_ID,
+                parent_id: null,
+                title: 'One',
+                slug: 'node-one',
+                node_type: 'segment',
+                node_type_label: 'مقطع',
+                order: 1,
+                depth: 0,
+                is_leaf: true,
+                start_ms: 0,
+                end_ms: 1_000,
+                content_hash: null,
+            },
+            {
+                id: secondId,
+                parent_id: null,
+                title: 'Two',
+                slug: 'node-two',
+                node_type: 'segment',
+                node_type_label: 'مقطع',
+                order: 2,
+                depth: 0,
+                is_leaf: true,
+                start_ms: 1_000,
+                end_ms: 2_000,
+                content_hash: null,
+            },
+        ];
+
+        const wrapper = mountLayout({ nodes });
+        wrappers.push(wrapper);
+        await flushPromises();
+
+        await wrapper.find('[data-test="editor-deleted-active"]').trigger('click');
+
+        expect(h.reloadAfterDeletion).not.toHaveBeenCalled();
+        expect(router.get).toHaveBeenCalledWith(
+            `/studio/audio/audio-one/${secondId}`,
+            {},
+            { preserveState: true, preserveScroll: true },
+        );
     });
 });
