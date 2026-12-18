@@ -142,6 +142,13 @@ watchEffect(() => {
     }
 });
 
+// Keep the shared playback mirror in step with seeks, not only timeupdate ticks.
+watch(currentTime, (now) => {
+    if (isWindowMode.value) {
+        store.setCurrentTime(now);
+    }
+});
+
 // External seek requests (studio toolbar, node navigation).
 watch(
     () => store.seekRequest,
@@ -374,10 +381,10 @@ const windowStyle = computed((): Record<string, string> => {
 
 const stageWrapperClass = computed(() => {
     if (isWindowMode.value) {
-        return 'flex min-h-0 flex-1';
+        return 'relative flex min-h-0 flex-1';
     }
 
-    return props.type === 'video' ? 'flex aspect-video max-h-80 w-full' : 'flex h-36 w-full';
+    return props.type === 'video' ? 'relative flex aspect-video max-h-80 w-full' : 'relative flex h-36 w-full';
 });
 
 const playlistWrapperClass = computed(() =>
@@ -442,6 +449,14 @@ const playlistWrapperClass = computed(() =>
                                     :sample-rate-label="sampleRateLabel"
                                     @click="togglePlay"
                                 />
+                                <div
+                                    v-if="!src && !isCollapsed"
+                                    role="status"
+                                    aria-live="polite"
+                                    class="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/70 px-4 text-center text-sm font-bold text-amber-200"
+                                >
+                                    الوسائط غير متاحة
+                                </div>
                             </div>
 
                             <PlayerControls

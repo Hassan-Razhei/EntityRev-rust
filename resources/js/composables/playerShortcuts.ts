@@ -14,7 +14,12 @@ export interface PlayerShortcutState {
 
 function isShortcutBlocked(event: KeyboardEvent | null | undefined, state: PlayerShortcutState): boolean {
     return (
-        !state.isOpen || state.isCollapsed === true || !event || isEditableTarget(event.target) || hasModifier(event)
+        !state.isOpen ||
+        state.isCollapsed === true ||
+        !event ||
+        event.defaultPrevented === true ||
+        isEditableTarget(event.target) ||
+        hasModifier(event)
     );
 }
 
