@@ -1,4 +1,4 @@
-use app::models::{Audio, ContentNode, User, UserRole};
+use app::models::{Audio, ContentNode, User, UserRole, Video};
 use laravel::testing::prelude::*;
 
 async fn editor_and_audio() -> laravel::Result<(User, Audio)> {
@@ -197,6 +197,215 @@ async fn a_segments_end_time_is_updated_and_must_follow_its_start(app: Applicati
             .await
             .assert_status(422);
     }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn guests_cannot_touch_segments(app: Application) -> laravel::Result<()> {
+    let audio = Audio::factory().create().await?;
+    let id = laravel::str::Uuid::from_u128(1);
+
+    app.post("/api/segments")
+        .json(json!({
+            "entity_id": audio.id,
+            "entity_type": "audio",
+            "title": "ضيف",
+        }))
+        .await
+        .assert_status(401);
+    app.put(format!("/api/segments/{id}"))
+        .json(json!({
+            "entity_id": audio.id,
+            "entity_type": "audio",
+            "title": "ضيف",
+        }))
+        .await
+        .assert_status(401);
+    app.delete(format!("/api/segments/{id}"))
+        .json(json!({ "entity_id": audio.id, "entity_type": "audio" }))
+        .await
+        .assert_status(401);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn segments_validate_inputs_and_entity_existence(app: Application) -> laravel::Result<()> {
+    let (user, audio) = editor_and_audio().await?;
+    let ghost = laravel::str::Uuid::from_u128(1);
+    let long_title = "ع".repeat(256);
+
+    let invalid_payloads = [
+        json!({ "entity_id": audio.id, "entity_type": "audio", "start_time": 5 }),
+        json!({ "entity_id": audio.id, "entity_type": "audio", "title": "", "start_time": 5 }),
+        json!({ "entity_id": audio.id, "entity_type": "audio", "title": long_title, "start_time": 5 }),
+        json!({ "entity_id": audio.id, "entity_type": "audio", "title": "سالب", "start_time": -1 }),
+        json!({ "entity_id": audio.id, "entity_type": "audio", "title": "سالب", "start_time": 1, "end_time": -1 }),
+        json!({
+            "entity_id": audio.id,
+            "entity_type": "audio",
+            "title": "مقلوب",
+            "start_time": 20,
+            "end_time": 10,
+        }),
+        json!({ "entity_id": "not-a-uuid", "entity_type": "audio", "title": "معطوب" }),
+        json!({ "entity_id": audio.id, "entity_type": "poem", "title": "نوع مجهول" }),
+    ];
+
+    for payload in invalid_payloads {
+        app.post("/api/segments")
+            .acting_as(&user)
+            .json(payload)
+            .await
+            .assert_status(422);
+    }
+
+    app.post("/api/segments")
+        .acting_as(&user)
+        .json(json!({ "entity_id": ghost, "entity_type": "audio", "title": "مفقود" }))
+        .await
+        .assert_status(404);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn audio_and_video_segments_use_their_default_node_kinds_and_end_times(app: Application) -> laravel::Result<()> {
+    let (user, audio) = editor_and_audio().await?;
+    let mut video = Video::factory().create().await?;
+    laravel::model::update!(video { duration_ms: 60_000 }).await?;
+
+    let created = app
+        .post("/api/segments")
+        .acting_as(&user)
+        .json(json!({
+            "entity_id": audio.id,
+            "entity_type": "audio",
+            "title": "صوتي",
+            "start_time": 5,
+        }))
+        .await
+        .assert_created()
+        .json();
+    let audio_segment = ContentNode::find(
+        created["segment"]["id"]
+            .as_str()
+            .expect("the segment id")
+            .parse::<laravel::str::Uuid>()
+            .expect("a uuid"),
+    )
+    .await?
+    .expect("the segment exists");
+    assert_eq!(audio_segment.node_type, app::models::ContentNodeKind::Segment);
+    assert_eq!(audio_segment.start_ms, Some(5_000));
+    assert_eq!(audio_segment.end_ms, Some(15_000));
+
+    let created = app
+        .post("/api/segments")
+        .acting_as(&user)
+        .json(json!({
+            "entity_id": video.id,
+            "entity_type": "video",
+            "title": "مرئي",
+            "start_time": 20,
+            "end_time": 35,
+        }))
+        .await
+        .assert_created()
+        .json();
+    let video_segment = ContentNode::find(
+        created["segment"]["id"]
+            .as_str()
+            .expect("the segment id")
+            .parse::<laravel::str::Uuid>()
+            .expect("a uuid"),
+    )
+    .await?
+    .expect("the segment exists");
+    assert_eq!(video_segment.node_type, app::models::ContentNodeKind::Scene);
+    assert_eq!(video_segment.start_ms, Some(20_000));
+    assert_eq!(video_segment.end_ms, Some(35_000));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn segments_are_scoped_to_their_entity_for_updates_and_deletes(app: Application) -> laravel::Result<()> {
+    let (user, audio) = editor_and_audio().await?;
+    let other = Audio::factory().create().await?;
+    let ghost = laravel::str::Uuid::from_u128(1);
+
+    let created = app
+        .post("/api/segments")
+        .acting_as(&user)
+        .json(json!({
+            "entity_id": audio.id,
+            "entity_type": "audio",
+            "title": "مقطع",
+            "start_time": 10,
+        }))
+        .await
+        .assert_created()
+        .json();
+    let id = created["segment"]["id"].as_str().expect("the segment id").to_owned();
+
+    // Another entity cannot delete or update the segment.
+    app.delete(format!("/api/segments/{id}"))
+        .acting_as(&user)
+        .json(json!({ "entity_id": other.id, "entity_type": "audio" }))
+        .await
+        .assert_not_found();
+    app.put(format!("/api/segments/{id}"))
+        .acting_as(&user)
+        .json(json!({ "entity_id": other.id, "entity_type": "audio", "title": "خاطئ" }))
+        .await
+        .assert_not_found();
+
+    let untouched = ContentNode::find(id.parse::<laravel::str::Uuid>().expect("a uuid"))
+        .await?
+        .expect("the segment still exists");
+    assert!(untouched.deleted_at.is_none());
+    assert_eq!(untouched.title, "مقطع");
+
+    // Malformed and unknown ids are not found.
+    app.put("/api/segments/not-a-uuid")
+        .acting_as(&user)
+        .json(json!({ "entity_id": audio.id, "entity_type": "audio", "title": "x" }))
+        .await
+        .assert_not_found();
+    app.delete("/api/segments/not-a-uuid")
+        .acting_as(&user)
+        .json(json!({ "entity_id": audio.id, "entity_type": "audio" }))
+        .await
+        .assert_not_found();
+    app.put(format!("/api/segments/{ghost}"))
+        .acting_as(&user)
+        .json(json!({ "entity_id": audio.id, "entity_type": "audio", "title": "x" }))
+        .await
+        .assert_not_found();
+    app.delete(format!("/api/segments/{ghost}"))
+        .acting_as(&user)
+        .json(json!({ "entity_id": audio.id, "entity_type": "audio" }))
+        .await
+        .assert_not_found();
+
+    // A deleted segment cannot be updated or deleted again.
+    app.delete(format!("/api/segments/{id}"))
+        .acting_as(&user)
+        .json(json!({ "entity_id": audio.id, "entity_type": "audio" }))
+        .await
+        .assert_ok();
+    app.delete(format!("/api/segments/{id}"))
+        .acting_as(&user)
+        .json(json!({ "entity_id": audio.id, "entity_type": "audio" }))
+        .await
+        .assert_not_found();
+    app.put(format!("/api/segments/{id}"))
+        .acting_as(&user)
+        .json(json!({ "entity_id": audio.id, "entity_type": "audio", "title": "بعد الحذف" }))
+        .await
+        .assert_not_found();
 
     Ok(())
 }
