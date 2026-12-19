@@ -50,7 +50,7 @@ function onSort(): void {
         scope="col"
         :aria-sort="ariaSort"
         :class="[
-            'bg-[#0d0d10] text-[11px] font-extrabold text-zinc-500',
+            'bg-[var(--cockpit-surface)] text-[11px] font-extrabold text-zinc-500',
             paddingClass,
             alignClass[props.align],
             sticky ? 'sticky top-0 z-10' : '',

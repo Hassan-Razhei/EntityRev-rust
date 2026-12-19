@@ -112,7 +112,7 @@ onBeforeUnmount(() => {
             :id="menuId"
             role="group"
             aria-label="الأعمدة الظاهرة"
-            class="absolute start-0 top-full z-30 mt-2 max-h-72 w-56 overflow-y-auto rounded-xl border border-white/10 bg-[#16161a] p-2 shadow-2xl shadow-black/50"
+            class="absolute start-0 top-full z-30 mt-2 max-h-72 w-56 overflow-y-auto rounded-xl border border-white/10 bg-[var(--cockpit-popover-alt)] p-2 shadow-2xl shadow-black/50"
         >
             <p class="px-2 pb-1 text-[9px] font-extrabold tracking-wider text-zinc-600 uppercase">إظهار الأعمدة</p>
 

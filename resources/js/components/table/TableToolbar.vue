@@ -104,7 +104,7 @@ function onPerPageChange(event: Event): void {
                     role="searchbox"
                     :placeholder="placeholder"
                     aria-label="البحث في القائمة"
-                    class="w-full rounded-xl border border-white/10 bg-[#0d0d10] py-2 pe-8 ps-9 text-xs font-bold text-zinc-200 transition placeholder:text-zinc-600 focus:border-emerald-500/40 focus-visible:ring-2 focus-visible:ring-emerald-500/30 focus-visible:outline-none"
+                    class="w-full rounded-xl border border-white/10 bg-[var(--cockpit-surface)] py-2 pe-8 ps-9 text-xs font-bold text-zinc-200 transition placeholder:text-zinc-600 focus:border-emerald-500/40 focus-visible:ring-2 focus-visible:ring-emerald-500/30 focus-visible:outline-none"
                     @input="onSearchInput"
                     @keydown.enter.prevent="submitSearch"
                 />
@@ -125,7 +125,7 @@ function onPerPageChange(event: Event): void {
                 <select
                     :value="perPage"
                     aria-label="عدد الصفوف لكل صفحة"
-                    class="rounded-lg border border-white/10 bg-[#0d0d10] px-2.5 py-1.5 text-[11px] font-bold text-zinc-300 transition focus:border-emerald-500/40 focus-visible:ring-2 focus-visible:ring-emerald-500/30 focus-visible:outline-none"
+                    class="rounded-lg border border-white/10 bg-[var(--cockpit-surface)] px-2.5 py-1.5 text-[11px] font-bold text-zinc-300 transition focus:border-emerald-500/40 focus-visible:ring-2 focus-visible:ring-emerald-500/30 focus-visible:outline-none"
                     @change="onPerPageChange"
                 >
                     <option v-for="size in perPageChoices" :key="size" :value="size">{{ size }}</option>

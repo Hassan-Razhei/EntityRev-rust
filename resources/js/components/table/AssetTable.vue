@@ -252,7 +252,9 @@ function onRowAction(payload: { action: string; row: T }): void {
 
 <template>
     <section class="space-y-5">
-        <header class="relative overflow-hidden rounded-3xl border border-emerald-500/20 bg-[#0d0d10] p-6 sm:p-7">
+        <header
+            class="relative overflow-hidden rounded-3xl border border-emerald-500/20 bg-[var(--cockpit-surface)] p-6 sm:p-7"
+        >
             <div
                 class="pointer-events-none absolute -left-24 -top-28 h-64 w-64 rounded-full bg-emerald-500/10 blur-3xl"
                 aria-hidden="true"

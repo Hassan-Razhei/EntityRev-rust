@@ -36,7 +36,7 @@ const hasCover = computed<boolean>(() => {
         {{ initial }}
         <span
             v-if="hasCover"
-            class="absolute -bottom-0.5 end-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0d0d10] bg-emerald-400"
+            class="absolute -bottom-0.5 end-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--cockpit-surface)] bg-emerald-400"
             aria-hidden="true"
         />
     </span>

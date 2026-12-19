@@ -1,5 +1,8 @@
 <template>
-    <div dir="rtl" class="min-h-screen bg-[#09090b] font-sans text-zinc-100 selection:bg-red-500/30">
+    <div
+        dir="rtl"
+        class="admin-cockpit min-h-screen bg-[var(--cockpit-bg)] font-sans text-zinc-100 selection:bg-red-500/30"
+    >
         <Head title="قمرة القيادة" />
 
         <AdminDashboardSidebar

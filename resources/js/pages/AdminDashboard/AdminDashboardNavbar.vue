@@ -1,6 +1,6 @@
 <template>
     <header
-        class="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#0d0d10]/85 px-3 backdrop-blur-xl sm:px-5"
+        class="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[var(--cockpit-surface-glass)] px-3 backdrop-blur-xl sm:px-5"
     >
         <div class="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
@@ -133,7 +133,7 @@
                     v-if="isUserMenuOpen"
                     id="admin-user-menu"
                     role="menu"
-                    class="absolute left-0 top-[calc(100%+8px)] w-60 overflow-hidden rounded-2xl border border-white/10 bg-[#121215] p-2 shadow-2xl shadow-black/60"
+                    class="absolute left-0 top-[calc(100%+8px)] w-60 overflow-hidden rounded-2xl border border-white/10 bg-[var(--cockpit-popover)] p-2 shadow-2xl shadow-black/60"
                 >
                     <div class="border-b border-white/10 px-3 pb-2.5 pt-1.5">
                         <p class="truncate text-sm font-extrabold text-white">{{ user?.name ?? 'زائر' }}</p>

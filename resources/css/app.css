@@ -12,3 +12,57 @@
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+/* The cockpit keeps its own surfaces and remaps the shared palette when the
+   document switches to light mode. */
+.admin-cockpit {
+    --cockpit-bg: #09090b;
+    --cockpit-surface: #0d0d10;
+    --cockpit-surface-glass: rgb(13 13 16 / 0.85);
+    --cockpit-popover: #121215;
+    --cockpit-popover-alt: #16161a;
+}
+
+html:not(.dark) .admin-cockpit {
+    --cockpit-bg: #f4f4f5;
+    --cockpit-surface: #ffffff;
+    --cockpit-surface-glass: rgb(255 255 255 / 0.88);
+    --cockpit-popover: #ffffff;
+    --cockpit-popover-alt: #ffffff;
+
+    --color-white: #18181b;
+    --color-zinc-100: #18181b;
+    --color-zinc-200: #27272a;
+    --color-zinc-300: #3f3f46;
+    --color-zinc-400: #52525b;
+    --color-zinc-500: #71717a;
+    --color-zinc-600: #a1a1aa;
+    --color-zinc-700: #d4d4d8;
+    --color-zinc-800: #e4e4e7;
+    --color-zinc-900: #f4f4f5;
+
+    --color-emerald-200: #065f46;
+    --color-emerald-300: #047857;
+    --color-emerald-400: #059669;
+    --color-sky-300: #0369a1;
+    --color-sky-400: #0284c7;
+    --color-amber-200: #92400e;
+    --color-amber-300: #b45309;
+    --color-amber-400: #d97706;
+    --color-red-300: #b91c1c;
+    --color-red-400: #dc2626;
+    --color-red-500: #dc2626;
+    --color-indigo-300: #4338ca;
+    --color-indigo-400: #4f46e5;
+    --color-violet-300: #6d28d9;
+    --color-violet-400: #7c3aed;
+}
+
+html:not(.dark) .admin-cockpit .bg-black\/20,
+html:not(.dark) .admin-cockpit .bg-black\/40 {
+    background-color: #f4f4f5;
+}
+
+html:not(.dark) .admin-cockpit .bg-black\/50 {
+    background-color: #fafafa;
+}

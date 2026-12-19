@@ -40,7 +40,7 @@ function onChange(event: Event): void {
         <span>{{ label }}</span>
         <select
             :value="modelValue ?? ''"
-            class="max-w-56 rounded-lg border border-white/10 bg-[#0d0d10] px-2.5 py-1.5 text-[11px] font-bold text-zinc-300 transition focus:border-emerald-500/40 focus-visible:ring-2 focus-visible:ring-emerald-500/30 focus-visible:outline-none"
+            class="max-w-56 rounded-lg border border-white/10 bg-[var(--cockpit-surface)] px-2.5 py-1.5 text-[11px] font-bold text-zinc-300 transition focus:border-emerald-500/40 focus-visible:ring-2 focus-visible:ring-emerald-500/30 focus-visible:outline-none"
             @change="onChange"
         >
             <option v-if="placeholder" value="">{{ placeholder }}</option>

@@ -1,7 +1,7 @@
 <template>
     <aside
         id="adminCockpitSidebar"
-        class="fixed inset-y-0 right-0 z-50 flex w-[280px] flex-col border-l border-white/10 bg-[#0d0d10] shadow-2xl shadow-black/40 transition-all duration-300 ease-out"
+        class="fixed inset-y-0 right-0 z-50 flex w-[280px] flex-col border-l border-white/10 bg-[var(--cockpit-surface)] shadow-2xl shadow-black/40 transition-all duration-300 ease-out"
         :class="[
             isCollapsed ? 'lg:w-[76px]' : 'lg:w-[280px]',
             isMobileOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0',

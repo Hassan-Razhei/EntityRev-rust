@@ -1,6 +1,8 @@
 <template>
     <section class="space-y-6">
-        <header class="relative overflow-hidden rounded-3xl border border-indigo-500/20 bg-[#0d0d10] p-6 sm:p-7">
+        <header
+            class="relative overflow-hidden rounded-3xl border border-indigo-500/20 bg-[var(--cockpit-surface)] p-6 sm:p-7"
+        >
             <div
                 class="pointer-events-none absolute -left-24 -top-28 h-64 w-64 rounded-full bg-indigo-500/10 blur-3xl"
                 aria-hidden="true"

@@ -39,7 +39,7 @@ provide(
 </script>
 
 <template>
-    <div class="w-full overflow-x-auto rounded-2xl border border-white/10 bg-[#0d0d10]">
+    <div class="w-full overflow-x-auto rounded-2xl border border-white/10 bg-[var(--cockpit-surface)]">
         <table class="w-full border-collapse text-start text-sm text-zinc-300">
             <caption
                 v-if="caption || $slots.caption"

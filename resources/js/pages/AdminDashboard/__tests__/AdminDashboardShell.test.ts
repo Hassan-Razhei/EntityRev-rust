@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 const mock = vi.hoisted(() => ({
     routerPost: vi.fn(),
     page: {
+        url: '/superadmin/dashboard',
         props: {
             auth: {
                 user: {
@@ -24,6 +25,12 @@ const mock = vi.hoisted(() => ({
 
 vi.mock('@inertiajs/vue3', async () => {
     const { defineComponent, h } = await import('vue');
+
+    const Head = defineComponent({
+        name: 'Head',
+        props: ['title'],
+        render: () => h('div'),
+    });
 
     const Link = defineComponent({
         name: 'Link',
@@ -50,6 +57,7 @@ vi.mock('@inertiajs/vue3', async () => {
     });
 
     return {
+        Head,
         Link,
         usePage: () => mock.page,
         router: {
@@ -62,6 +70,7 @@ vi.mock('@inertiajs/vue3', async () => {
 });
 
 import { useAdminCockpit } from '../../../composables/useAdminCockpit';
+import AdminDashboardIndex from '../Index.vue';
 import AdminDashboardNavbar from '../AdminDashboardNavbar.vue';
 import AdminDashboardSidebar from '../AdminDashboardSidebar.vue';
 
@@ -131,6 +140,31 @@ describe('useAdminCockpit sidebar persistence', () => {
 });
 
 describe('AdminDashboardNavbar', () => {
+    it('toggles the global theme from the cockpit navbar', async () => {
+        const wrapper = mount(AdminDashboardNavbar, {
+            props: {
+                currentGroupTitle: 'النظام',
+                currentViewTitle: 'الإحصائيات',
+                isSidebarCollapsed: false,
+            },
+        });
+        wrappers.push(wrapper);
+        await nextTick();
+
+        const toggle = wrapper.find('[data-test="theme-toggle"]');
+        expect(toggle.exists()).toBe(true);
+
+        await toggle.trigger('click');
+        expect(document.documentElement.classList.contains('dark')).toBe(true);
+        expect(localStorage.getItem('theme')).toBe('dark');
+        expect(toggle.attributes('aria-pressed')).toBe('true');
+
+        await toggle.trigger('click');
+        expect(document.documentElement.classList.contains('dark')).toBe(false);
+        expect(localStorage.getItem('theme')).toBe('light');
+        expect(toggle.attributes('aria-pressed')).toBe('false');
+    });
+
     it('shows the theme toggle and supports the accessible user menu', async () => {
         const wrapper = mount(AdminDashboardNavbar, {
             props: {
@@ -178,6 +212,84 @@ describe('AdminDashboardNavbar', () => {
         logout?.click();
         await nextTick();
         expect(mock.routerPost).toHaveBeenCalledWith('/logout');
+    });
+});
+
+describe('AdminDashboardIndex', () => {
+    it('scopes the cockpit subtree so the light palette can remap its surfaces', async () => {
+        const wrapper = mount(AdminDashboardIndex, {
+            props: {
+                stats: {},
+                statusMeta: {},
+                assetStatuses: { books: [], manuscripts: [], audios: [], videos: [] },
+                recentActivities: [],
+                recentUsers: [],
+                books: {
+                    data: [],
+                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
+                },
+                manuscripts: {
+                    data: [],
+                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
+                },
+                audios: {
+                    data: [],
+                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
+                },
+                videos: {
+                    data: [],
+                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
+                },
+                authors: {
+                    data: [],
+                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
+                },
+                publishers: {
+                    data: [],
+                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
+                },
+                deletions: [],
+                categories: [],
+                tags: [],
+                versions: [],
+                studioBooks: [],
+                studioManuscripts: {
+                    data: [],
+                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
+                },
+                studioAudios: {
+                    data: [],
+                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
+                },
+                studioVideos: {
+                    data: [],
+                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
+                },
+                collections: [],
+                series: [],
+                topics: [],
+            } as never,
+            global: {
+                stubs: {
+                    AdminDashboardSidebar: true,
+                    AdminDashboardNavbar: true,
+                    StatsView: true,
+                    LibraryView: true,
+                    PeopleView: true,
+                    SystemView: true,
+                    StudioView: true,
+                    TaxonomyView: true,
+                    OpsView: true,
+                    CommandsView: true,
+                },
+            },
+        });
+        wrappers.push(wrapper);
+        await nextTick();
+
+        const root = wrapper.find('.admin-cockpit');
+        expect(root.exists()).toBe(true);
+        expect(root.classes()).toContain('bg-[var(--cockpit-bg)]');
     });
 });
 
