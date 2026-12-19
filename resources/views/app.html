@@ -6,6 +6,18 @@
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link rel="stylesheet" href="https://fonts.bunny.net/css?family=cairo:400,500,600,700,800">
 
+        <script>
+            (function () {
+                try {
+                    var stored = localStorage.getItem('theme');
+                    var dark =
+                        stored === 'dark' ||
+                        (stored !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                    document.documentElement.classList.toggle('dark', dark);
+                } catch (error) {}
+            })();
+        </script>
+
         {{ vite("resources/js/app.ts", "resources/js/pages/" ~ page.component ~ ".vue") }}
         {{ inertia_head }}
     </head>
