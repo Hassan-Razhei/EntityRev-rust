@@ -3,10 +3,14 @@ import { computed } from 'vue';
 
 import type { CellProps, CellRow } from '../cellRegistry';
 
-const props = withDefaults(defineProps<CellProps<CellRow> & { labelField?: string; coverField?: string }>(), {
-    labelField: 'title',
-    coverField: 'has_cover',
-});
+const props = withDefaults(
+    defineProps<CellProps<CellRow> & { labelField?: string; coverField?: string; compact?: boolean }>(),
+    {
+        labelField: 'title',
+        coverField: 'has_cover',
+        compact: false,
+    },
+);
 
 function textOf(value: unknown): string {
     if (value === null || value === undefined) return '';
@@ -27,7 +31,8 @@ const hasCover = computed<boolean>(() => {
 
 <template>
     <span
-        class="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-linear-to-br from-emerald-500/25 via-emerald-500/5 to-sky-500/15 text-xs font-black text-emerald-300"
+        class="relative inline-flex shrink-0 items-center justify-center border border-white/10 bg-linear-to-br from-emerald-500/25 via-emerald-500/5 to-sky-500/15 font-black text-emerald-300"
+        :class="compact ? 'h-6 w-6 rounded-md text-[9px]' : 'h-9 w-9 rounded-xl text-xs'"
         role="img"
         :aria-label="label || 'بدون عنوان'"
         :title="label || undefined"
@@ -36,7 +41,8 @@ const hasCover = computed<boolean>(() => {
         {{ initial }}
         <span
             v-if="hasCover"
-            class="absolute -bottom-0.5 end-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--cockpit-surface)] bg-emerald-400"
+            class="absolute -bottom-0.5 -end-0.5 rounded-full border-2 border-[var(--cockpit-surface)] bg-emerald-400"
+            :class="compact ? 'h-2 w-2' : 'h-2.5 w-2.5'"
             aria-hidden="true"
         />
     </span>

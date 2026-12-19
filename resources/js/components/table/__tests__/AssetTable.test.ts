@@ -46,6 +46,20 @@ import AssetTable from '../AssetTable.vue';
 const META = { total: 1, per_page: 25, current_page: 1, last_page: 1, from: 1, to: 1 };
 const FILTERS = { page: 1, per_page: 25, status: null, search: null, sort: null, direction: null, category: null };
 const ROW = { id: 'book-1', title: 'كتاب البداية' };
+const CARD_ROW = {
+    id: 'book-1',
+    title: 'كتاب البداية',
+    status: 'published',
+    author: 'مؤلف الكتاب',
+    isbn: '978-1',
+    description: 'وصف الكتاب',
+    reader_url: '/books/book-1/reader',
+    edit_url: '/books/book-1/edit',
+    studio_url: '/studio/book/book-1',
+};
+const PUBLISHED_META = {
+    published: { label: 'منشور', color: '#10b981', group: 'نشر', weight: 1 },
+};
 
 const config = {
     key: 'books',
@@ -67,6 +81,29 @@ const config = {
         collections: [{ id: 'collection-1', name: 'المجموعة الأولى' }],
         series: [{ id: 'series-1', name: 'السلسلة الأولى' }],
     },
+};
+
+const cardsConfig = {
+    ...config,
+    cards: {
+        titleField: 'title',
+        statusField: 'status',
+        descriptionField: 'description',
+        thumbnail: true,
+        meta: [
+            { field: 'author', label: 'المؤلف' },
+            { field: 'isbn', label: 'ISBN', mono: true },
+        ],
+    },
+    bulkActions: [
+        {
+            key: 'destroy',
+            label: 'حذف المحدد',
+            endpoint: '/books/bulk-destroy',
+            ability: 'soft_delete',
+            danger: true,
+        },
+    ],
 };
 
 interface StaticRow {
@@ -108,13 +145,21 @@ const otherStaticConfig = {
     title: 'قائمة أخرى',
 };
 
+const staticCardsConfig = {
+    ...staticConfig,
+    cards: {
+        titleField: 'name',
+        meta: [{ field: 'count', label: 'المصنفات' }],
+    },
+};
+
 const wrappers: Array<{ unmount: () => void }> = [];
 
 beforeEach(() => {
     mock.routerGet.mockClear();
     mock.routerPost.mockClear();
     mock.routerReload.mockClear();
-    mock.page.props.auth.user.can = { curate_metadata: true };
+    mock.page.props.auth.user.can = { curate_metadata: true, soft_delete: true };
 });
 
 afterEach(() => {
@@ -124,14 +169,14 @@ afterEach(() => {
     document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
 });
 
-function mountTable(overrides: { config?: unknown; asset?: unknown; filters?: unknown } = {}) {
+function mountTable(overrides: { config?: unknown; asset?: unknown; filters?: unknown; statusMeta?: unknown } = {}) {
     const wrapper = mount(AssetTable, {
         props: {
             config: overrides.config ?? config,
             asset: overrides.asset ?? { data: [ROW], meta: META },
             filters: overrides.filters ?? FILTERS,
             stats: {},
-            statusMeta: {},
+            statusMeta: overrides.statusMeta ?? {},
             assetStatuses: { books: ['published'], manuscripts: [], audios: [], videos: [] },
         } as never,
     });
@@ -190,6 +235,17 @@ async function searchFor(wrapper: ReturnType<typeof mountTable>, term: string): 
     const input = wrapper.find('input[role="searchbox"]');
     await input.setValue(term);
     await input.trigger('keydown.enter');
+    await nextTick();
+}
+
+function viewModeButton(wrapper: ReturnType<typeof mountTable>, label: string) {
+    return wrapper.findAll('button').find((button) => button.text().trim() === label);
+}
+
+async function switchToView(wrapper: ReturnType<typeof mountTable>, label: string): Promise<void> {
+    const button = viewModeButton(wrapper, label);
+    expect(button, `view-mode button ${label}`).toBeTruthy();
+    await button!.trigger('click');
     await nextTick();
 }
 
@@ -473,5 +529,197 @@ describe('AssetTable server-paginated navigation', () => {
             { preserveState: true, preserveScroll: true, replace: true },
         );
         expect(mock.routerGet).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('AssetTable row actions', () => {
+    it('renders table row links as accessible reference icons', async () => {
+        const wrapper = mountTable({ config: cardsConfig, asset: { data: [CARD_ROW], meta: META } });
+        await nextTick();
+
+        const reader = wrapper.find('tbody a[href="/books/book-1/reader"]');
+        expect(reader.exists()).toBe(true);
+        expect(reader.text()).toBe('📖');
+        expect(reader.attributes('aria-label')).toBe('قراءة');
+        expect(reader.attributes('title')).toBe('قراءة');
+
+        const edit = wrapper.find('tbody a[href="/books/book-1/edit"]');
+        expect(edit.text()).toBe('⚙️');
+        expect(edit.attributes('aria-label')).toBe('تعديل');
+
+        const studio = wrapper.find('tbody a[href="/studio/book/book-1"]');
+        expect(studio.text()).toBe('✍️');
+        expect(studio.attributes('aria-label')).toBe('الاستوديو');
+    });
+});
+
+describe('AssetTable cards view mode', () => {
+    it('shows the view toggle only when the config defines cards', async () => {
+        const withoutCards = mountTable();
+        await nextTick();
+        expect(withoutCards.find('[role="group"][aria-label="طريقة العرض"]').exists()).toBe(false);
+
+        const withCards = mountTable({ config: cardsConfig, asset: { data: [CARD_ROW], meta: META } });
+        await nextTick();
+        expect(withCards.find('[role="group"][aria-label="طريقة العرض"]').exists()).toBe(true);
+    });
+
+    it('switches from the table to cards and back', async () => {
+        const wrapper = mountTable({
+            config: cardsConfig,
+            asset: { data: [CARD_ROW], meta: META },
+            statusMeta: PUBLISHED_META,
+        });
+        await nextTick();
+
+        expect(wrapper.find('table').exists()).toBe(true);
+        expect(wrapper.findAll('[data-card-id]')).toHaveLength(0);
+
+        await switchToView(wrapper, 'بطاقات');
+
+        expect(wrapper.find('table').exists()).toBe(false);
+        expect(wrapper.findAll('[data-card-id]')).toHaveLength(1);
+        const card = wrapper.find('[data-card-id="book-1"]');
+        expect(card.text()).toContain('كتاب البداية');
+        expect(card.text()).toContain('منشور');
+        expect(card.text()).toContain('وصف الكتاب');
+        expect(card.find('a[href="/books/book-1/reader"]').exists()).toBe(true);
+
+        await switchToView(wrapper, 'جدول');
+
+        expect(wrapper.find('table').exists()).toBe(true);
+        expect(wrapper.findAll('[data-card-id]')).toHaveLength(0);
+    });
+
+    it('keeps static local search, sorting and pagination working in cards mode', async () => {
+        const wrapper = mountStaticTable(staticRows(30), { config: staticCardsConfig });
+        await nextTick();
+        await switchToView(wrapper, 'بطاقات');
+
+        expect(wrapper.findAll('[data-card-id]')).toHaveLength(25);
+        expect(wrapper.find('[data-card-id="row-1"]').text()).toContain('عنصر 01');
+
+        await clickPage(wrapper, 2);
+
+        expect(wrapper.findAll('[data-card-id]')).toHaveLength(5);
+        expect(wrapper.find('[data-card-id="row-26"]').text()).toContain('عنصر 26');
+        expect(pagerSummary(wrapper)).toBe('عرض 26–30 من 30');
+
+        await searchFor(wrapper, 'عنصر 15');
+
+        expect(wrapper.findAll('[data-card-id]')).toHaveLength(1);
+        expect(wrapper.find('[data-card-id="row-15"]').exists()).toBe(true);
+        expect(pagerSummary(wrapper)).toBe('عرض 1–1 من 1');
+
+        await wrapper.find('button[aria-label="مسح البحث"]').trigger('click');
+        await nextTick();
+        await sortSelect(wrapper).setValue('الاسم:desc');
+        await nextTick();
+
+        expect(wrapper.find('[data-card-id="row-30"]').exists()).toBe(true);
+        expect(mock.routerGet).not.toHaveBeenCalled();
+    });
+
+    it('keeps server filters and pagination navigation working in cards mode', async () => {
+        const meta = { total: 50, per_page: 25, current_page: 1, last_page: 2, from: 1, to: 25 };
+        const wrapper = mountTable({
+            config: cardsConfig,
+            asset: { data: [CARD_ROW], meta },
+            statusMeta: PUBLISHED_META,
+        });
+        await nextTick();
+        await switchToView(wrapper, 'بطاقات');
+
+        const published = wrapper.findAll('button').find((button) => button.text().trim() === 'منشور');
+        expect(published).toBeTruthy();
+        await published!.trigger('click');
+        await nextTick();
+        expect(mock.routerGet).toHaveBeenLastCalledWith(
+            '/admin/dashboard?page=1&status=published#books',
+            {},
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+
+        await clickPage(wrapper, 2);
+        expect(mock.routerGet).toHaveBeenLastCalledWith(
+            '/admin/dashboard?page=2#books',
+            {},
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+
+        await perPageSelect(wrapper).setValue('50');
+        await nextTick();
+        expect(mock.routerGet).toHaveBeenLastCalledWith(
+            '/admin/dashboard?page=1&per_page=50#books',
+            {},
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    });
+
+    it('resets to table mode when the asset key changes', async () => {
+        const wrapper = mountTable({ config: cardsConfig, asset: { data: [CARD_ROW], meta: META } });
+        await nextTick();
+        await switchToView(wrapper, 'بطاقات');
+        expect(wrapper.findAll('[data-card-id]')).toHaveLength(1);
+
+        await wrapper.setProps({
+            config: { ...cardsConfig, key: 'manuscripts' },
+            asset: { data: [{ ...CARD_ROW, id: 'manuscript-1', title: 'مخطوطة' }], meta: META },
+        } as never);
+        await nextTick();
+
+        expect(wrapper.find('table').exists()).toBe(true);
+        expect(wrapper.findAll('[data-card-id]')).toHaveLength(0);
+        expect(viewModeButton(wrapper, 'جدول')!.attributes('aria-pressed')).toBe('true');
+    });
+
+    it('keeps bulk selection shared between cards and table modes', async () => {
+        mock.page.props.auth.user.can = { curate_metadata: true, soft_delete: true };
+        const wrapper = mountTable({ config: cardsConfig, asset: { data: [CARD_ROW], meta: META } });
+        await nextTick();
+        await switchToView(wrapper, 'بطاقات');
+
+        const checkbox = wrapper.find('input[aria-label="تحديد الصف book-1"]');
+        expect(checkbox.exists()).toBe(true);
+        await checkbox.setValue(true);
+        await nextTick();
+
+        expect(wrapper.find('[role="toolbar"][aria-label="إجراءات جماعية على الصفوف المحددة"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain('1 محدد');
+
+        await switchToView(wrapper, 'جدول');
+        expect((wrapper.find('input[aria-label="تحديد الصف book-1"]').element as HTMLInputElement).checked).toBe(true);
+
+        await switchToView(wrapper, 'بطاقات');
+        expect((wrapper.find('input[aria-label="تحديد الصف book-1"]').element as HTMLInputElement).checked).toBe(true);
+
+        vi.stubGlobal(
+            'confirm',
+            vi.fn(() => true),
+        );
+        const destroy = wrapper.findAll('button').find((button) => button.text().trim() === 'حذف المحدد');
+        expect(destroy).toBeTruthy();
+        await destroy!.trigger('click');
+
+        expect(mock.routerPost).toHaveBeenCalledWith(
+            '/books/bulk-destroy',
+            { ids: ['book-1'] },
+            expect.objectContaining({ preserveScroll: true }),
+        );
+    });
+
+    it('opens the attach modal from a card row action', async () => {
+        const wrapper = mountTable({ config: cardsConfig, asset: { data: [CARD_ROW], meta: META } });
+        await nextTick();
+        await switchToView(wrapper, 'بطاقات');
+
+        const attach = wrapper.find('[data-action="attach"]');
+        expect(attach.exists()).toBe(true);
+        await attach.trigger('click');
+        await nextTick();
+
+        const dialog = wrapper.find('[role="dialog"]');
+        expect(dialog.exists()).toBe(true);
+        expect(dialog.text()).toContain('كتاب البداية');
     });
 });

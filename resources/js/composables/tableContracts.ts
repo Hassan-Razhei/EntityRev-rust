@@ -54,6 +54,54 @@ export interface ColumnDef<T> {
     cellProps?: Record<string, unknown>;
 }
 
+/**
+ * Every real field a row can expose. Distributing over unions keeps fields
+ * that only exist on some row shapes (a version has no `status`, a book has
+ * no `edition_number`) addressable without pretending every row has them.
+ */
+export type RowField<T> = T extends unknown ? keyof T & string : never;
+
+/** One labeled real row field shown in a card's meta list. */
+export interface CardMetaField<T> {
+    /** Real row field read for this entry. */
+    field: RowField<T>;
+    /** Short label shown above the value (also used as the icon's accessible name). */
+    label: string;
+    /** Optional icon replacing the visible label in the compact meta row. */
+    icon?: string;
+    /** Render as a monospace, LTR value (serials, slugs, ISBN). */
+    mono?: boolean;
+    /** Optional presentation override (percentages, boolean labels). */
+    format?: (value: unknown, row: T) => string;
+}
+
+/**
+ * Card view descriptor for one asset.
+ *
+ * Every field names a real row property; cards skip null/empty values instead
+ * of substituting defaults. Cards stay optional so assets without a descriptor
+ * keep the table-only toolbar.
+ */
+export interface CardConfig<T extends { id: string }> {
+    /** Row field rendered as the card heading. */
+    titleField: RowField<T>;
+    /** Row field rendered through the metadata-aware status badge. */
+    statusField?: RowField<T>;
+    /** Row field rendered as a plain chip (e.g. an entity type or tag). */
+    badgeField?: RowField<T>;
+    /** Optional presentation override for the plain chip. */
+    badgeFormat?: (value: unknown, row: T) => string;
+    /** Row field rendered as the card description. */
+    descriptionField?: RowField<T>;
+    /** Show the existing title/cover thumbnail beside the heading. */
+    thumbnail?: boolean;
+    /** Ordered labeled fields rendered in the card's meta grid. */
+    meta?: readonly CardMetaField<T>[];
+}
+
+/** View modes offered by the toolbar when an asset defines cards. */
+export type TableViewMode = 'table' | 'cards';
+
 /** The active sort, mirrored in the `sort`/`direction` query parameters. */
 export interface SortState {
     /** Backend sort label (e.g. `الأحدث`); null keeps the backend default. */
@@ -92,6 +140,22 @@ export interface FilterState {
     category: string | null;
     sort: string | null;
     direction: 'asc' | 'desc' | null;
+}
+
+/**
+ * Accept only root-relative, same-origin paths.
+ *
+ * Rejects `//host` and `/\host` (the browser normalizes the latter to
+ * `//host`), backslashes, absolute URLs and `javascript:` values.
+ */
+export function internalHref(value: unknown): string | null {
+    if (typeof value !== 'string') return null;
+
+    const href = value.trim();
+
+    if (!href.startsWith('/') || href.startsWith('//') || href.startsWith('/\\') || href.includes('\\')) return null;
+
+    return href;
 }
 
 /** Normalize the parsed cockpit query into the toolbar's filter state. */
@@ -206,4 +270,6 @@ export interface AssetTableConfig<T extends { id: string }> {
     attachTargets?: AttachTargets;
     /** Extra handler for custom cell actions. */
     onRowAction?: (action: string, row: T) => void;
+    /** Optional cards view descriptor; assets without it keep the table only. */
+    cards?: CardConfig<T>;
 }

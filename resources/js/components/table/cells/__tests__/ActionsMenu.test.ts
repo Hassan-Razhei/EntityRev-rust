@@ -82,9 +82,9 @@ describe('ActionsMenu row actions', () => {
             true,
         );
         expect(
-            mountMenu({ curate_metadata: true }, [rowAction], { ...baseRow, title: 'كتاب آخر' }).find(
-                '[data-action="attach"]',
-            ).exists(),
+            mountMenu({ curate_metadata: true }, [rowAction], { ...baseRow, title: 'كتاب آخر' })
+                .find('[data-action="attach"]')
+                .exists(),
         ).toBe(false);
     });
 
@@ -102,5 +102,46 @@ describe('ActionsMenu row actions', () => {
         const wrapper = mountMenu({ curate_metadata: false }, [attachAction], { id: 'book-2' });
 
         expect(wrapper.text()).toBe('—');
+    });
+
+    it('renders icon-only links with accessible labels when requested', () => {
+        mock.page.props.auth.user.can = { curate_metadata: true };
+        const wrapper = mount(ActionsMenu, {
+            props: {
+                row: baseRow,
+                column,
+                value: '',
+                rowActions: [attachAction],
+                iconOnly: true,
+            } as never,
+        });
+
+        const edit = wrapper.find('a[href="/books/book-1/edit"]');
+        expect(edit.text()).toBe('⚙️');
+        expect(edit.attributes('title')).toBe('تعديل');
+        expect(edit.attributes('aria-label')).toBe('تعديل');
+        expect(wrapper.find('[data-action="attach"]').text()).toBe('📦');
+    });
+
+    it('selects reference icons from the real row shape', () => {
+        const iconFor = (row: Record<string, unknown>, href: string): string =>
+            mount(ActionsMenu, {
+                props: {
+                    row,
+                    column,
+                    value: '',
+                    rowActions: [],
+                    iconOnly: true,
+                } as never,
+            })
+                .find(`a[href="${href}"]`)
+                .text();
+
+        expect(iconFor({ id: 'm-1', century: '10', reader_url: '/m/1/reader' }, '/m/1/reader')).toBe('🔬');
+        expect(iconFor({ id: 'a-1', bitrate: '320', player_url: '/a/1/player' }, '/a/1/player')).toBe('🎧');
+        expect(iconFor({ id: 'v-1', player_url: '/v/1/player' }, '/v/1/player')).toBe('🎬');
+        expect(iconFor({ id: 'au-1', lifespan: '100', profile_url: '/au/1' }, '/au/1')).toBe('📚');
+        expect(iconFor({ id: 'p-1', country: 'لبنان', profile_url: '/p/1' }, '/p/1')).toBe('📖');
+        expect(iconFor({ id: 'd-1', restore_url: '/d/1/restore' }, '/d/1/restore')).toBe('♻️');
     });
 });

@@ -32,6 +32,14 @@ const books: AssetTableConfig<BookRow> = {
         { key: 'created', label: 'أضيف في', field: 'created_at_human', cell: 'date', hideBelow: 'md' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
+    cards: {
+        titleField: 'title',
+        statusField: 'status',
+        meta: [
+            { field: 'author', label: 'المؤلف', icon: '👤' },
+            { field: 'isbn', label: 'ISBN', icon: '🔗', mono: true },
+        ],
+    },
     sortOptions: [newestFirst, oldestFirst, alphabetical, { label: 'الصفحات', sort: 'الصفحات', direction: 'desc' }],
     searchPlaceholder: 'ابحث بالعنوان أو المؤلف أو ISBN…',
     emptyTitle: 'لا توجد كتب بعد',
@@ -57,6 +65,14 @@ const manuscripts: AssetTableConfig<ManuscriptRow> = {
         { key: 'created', label: 'أضيف في', field: 'created_at_human', cell: 'date', hideBelow: 'md' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
+    cards: {
+        titleField: 'title',
+        statusField: 'status',
+        meta: [
+            { field: 'author', label: 'المؤلف', icon: '👤' },
+            { field: 'code', label: 'الرمز', icon: '🔗', mono: true },
+        ],
+    },
     sortOptions: [newestFirst, oldestFirst, alphabetical, { label: 'الأجزاء', sort: 'الأجزاء', direction: 'desc' }],
     searchPlaceholder: 'ابحث بالعنوان أو الناسخ أو الرقم المفهرس…',
     emptyTitle: 'لا توجد مخطوطات بعد',
@@ -82,6 +98,14 @@ const audios: AssetTableConfig<AudioRow> = {
         { key: 'created', label: 'أضيف في', field: 'created_at_human', cell: 'date', hideBelow: 'md' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
+    cards: {
+        titleField: 'title',
+        statusField: 'status',
+        meta: [
+            { field: 'author', label: 'المؤلف', icon: '👤' },
+            { field: 'duration', label: 'المدة', icon: '⏱️' },
+        ],
+    },
     sortOptions: [newestFirst, oldestFirst, alphabetical, { label: 'المدة', sort: 'المدة', direction: 'desc' }],
     searchPlaceholder: 'ابحث بالعنوان أو الرمز…',
     emptyTitle: 'لا توجد تسجيلات صوتية بعد',
@@ -106,6 +130,14 @@ const videos: AssetTableConfig<VideoRow> = {
         { key: 'created', label: 'أضيف في', field: 'created_at_human', cell: 'date', hideBelow: 'md' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
+    cards: {
+        titleField: 'title',
+        statusField: 'status',
+        meta: [
+            { field: 'author', label: 'المؤلف', icon: '👤' },
+            { field: 'duration', label: 'المدة', icon: '⏱️' },
+        ],
+    },
     sortOptions: [newestFirst, oldestFirst, alphabetical, { label: 'المدة', sort: 'المدة', direction: 'desc' }],
     searchPlaceholder: 'ابحث بالعنوان أو الرمز…',
     emptyTitle: 'لا توجد تسجيلات مرئية بعد',

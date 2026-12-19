@@ -70,6 +70,10 @@ const collections: AssetTableConfig<CollectionRow> = {
         { key: 'created', label: 'أنشئت في', field: 'created_at_human', cell: 'date', hideBelow: 'md' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
+    cards: {
+        titleField: 'name',
+        meta: [{ field: 'entities_count', label: 'الأصول المربوطة', icon: '📦' }],
+    },
 };
 
 const series: AssetTableConfig<SeriesRow> = {
@@ -99,6 +103,10 @@ const series: AssetTableConfig<SeriesRow> = {
         { key: 'created', label: 'أنشئت في', field: 'created_at_human', cell: 'date', hideBelow: 'md' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
+    cards: {
+        titleField: 'title',
+        meta: [{ field: 'books_count', label: 'المصنفات', icon: '📖' }],
+    },
     bulkActions: [
         {
             key: 'destroy',
@@ -128,6 +136,10 @@ const topics: AssetTableConfig<TopicRow> = {
         { key: 'slug', label: 'المعرف', field: 'slug', mono: true, hideBelow: 'md' },
         { key: 'books', label: 'المصنفات', field: 'books_count', align: 'end' },
     ],
+    cards: {
+        titleField: 'name',
+        meta: [{ field: 'books_count', label: 'المصنفات', icon: '📖' }],
+    },
     bulkActions: [
         {
             key: 'destroy',
@@ -157,6 +169,10 @@ const tags: AssetTableConfig<TagRow> = {
         { key: 'slug', label: 'المعرف', field: 'slug', mono: true, hideBelow: 'md' },
         { key: 'books', label: 'المصنفات', field: 'books_count', align: 'end' },
     ],
+    cards: {
+        titleField: 'name',
+        meta: [{ field: 'books_count', label: 'المصنفات', icon: '📖' }],
+    },
     bulkActions: [
         {
             key: 'destroy',
@@ -187,6 +203,10 @@ const categories: AssetTableConfig<CategoryRow> = {
         { key: 'slug', label: 'المعرف', field: 'slug', mono: true, hideBelow: 'md' },
         { key: 'books', label: 'المصنفات', field: 'books_count', align: 'end' },
     ],
+    cards: {
+        titleField: 'name',
+        meta: [{ field: 'books_count', label: 'المصنفات', icon: '📖' }],
+    },
     bulkActions: [
         {
             key: 'destroy',

@@ -72,4 +72,35 @@ describe('TableToolbar', () => {
 
         expect(wrapper.find('select[aria-label="عدد الصفوف لكل صفحة"]').exists()).toBe(false);
     });
+
+    it('hides the view-mode toggle when cards are unavailable', () => {
+        const wrapper = mountToolbar();
+
+        expect(wrapper.find('[role="group"][aria-label="طريقة العرض"]').exists()).toBe(false);
+    });
+
+    it('offers an accessible table/cards toggle and emits the chosen mode', async () => {
+        const wrapper = mountToolbar({ cardsAvailable: true, viewMode: 'table' });
+        const group = wrapper.find('[role="group"][aria-label="طريقة العرض"]');
+
+        expect(group.exists()).toBe(true);
+        const tableButton = group.findAll('button').find((button) => button.text().trim() === 'جدول');
+        const cardsButton = group.findAll('button').find((button) => button.text().trim() === 'بطاقات');
+        expect(tableButton).toBeTruthy();
+        expect(cardsButton).toBeTruthy();
+        expect(tableButton!.attributes('type')).toBe('button');
+        expect(cardsButton!.attributes('type')).toBe('button');
+        expect(tableButton!.attributes('aria-pressed')).toBe('true');
+        expect(cardsButton!.attributes('aria-pressed')).toBe('false');
+
+        await cardsButton!.trigger('click');
+        expect(wrapper.emitted('update:viewMode')).toEqual([['cards']]);
+
+        await wrapper.setProps({ viewMode: 'cards' });
+        expect(tableButton!.attributes('aria-pressed')).toBe('false');
+        expect(cardsButton!.attributes('aria-pressed')).toBe('true');
+
+        await tableButton!.trigger('click');
+        expect(wrapper.emitted('update:viewMode')).toEqual([['cards'], ['table']]);
+    });
 });

@@ -2,7 +2,8 @@
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
-import { internalHref, type CellProps, type CellRow } from '../cellRegistry';
+import { internalHref } from '../../../composables/tableContracts';
+import type { CellProps, CellRow } from '../cellRegistry';
 
 const props = withDefaults(defineProps<CellProps<CellRow> & { hrefField?: string; labelField?: string }>(), {
     hrefField: 'edit_url',

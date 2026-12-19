@@ -5,7 +5,9 @@ import { statusMetaKey } from '../../../composables/tableContracts';
 import type { StatusMeta } from '../../../composables/useAdminCockpit';
 import type { CellProps, CellRow } from '../cellRegistry';
 
-const props = defineProps<CellProps<CellRow>>();
+const props = withDefaults(defineProps<CellProps<CellRow> & { compact?: boolean }>(), {
+    compact: false,
+});
 
 // The cockpit page provides the backend status map once; a bare badge still
 // renders the raw status when the table is used outside that page.
@@ -29,16 +31,21 @@ function pillStyle(color: string): Record<string, string> {
 
 <template>
     <span
-        class="inline-flex max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap"
-        :class="meta ? '' : 'border-white/10 bg-white/5 text-zinc-400'"
+        class="inline-flex max-w-full items-center rounded-full border font-extrabold whitespace-nowrap"
+        :class="[
+            compact ? 'min-w-0 shrink gap-0.5 px-1 py-0 text-[9px]' : 'gap-1.5 px-2 py-0.5 text-[10px]',
+            meta ? '' : 'border-white/10 bg-white/5 text-zinc-400',
+        ]"
         :style="meta ? pillStyle(meta.color) : undefined"
+        :title="label || undefined"
         dir="auto"
     >
         <span
-            class="h-1.5 w-1.5 shrink-0 rounded-full"
+            class="shrink-0 rounded-full"
+            :class="compact ? 'h-1 w-1' : 'h-1.5 w-1.5'"
             :style="{ backgroundColor: meta?.color ?? '#71717a' }"
             aria-hidden="true"
         />
-        <span class="truncate">{{ label || '—' }}</span>
+        <span class="min-w-0 truncate">{{ label || '—' }}</span>
     </span>
 </template>

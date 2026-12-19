@@ -2,8 +2,8 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
-import type { RowAction } from '../../../composables/tableContracts';
-import { internalHref, type CellProps, type CellRow } from '../cellRegistry';
+import { internalHref, type RowAction } from '../../../composables/tableContracts';
+import type { CellProps, CellRow } from '../cellRegistry';
 
 interface RowLink {
     field: string;
@@ -19,16 +19,24 @@ interface TablePageProps {
     };
 }
 
-const props = withDefaults(defineProps<CellProps<CellRow> & { rowActions?: RowAction<CellRow>[] }>(), {
-    rowActions: () => [],
-});
+const props = withDefaults(
+    defineProps<
+        CellProps<CellRow> & { rowActions?: RowAction<CellRow>[]; hideWhenEmpty?: boolean; iconOnly?: boolean }
+    >(),
+    {
+        rowActions: () => [],
+        hideWhenEmpty: false,
+        iconOnly: false,
+    },
+);
 
 const emit = defineEmits<{ action: [key: string] }>();
 
 const page = usePage<TablePageProps>();
 const can = computed<Record<string, boolean>>(() => page.props.auth?.user?.can ?? {});
 
-// Every link field the cockpit rows actually carry, in display order.
+// Every link field the cockpit rows actually carry, in display order, with
+// the reference action icons used when the host renders icon-only actions.
 const rowLinks: readonly RowLink[] = [
     { field: 'reader_url', label: 'قراءة' },
     { field: 'player_url', label: 'تشغيل' },
@@ -39,9 +47,31 @@ const rowLinks: readonly RowLink[] = [
     { field: 'restore_url', label: 'استعادة' },
 ];
 
+function linkIcon(field: string): string {
+    switch (field) {
+        case 'reader_url':
+            return 'century' in props.row || 'shelf_number' in props.row ? '🔬' : '📖';
+        case 'player_url':
+            return 'bitrate' in props.row ? '🎧' : '🎬';
+        case 'profile_url':
+            return 'lifespan' in props.row || 'bio' in props.row ? '📚' : '📖';
+        case 'show_url':
+            return '👁️';
+        case 'edit_url':
+            return 'lifespan' in props.row ? '✏️' : '⚙️';
+        case 'studio_url':
+            return '✍️';
+        case 'restore_url':
+            return '♻️';
+        default:
+            return '🔗';
+    }
+}
+
 interface ActionLink {
     field: string;
     label: string;
+    icon: string;
     href: string;
 }
 
@@ -49,7 +79,7 @@ const links = computed<ActionLink[]>(() =>
     rowLinks.flatMap(({ field, label }) => {
         const href = internalHref(props.row[field]);
 
-        return href ? [{ field, label, href }] : [];
+        return href ? [{ field, label, icon: linkIcon(field), href }] : [];
     }),
 );
 
@@ -64,12 +94,17 @@ const visibleActions = computed<RowAction<CellRow>[]>(() =>
 </script>
 
 <template>
-    <div v-if="links.length > 0 || visibleActions.length > 0" class="flex flex-wrap items-center gap-1">
+    <div
+        v-if="links.length > 0 || visibleActions.length > 0"
+        class="flex items-center"
+        :class="iconOnly ? 'flex-nowrap shrink-0 gap-0.5' : 'flex-wrap gap-1'"
+    >
         <button
             v-for="action in visibleActions"
             :key="action.key"
             type="button"
-            class="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] leading-none font-extrabold whitespace-nowrap text-zinc-300 transition hover:border-emerald-500/30 hover:bg-emerald-500/10 hover:text-emerald-300 focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
+            class="rounded-md border border-white/10 bg-white/5 text-[11px] leading-none font-extrabold whitespace-nowrap text-zinc-300 transition hover:border-emerald-500/30 hover:bg-emerald-500/10 hover:text-emerald-300 focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
+            :class="iconOnly ? 'px-1 py-0.5' : 'px-2 py-0.5'"
             :title="action.label"
             :aria-label="action.label"
             :data-action="action.key"
@@ -81,10 +116,13 @@ const visibleActions = computed<RowAction<CellRow>[]>(() =>
             v-for="link in links"
             :key="link.field"
             :href="link.href"
-            class="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-zinc-300 transition hover:border-emerald-500/30 hover:bg-emerald-500/10 hover:text-emerald-300 focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
+            class="rounded-md border border-white/10 bg-white/5 font-extrabold whitespace-nowrap text-zinc-300 transition hover:border-emerald-500/30 hover:bg-emerald-500/10 hover:text-emerald-300 focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
+            :class="iconOnly ? 'px-1 py-0 text-[10px] leading-4' : 'px-2 py-0.5 text-[10px]'"
+            :title="link.label"
+            :aria-label="link.label"
         >
-            {{ link.label }}
+            {{ iconOnly ? link.icon : link.label }}
         </Link>
     </div>
-    <span v-else class="text-zinc-600">—</span>
+    <span v-else-if="!hideWhenEmpty" class="text-zinc-600">—</span>
 </template>

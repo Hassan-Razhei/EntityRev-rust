@@ -24,6 +24,13 @@ const users: AssetTableConfig<RecentUser> = {
         { key: 'role', label: 'الدور', field: 'role' },
         { key: 'created', label: 'تاريخ الانضمام', field: 'created_at', hideBelow: 'sm' },
     ],
+    cards: {
+        titleField: 'name',
+        meta: [
+            { field: 'email', label: 'البريد الإلكتروني', icon: '📧', mono: true },
+            { field: 'role', label: 'الدور', icon: '👤' },
+        ],
+    },
     searchPlaceholder: 'ابحث بالاسم أو البريد أو الدور…',
     emptyTitle: 'لا توجد حسابات مسجلة',
     emptyDescription: 'ستظهر الحسابات هنا فور تسجيلها في المنظومة.',
@@ -44,6 +51,11 @@ const deletions: AssetTableConfig<DeletedRow> = {
         { key: 'days', label: 'المتبقي', field: 'days_remaining' },
         { key: 'actions', label: 'الإجراءات', required: true },
     ],
+    cards: {
+        titleField: 'title',
+        badgeField: 'type_label',
+        meta: [{ field: 'days_remaining', label: 'المتبقي', icon: '⏳' }],
+    },
     // `type_chip` is a styling token, not searchable text.
     searchText: (row) => [row.title, row.type_label, row.deleted_at_human, row.days_remaining].join(' '),
     searchPlaceholder: 'ابحث في سلة المحذوفات…',
@@ -66,6 +78,13 @@ const activities: AssetTableConfig<RecentActivity> = {
         { key: 'description', label: 'الوصف', field: 'description', truncate: true, hideBelow: 'md' },
         { key: 'created', label: 'التاريخ', field: 'created_at', hideBelow: 'sm' },
     ],
+    cards: {
+        titleField: 'entity_title',
+        meta: [
+            { field: 'user_name', label: 'المستخدم', icon: '👤' },
+            { field: 'activity_type', label: 'النشاط', icon: '🕘' },
+        ],
+    },
     // The avatar glyph and the entity type token are not meaningful search text.
     searchText: (row) => [row.user_name, row.activity_type, row.entity_title, row.description ?? ''].join(' '),
     searchPlaceholder: 'ابحث بالمستخدم أو النشاط أو العنصر…',

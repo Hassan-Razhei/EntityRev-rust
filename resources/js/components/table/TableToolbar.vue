@@ -6,6 +6,7 @@
 
 import { computed, ref, watch } from 'vue';
 
+import type { TableViewMode } from '../../composables/tableContracts';
 import { useDebouncedCallback } from '../../composables/useTableQuery';
 
 const props = withDefaults(
@@ -17,6 +18,9 @@ const props = withDefaults(
         showSearch?: boolean;
         showPerPage?: boolean;
         activeFilters?: boolean;
+        /** View-mode toggle is only offered when the asset has cards. */
+        cardsAvailable?: boolean;
+        viewMode?: TableViewMode;
     }>(),
     {
         placeholder: 'ابحث…',
@@ -24,12 +28,15 @@ const props = withDefaults(
         showSearch: true,
         showPerPage: true,
         activeFilters: false,
+        cardsAvailable: false,
+        viewMode: 'table',
     },
 );
 
 const emit = defineEmits<{
     search: [term: string];
     'update:perPage': [perPage: number];
+    'update:viewMode': [mode: TableViewMode];
     clear: [];
 }>();
 
@@ -134,14 +141,50 @@ function onPerPageChange(event: Event): void {
                 </select>
             </label>
 
-            <button
-                v-if="activeFilters"
-                type="button"
-                class="ms-auto rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-extrabold text-zinc-400 transition hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
-                @click="emit('clear')"
-            >
-                مسح الفلاتر
-            </button>
+            <div v-if="cardsAvailable || activeFilters" class="ms-auto flex flex-wrap items-center gap-2">
+                <div
+                    v-if="cardsAvailable"
+                    role="group"
+                    aria-label="طريقة العرض"
+                    class="inline-flex items-center gap-0.5 rounded-lg border border-white/10 bg-white/[0.03] p-0.5"
+                >
+                    <button
+                        type="button"
+                        :aria-pressed="viewMode === 'table'"
+                        class="rounded-md px-2.5 py-1.5 text-[10px] font-extrabold transition focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
+                        :class="
+                            viewMode === 'table'
+                                ? 'bg-emerald-500/15 text-emerald-300'
+                                : 'text-zinc-400 hover:text-white'
+                        "
+                        @click="emit('update:viewMode', 'table')"
+                    >
+                        جدول
+                    </button>
+                    <button
+                        type="button"
+                        :aria-pressed="viewMode === 'cards'"
+                        class="rounded-md px-2.5 py-1.5 text-[10px] font-extrabold transition focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
+                        :class="
+                            viewMode === 'cards'
+                                ? 'bg-emerald-500/15 text-emerald-300'
+                                : 'text-zinc-400 hover:text-white'
+                        "
+                        @click="emit('update:viewMode', 'cards')"
+                    >
+                        بطاقات
+                    </button>
+                </div>
+
+                <button
+                    v-if="activeFilters"
+                    type="button"
+                    class="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] font-extrabold text-zinc-400 transition hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
+                    @click="emit('clear')"
+                >
+                    مسح الفلاتر
+                </button>
+            </div>
         </div>
 
         <div

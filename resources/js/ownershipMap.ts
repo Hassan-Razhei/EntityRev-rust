@@ -156,6 +156,7 @@ export const MODULE_OWNERSHIP: Readonly<Record<string, ModuleOwner>> = {
     'pages/Reader/Show.vue': 'reader',
 
     // table
+    'components/table/AssetCards.vue': 'table',
     'components/table/AssetTable.vue': 'table',
     'components/table/AttachTaxonomyModal.vue': 'table',
     'components/table/BulkActions.vue': 'table',

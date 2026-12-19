@@ -36,6 +36,14 @@ const authors: AssetTableConfig<AuthorRow> = {
         { key: 'books', label: 'الكتب', field: 'books_count', align: 'end' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
+    cards: {
+        titleField: 'name',
+        badgeField: 'tag',
+        meta: [
+            { field: 'lifespan', label: 'العصر', icon: '⏳' },
+            { field: 'books_count', label: 'الكتب', icon: '📚' },
+        ],
+    },
     sortOptions: [newestFirst, oldestFirst, alphabetical, { label: 'الكتب', sort: 'الكتب', direction: 'desc' }],
     searchPlaceholder: 'ابحث بالاسم أو السيرة…',
     bulkActions: [
@@ -73,6 +81,14 @@ const publishers: AssetTableConfig<PublisherRow> = {
         { key: 'status', label: 'الحالة', field: 'status' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
+    cards: {
+        titleField: 'name',
+        statusField: 'status',
+        meta: [
+            { field: 'country', label: 'الدولة', icon: '📍' },
+            { field: 'publications_count', label: 'المنشورات', icon: '📖' },
+        ],
+    },
     sortOptions: [newestFirst, oldestFirst, alphabetical],
     searchPlaceholder: 'ابحث باسم الناشر…',
     bulkActions: [

@@ -34,21 +34,8 @@ export interface CellRow {
     [field: string]: unknown;
 }
 
-/**
- * Accept only root-relative, same-origin paths.
- *
- * Rejects `//host` and `/\host` (the browser normalizes the latter to
- * `//host`), backslashes, absolute URLs and `javascript:` values.
- */
-export function internalHref(value: unknown): string | null {
-    if (typeof value !== 'string') return null;
-
-    const href = value.trim();
-
-    if (!href.startsWith('/') || href.startsWith('//') || href.startsWith('/\\') || href.includes('\\')) return null;
-
-    return href;
-}
+/** Shared with row links and navigation helpers; re-exported for existing consumers. */
+export { internalHref } from '../../composables/tableContracts';
 
 /**
  * A registered cell renderer.

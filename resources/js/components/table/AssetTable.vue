@@ -22,10 +22,13 @@ import {
     statusMetaKey,
     type AssetTableConfig,
     type BulkAction,
+    type CardConfig,
     type ColumnDef,
     type SortState,
+    type TableViewMode,
 } from '../../composables/tableContracts';
 import { useTableQuery } from '../../composables/useTableQuery';
+import AssetCards from './AssetCards.vue';
 import AttachTaxonomyModal from './AttachTaxonomyModal.vue';
 import BulkActions from './BulkActions.vue';
 import ColumnPicker from './ColumnPicker.vue';
@@ -162,6 +165,28 @@ watch(
 
 const selectedIds = ref<string[]>([]);
 const attachRow = ref<T | null>(null);
+const viewMode = ref<TableViewMode>('table');
+
+const cardsAvailable = computed<boolean>(() => Boolean(props.config.cards));
+const activeViewMode = computed<TableViewMode>(() =>
+    viewMode.value === 'cards' && cardsAvailable.value ? 'cards' : 'table',
+);
+const activeCards = computed<CardConfig<T> | null>(() =>
+    activeViewMode.value === 'cards' ? (props.config.cards ?? null) : null,
+);
+
+function onViewMode(mode: TableViewMode): void {
+    viewMode.value = mode;
+}
+
+// Removing the card descriptor (or switching assets) never leaves the table
+// stuck in a mode the current config cannot render.
+watch(
+    () => props.config.cards,
+    (cards) => {
+        if (!cards) viewMode.value = 'table';
+    },
+);
 
 // A new page, filter or local search means a new id set: stale selections never survive it.
 watch(
@@ -188,15 +213,14 @@ watch(
         localSort.value = { key: null, direction: null };
         selectedIds.value = [];
         attachRow.value = null;
+        viewMode.value = 'table';
     },
 );
 
 const displayedColumns = computed<ColumnDef<T>[]>(() =>
     props.config.columns.map((column) => {
         const rowActionProps =
-            column.cell === 'actions' && props.config.rowActions?.length
-                ? { rowActions: props.config.rowActions }
-                : undefined;
+            column.cell === 'actions' ? { rowActions: props.config.rowActions ?? [], iconOnly: true } : undefined;
 
         return {
             ...column,
@@ -415,8 +439,11 @@ function reloadAfterAttach(): void {
             :show-per-page="true"
             :placeholder="config.searchPlaceholder"
             :active-filters="visibleActiveFilters"
+            :cards-available="cardsAvailable"
+            :view-mode="activeViewMode"
             @search="onSearch"
             @update:per-page="onPerPage"
+            @update:view-mode="onViewMode"
             @clear="onClear"
         >
             <template v-if="!isStatic">
@@ -464,7 +491,38 @@ function reloadAfterAttach(): void {
             @clear="selectedIds = []"
         />
 
+        <AssetCards
+            v-if="activeCards"
+            v-model:selected-ids="selectedIds"
+            :rows="displayedRows"
+            :card="activeCards"
+            :selectable="Boolean(config.bulkActions?.length)"
+            :row-actions="config.rowActions"
+            :empty-title="config.emptyTitle"
+            :empty-description="config.emptyDescription"
+            @row-action="onRowAction"
+        >
+            <template #actions>
+                <button
+                    v-if="visibleActiveFilters"
+                    type="button"
+                    class="rounded-xl border border-white/10 px-4 py-2 text-xs font-bold text-zinc-300 transition hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
+                    @click="onClear"
+                >
+                    مسح الفلاتر
+                </button>
+                <Link
+                    v-if="config.createUrl"
+                    :href="config.createUrl"
+                    class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-black text-emerald-300 transition hover:bg-emerald-500/20 focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
+                >
+                    + {{ config.createLabel ?? 'إضافة جديد' }}
+                </Link>
+            </template>
+        </AssetCards>
+
         <DataTable
+            v-else
             v-model:selected-ids="selectedIds"
             :rows="displayedRows"
             :columns="displayedColumns"

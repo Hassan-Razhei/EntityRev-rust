@@ -59,6 +59,13 @@ const studioBooks: AssetTableConfig<StudioRow> = {
         { key: 'updated', label: 'آخر تحديث', field: 'updated_at_human', cell: 'date' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
+    cards: {
+        titleField: 'title',
+        meta: [
+            { field: 'current_node', label: 'العقدة الحالية', icon: '📍' },
+            { field: 'progress_percent', label: 'نسبة الإنجاز', icon: '✍️', format: (value) => `${String(value)}%` },
+        ],
+    },
 };
 
 const studioManuscripts: AssetTableConfig<StudioRow> = {
@@ -78,6 +85,11 @@ const studioManuscripts: AssetTableConfig<StudioRow> = {
         { key: 'created', label: 'أضيف في', field: 'created_at_human', cell: 'date' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
+    cards: {
+        titleField: 'title',
+        statusField: 'status',
+        meta: [{ field: 'author', label: 'المؤلف', icon: '👤' }],
+    },
 };
 
 const studioAudios: AssetTableConfig<StudioRow> = {
@@ -97,6 +109,14 @@ const studioAudios: AssetTableConfig<StudioRow> = {
         { key: 'created', label: 'أضيف في', field: 'created_at_human', cell: 'date' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
+    cards: {
+        titleField: 'title',
+        statusField: 'status',
+        meta: [
+            { field: 'author', label: 'المؤلف', icon: '👤' },
+            { field: 'duration', label: 'المدة', icon: '⏱️' },
+        ],
+    },
 };
 
 const studioVideos: AssetTableConfig<StudioRow> = {
@@ -116,6 +136,14 @@ const studioVideos: AssetTableConfig<StudioRow> = {
         { key: 'created', label: 'أضيف في', field: 'created_at_human', cell: 'date' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
+    cards: {
+        titleField: 'title',
+        statusField: 'status',
+        meta: [
+            { field: 'author', label: 'المؤلف', icon: '👤' },
+            { field: 'duration', label: 'المدة', icon: '⏱️' },
+        ],
+    },
 };
 
 const versions: AssetTableConfig<StudioRow> = {
@@ -137,6 +165,13 @@ const versions: AssetTableConfig<StudioRow> = {
         { key: 'size', label: 'الحجم', field: 'file_size_human', align: 'end' },
         { key: 'created', label: 'أنشئ في', field: 'created_at_human', cell: 'date' },
     ],
+    cards: {
+        titleField: 'title',
+        meta: [
+            { field: 'edition_number', label: 'الإصدار', icon: '🗂️', mono: true },
+            { field: 'versionable_title', label: 'الجهة', icon: '📚' },
+        ],
+    },
 };
 
 export const studioConfigs: Record<StudioType, AssetTableConfig<StudioRow>> = {
