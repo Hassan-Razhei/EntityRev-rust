@@ -1,11 +1,40 @@
-import type { AssetTableConfig } from '../../../composables/tableContracts';
+import type { AssetTableConfig, SortOption } from '../../../composables/tableContracts';
 import type { CategoryRow, CollectionRow, SeriesRow, TagRow, TopicRow } from '../../../composables/useAdminCockpit';
 
 // ─── Taxonomy sector ─────────────────────────────────────────────────────
 // These lists arrive as plain server-truncated arrays (static: true): the
-// toolbar only offers the local client search and there is no pager. Bulk
-// destroy is wired only where the route really exists (every taxonomy asset
-// but collections).
+// toolbar offers local search, sorting and pagination over the fetched rows.
+// Bulk destroy is wired only where the route really exists (every taxonomy
+// asset but collections).
+
+const nameAscending: SortOption = { label: 'أبجدياً (أ-ي)', sort: 'أبجدياً', direction: 'asc', field: 'name' };
+const nameDescending: SortOption = { label: 'أبجدياً (ي-أ)', sort: 'أبجدياً', direction: 'desc', field: 'name' };
+const titleAscending: SortOption = { label: 'أبجدياً (أ-ي)', sort: 'أبجدياً', direction: 'asc', field: 'title' };
+const titleDescending: SortOption = { label: 'أبجدياً (ي-أ)', sort: 'أبجدياً', direction: 'desc', field: 'title' };
+const booksDescending: SortOption = {
+    label: 'المصنفات (الأكثر أولاً)',
+    sort: 'المصنفات',
+    direction: 'desc',
+    field: 'books_count',
+};
+const entitiesDescending: SortOption = {
+    label: 'الأصول المربوطة (الأكثر أولاً)',
+    sort: 'الأصول',
+    direction: 'desc',
+    field: 'entities_count',
+};
+const orderAscending: SortOption = {
+    label: 'الترتيب (الأصغر أولاً)',
+    sort: 'الترتيب',
+    direction: 'asc',
+    field: 'order_column',
+};
+const serialAscending: SortOption = {
+    label: 'التسلسل (الأصغر أولاً)',
+    sort: 'التسلسل',
+    direction: 'asc',
+    field: 'serial_number',
+};
 
 /** Confirmation shared by the bulk destroy actions of one taxonomy noun. */
 function confirmBulkDelete(noun: string): (selected: { id: string }[]) => string {
@@ -23,12 +52,14 @@ const collections: AssetTableConfig<CollectionRow> = {
     searchPlaceholder: 'ابحث بالاسم أو الوصف أو المالك…',
     emptyTitle: 'لا توجد مجموعات معرفية مدرجة بعد',
     emptyDescription: 'ستظهر هنا كل مجموعة تُضاف إلى الفهرس من قاعدة البيانات.',
+    sortOptions: [nameAscending, nameDescending, entitiesDescending],
     columns: [
         {
             key: 'name',
             label: 'الاسم',
             field: 'name',
             required: true,
+            sortKey: 'أبجدياً',
             cell: 'entity-link',
             cellProps: { hrefField: 'show_url' },
         },
@@ -52,12 +83,14 @@ const series: AssetTableConfig<SeriesRow> = {
     searchPlaceholder: 'ابحث بعنوان السلسلة أو وصفها…',
     emptyTitle: 'لا توجد سلاسل علمية مدرجة بعد',
     emptyDescription: 'ستظهر هنا كل سلسلة تُضاف إلى الفهرس من قاعدة البيانات.',
+    sortOptions: [titleAscending, titleDescending, orderAscending, booksDescending],
     columns: [
         {
             key: 'title',
             label: 'العنوان',
             field: 'title',
             required: true,
+            sortKey: 'أبجدياً',
             cell: 'entity-link',
             cellProps: { hrefField: 'show_url' },
         },
@@ -89,8 +122,9 @@ const topics: AssetTableConfig<TopicRow> = {
     searchPlaceholder: 'ابحث باسم الموضوع أو معرّفه…',
     emptyTitle: 'لا توجد موضوعات تخصصية مفهرسة بعد',
     emptyDescription: 'ستظهر هنا كل الموضوعات المضافة إلى المكنز من قاعدة البيانات.',
+    sortOptions: [nameAscending, nameDescending, booksDescending],
     columns: [
-        { key: 'name', label: 'الاسم', field: 'name', required: true, truncate: true },
+        { key: 'name', label: 'الاسم', field: 'name', required: true, truncate: true, sortKey: 'أبجدياً' },
         { key: 'slug', label: 'المعرف', field: 'slug', mono: true, hideBelow: 'md' },
         { key: 'books', label: 'المصنفات', field: 'books_count', align: 'end' },
     ],
@@ -117,8 +151,9 @@ const tags: AssetTableConfig<TagRow> = {
     searchPlaceholder: 'ابحث باسم الوسم أو معرّفه…',
     emptyTitle: 'لا توجد أوسمة مفهرسة بعد',
     emptyDescription: 'ستظهر هنا كل الأوسمة المضافة من قاعدة البيانات.',
+    sortOptions: [nameAscending, nameDescending, serialAscending, booksDescending],
     columns: [
-        { key: 'name', label: 'الاسم', field: 'name', required: true, truncate: true },
+        { key: 'name', label: 'الاسم', field: 'name', required: true, truncate: true, sortKey: 'أبجدياً' },
         { key: 'slug', label: 'المعرف', field: 'slug', mono: true, hideBelow: 'md' },
         { key: 'books', label: 'المصنفات', field: 'books_count', align: 'end' },
     ],
@@ -145,9 +180,10 @@ const categories: AssetTableConfig<CategoryRow> = {
     searchPlaceholder: 'ابحث بالاسم أو المعرّف أو التسلسل…',
     emptyTitle: 'لا توجد تصنيفات مفهرسة بعد',
     emptyDescription: 'ستظهر هنا كل التصنيفات المضافة من قاعدة البيانات.',
+    sortOptions: [nameAscending, nameDescending, serialAscending, booksDescending],
     columns: [
         { key: 'serial', label: 'التسلسل', field: 'serial_number', mono: true, align: 'end', width: 'w-24' },
-        { key: 'name', label: 'الاسم', field: 'name', required: true, truncate: true },
+        { key: 'name', label: 'الاسم', field: 'name', required: true, truncate: true, sortKey: 'أبجدياً' },
         { key: 'slug', label: 'المعرف', field: 'slug', mono: true, hideBelow: 'md' },
         { key: 'books', label: 'المصنفات', field: 'books_count', align: 'end' },
     ],

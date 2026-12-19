@@ -1,0 +1,75 @@
+// @vitest-environment happy-dom
+import { mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
+import { afterEach, describe, expect, it } from 'vite-plus/test';
+
+import TableToolbar from '../TableToolbar.vue';
+
+const wrappers: Array<{ unmount: () => void }> = [];
+
+afterEach(() => {
+    while (wrappers.length > 0) wrappers.pop()?.unmount();
+});
+
+function mountToolbar(props: Record<string, unknown> = {}) {
+    const wrapper = mount(TableToolbar, {
+        props: {
+            search: '',
+            perPage: 25,
+            ...props,
+        } as never,
+    });
+    wrappers.push(wrapper);
+
+    return wrapper;
+}
+
+describe('TableToolbar', () => {
+    it('shows the search field and page-size select by default', () => {
+        const wrapper = mountToolbar();
+
+        expect(wrapper.find('input[role="searchbox"]').exists()).toBe(true);
+        expect(wrapper.find('select[aria-label="عدد الصفوف لكل صفحة"]').exists()).toBe(true);
+        expect(wrapper.find('button').exists()).toBe(false);
+    });
+
+    it('emits debounced search on Enter and page-size changes', async () => {
+        const wrapper = mountToolbar();
+
+        const input = wrapper.find('input[role="searchbox"]');
+        await input.setValue('كتاب');
+        await input.trigger('keydown.enter');
+
+        expect(wrapper.emitted('search')).toEqual([['كتاب']]);
+
+        await wrapper.find('select[aria-label="عدد الصفوف لكل صفحة"]').setValue('50');
+
+        expect(wrapper.emitted('update:perPage')).toEqual([[50]]);
+    });
+
+    it('emits search clear and active-filter clear', async () => {
+        const wrapper = mountToolbar({ search: 'كتاب', activeFilters: true });
+        await nextTick();
+
+        await wrapper.find('button[aria-label="مسح البحث"]').trigger('click');
+        expect(wrapper.emitted('search')).toEqual([['']]);
+
+        const clear = wrapper.findAll('button').find((button) => button.text().trim() === 'مسح الفلاتر');
+        expect(clear).toBeTruthy();
+        await clear!.trigger('click');
+        expect(wrapper.emitted('clear')).toHaveLength(1);
+    });
+
+    it('can hide the search field while keeping the per-page selector for static lists', () => {
+        const wrapper = mountToolbar({ showSearch: false });
+
+        expect(wrapper.find('input[role="searchbox"]').exists()).toBe(false);
+        expect(wrapper.find('select[aria-label="عدد الصفوف لكل صفحة"]').exists()).toBe(true);
+    });
+
+    it('can hide the per-page selector', () => {
+        const wrapper = mountToolbar({ showPerPage: false });
+
+        expect(wrapper.find('select[aria-label="عدد الصفوف لكل صفحة"]').exists()).toBe(false);
+    });
+});

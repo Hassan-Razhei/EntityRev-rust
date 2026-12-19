@@ -1,11 +1,34 @@
-import type { AssetTableConfig } from '../../../composables/tableContracts';
+import type { AssetTableConfig, SortOption } from '../../../composables/tableContracts';
 import type { StudioRow, StudioType } from '../../../composables/useAdminCockpit';
 
 // ─── Studio sector ───────────────────────────────────────────────────────
 // The manuscript, audio and video queues are paginated studio assets backed
 // by the cockpit page; the book queue and the version ledger arrive as plain
-// arrays and are filtered client-side. Every `field` is a real row field
-// (useAdminCockpit.ts) and the shared AssetTable reads the rest from here.
+// arrays and are searched, sorted and paginated client-side. Every `field` is
+// a real row field (useAdminCockpit.ts) and the shared AssetTable reads the
+// rest from here.
+
+const titleAscending: SortOption = { label: 'أبجدياً (أ-ي)', sort: 'أبجدياً', direction: 'asc', field: 'title' };
+const titleDescending: SortOption = { label: 'أبجدياً (ي-أ)', sort: 'أبجدياً', direction: 'desc', field: 'title' };
+const authorAscending: SortOption = { label: 'المؤلف (أ-ي)', sort: 'المؤلف', direction: 'asc', field: 'author' };
+const progressDescending: SortOption = {
+    label: 'نسبة الإنجاز (الأعلى أولاً)',
+    sort: 'الإنجاز',
+    direction: 'desc',
+    field: 'progress_percent',
+};
+const editionDescending: SortOption = {
+    label: 'الإصدار (الأعلى أولاً)',
+    sort: 'الإصدار',
+    direction: 'desc',
+    field: 'edition_number',
+};
+const publisherAscending: SortOption = {
+    label: 'الناشر (أ-ي)',
+    sort: 'الناشر',
+    direction: 'asc',
+    field: 'publisher_name',
+};
 
 const studioBooks: AssetTableConfig<StudioRow> = {
     key: 'studio-books',
@@ -16,6 +39,7 @@ const studioBooks: AssetTableConfig<StudioRow> = {
     clientSearch: true,
     searchPlaceholder: 'ابحث بالعنوان أو المؤلف أو المحرر…',
     emptyTitle: 'لا توجد كتب قيد التحرير حالياً',
+    sortOptions: [titleAscending, titleDescending, authorAscending, progressDescending],
     columns: [
         { key: 'serial', label: 'التسلسل', field: 'serial_number', mono: true, width: 'w-24' },
         {
@@ -24,6 +48,7 @@ const studioBooks: AssetTableConfig<StudioRow> = {
             field: 'title',
             required: true,
             truncate: true,
+            sortKey: 'أبجدياً',
             cell: 'entity-link',
             cellProps: { hrefField: 'studio_url' },
         },
@@ -102,8 +127,9 @@ const versions: AssetTableConfig<StudioRow> = {
     clientSearch: true,
     searchPlaceholder: 'ابحث بالعنوان أو الجهة أو الناشر…',
     emptyTitle: 'لا توجد إصدارات أو نسخ مقارنة حالياً',
+    sortOptions: [titleAscending, titleDescending, editionDescending, publisherAscending],
     columns: [
-        { key: 'title', label: 'العنوان', field: 'title', required: true, truncate: true },
+        { key: 'title', label: 'العنوان', field: 'title', required: true, truncate: true, sortKey: 'أبجدياً' },
         { key: 'edition', label: 'الإصدار', field: 'edition_number', align: 'end', mono: true },
         { key: 'entity', label: 'الجهة', field: 'versionable_title', truncate: true },
         { key: 'publisher', label: 'الناشر', field: 'publisher_name' },

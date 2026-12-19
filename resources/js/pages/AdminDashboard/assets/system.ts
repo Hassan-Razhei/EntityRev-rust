@@ -1,9 +1,15 @@
-import type { AssetTableConfig } from '../../../composables/tableContracts';
+import type { AssetTableConfig, SortOption } from '../../../composables/tableContracts';
 import type { DeletedRow, RecentActivity, RecentUser } from '../../../composables/useAdminCockpit';
 
 // ─── System sector ───────────────────────────────────────────────────────
 // Users, trash and activity feed arrive as plain arrays (static: true), so
-// each config filters its own server-truncated rows through the toolbar.
+// each config filters, sorts and paginates its own fetched rows locally.
+
+const nameAscending: SortOption = { label: 'أبجدياً (أ-ي)', sort: 'أبجدياً', direction: 'asc', field: 'name' };
+const nameDescending: SortOption = { label: 'أبجدياً (ي-أ)', sort: 'أبجدياً', direction: 'desc', field: 'name' };
+const emailAscending: SortOption = { label: 'البريد (أ-ي)', sort: 'البريد', direction: 'asc', field: 'email' };
+const titleAscending: SortOption = { label: 'أبجدياً (أ-ي)', sort: 'أبجدياً', direction: 'asc', field: 'title' };
+const titleDescending: SortOption = { label: 'أبجدياً (ي-أ)', sort: 'أبجدياً', direction: 'desc', field: 'title' };
 
 const users: AssetTableConfig<RecentUser> = {
     key: 'users',
@@ -13,7 +19,7 @@ const users: AssetTableConfig<RecentUser> = {
     static: true,
     clientSearch: true,
     columns: [
-        { key: 'name', label: 'الاسم', field: 'name', required: true, truncate: true },
+        { key: 'name', label: 'الاسم', field: 'name', required: true, truncate: true, sortKey: 'أبجدياً' },
         { key: 'email', label: 'البريد الإلكتروني', field: 'email', mono: true, hideBelow: 'md' },
         { key: 'role', label: 'الدور', field: 'role' },
         { key: 'created', label: 'تاريخ الانضمام', field: 'created_at', hideBelow: 'sm' },
@@ -21,6 +27,7 @@ const users: AssetTableConfig<RecentUser> = {
     searchPlaceholder: 'ابحث بالاسم أو البريد أو الدور…',
     emptyTitle: 'لا توجد حسابات مسجلة',
     emptyDescription: 'ستظهر الحسابات هنا فور تسجيلها في المنظومة.',
+    sortOptions: [nameAscending, nameDescending, emailAscending],
 };
 
 const deletions: AssetTableConfig<DeletedRow> = {
@@ -31,7 +38,7 @@ const deletions: AssetTableConfig<DeletedRow> = {
     static: true,
     clientSearch: true,
     columns: [
-        { key: 'title', label: 'العنصر', field: 'title', required: true, truncate: true },
+        { key: 'title', label: 'العنصر', field: 'title', required: true, truncate: true, sortKey: 'أبجدياً' },
         { key: 'type', label: 'النوع', field: 'type_label' },
         { key: 'deleted', label: 'حُذف', field: 'deleted_at_human', hideBelow: 'md' },
         { key: 'days', label: 'المتبقي', field: 'days_remaining' },
@@ -42,6 +49,7 @@ const deletions: AssetTableConfig<DeletedRow> = {
     searchPlaceholder: 'ابحث في سلة المحذوفات…',
     emptyTitle: 'سلة المحذوفات فارغة',
     emptyDescription: 'لا توجد عناصر محذوفة مؤقتاً قابلة للاستعادة.',
+    sortOptions: [titleAscending, titleDescending],
 };
 
 const activities: AssetTableConfig<RecentActivity> = {

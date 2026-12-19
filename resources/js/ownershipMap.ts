@@ -175,6 +175,7 @@ export const MODULE_OWNERSHIP: Readonly<Record<string, ModuleOwner>> = {
     'components/table/TableShell.vue': 'table',
     'components/table/TableToolbar.vue': 'table',
     'components/table/cellRegistry.ts': 'table',
+    'components/table/tableLocalRows.ts': 'table',
     'components/table/cells/ActionsMenu.vue': 'table',
     'components/table/cells/DateCell.vue': 'table',
     'components/table/cells/EmptyCell.vue': 'table',

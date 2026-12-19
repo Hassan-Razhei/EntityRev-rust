@@ -14,12 +14,14 @@ const props = withDefaults(
         placeholder?: string;
         perPage: number;
         perPageOptions?: number[];
+        showSearch?: boolean;
         showPerPage?: boolean;
         activeFilters?: boolean;
     }>(),
     {
         placeholder: 'ابحث…',
         perPageOptions: () => [25, 50, 100],
+        showSearch: true,
         showPerPage: true,
         activeFilters: false,
     },
@@ -79,7 +81,7 @@ function onPerPageChange(event: Event): void {
 <template>
     <div class="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
         <div class="flex flex-wrap items-center gap-2">
-            <div class="relative min-w-48 flex-1">
+            <div v-if="showSearch" class="relative min-w-48 flex-1">
                 <span
                     class="pointer-events-none absolute inset-y-0 start-3 flex items-center text-zinc-500"
                     aria-hidden="true"

@@ -61,11 +61,13 @@ export interface SortState {
     direction: 'asc' | 'desc' | null;
 }
 
-/** One entry of a sort select: a backend label plus its direction. */
+/** One entry of a sort select: a sort label plus its direction. */
 export interface SortOption {
     label: string;
     sort: string;
     direction: 'asc' | 'desc';
+    /** Static lists only: the real row field sorted locally for this option. */
+    field?: string;
 }
 
 /**
@@ -187,7 +189,7 @@ export interface AssetTableConfig<T extends { id: string }> {
     searchPlaceholder?: string;
     /** Only actions whose route actually exists. */
     bulkActions?: BulkAction<T>[];
-    /** Static server-truncated list: no server toolbar filters and no pager. */
+    /** Static server-truncated list: local pagination (and optional local search/sort) without URL navigation. */
     static?: boolean;
     /** Static lists only: filter the fetched rows locally from the toolbar search. */
     clientSearch?: boolean;

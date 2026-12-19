@@ -15,6 +15,7 @@ import {
     type AssetStatuses,
     type CockpitFilters,
     type CockpitStats,
+    type PageMeta,
     type StatusMeta,
 } from '../../composables/useAdminCockpit';
 import {
@@ -34,6 +35,13 @@ import SortSelect from './SortSelect.vue';
 import StatusFilter from './StatusFilter.vue';
 import TablePagination from './TablePagination.vue';
 import TableToolbar from './TableToolbar.vue';
+import {
+    DEFAULT_LOCAL_PER_PAGE,
+    defaultLocalSearchText,
+    filterLocalRows,
+    paginateLocalRows,
+    sortLocalRows,
+} from './tableLocalRows';
 
 interface TablePageProps {
     [key: string]: unknown;
@@ -90,36 +98,65 @@ const total = computed<number>(() => props.stats[props.config.key] ?? meta.value
 
 const statusOptions = computed<string[]>(() => props.assetStatuses[props.config.key as keyof AssetStatuses] ?? []);
 
-// ─── Client-side search (static lists) ─────────────────────────────────────
+// ─── Client-side search, sort and pagination (static lists) ────────────────
 
-const isClientSearch = computed<boolean>(() => props.config.static === true && props.config.clientSearch === true);
+const isStatic = computed<boolean>(() => props.config.static === true);
+const isClientSearch = computed<boolean>(() => isStatic.value && props.config.clientSearch === true);
 
 const localSearch = ref('');
+const localPage = ref(1);
+const localPerPage = ref(DEFAULT_LOCAL_PER_PAGE);
+const localSort = ref<SortState>({ key: null, direction: null });
 
 /** The text a client search matches against: the caller's projection or the row's own string/number values. */
 function searchableText(row: T): string {
     if (props.config.searchText) return props.config.searchText(row);
 
-    const parts: string[] = [];
-
-    for (const key of Object.keys(row)) {
-        if (key === 'id' || key.endsWith('_url')) continue;
-
-        const value: unknown = row[key as keyof T];
-        if (typeof value === 'string' || typeof value === 'number') parts.push(String(value));
-    }
-
-    return parts.join(' ');
+    return defaultLocalSearchText(row);
 }
 
-const displayedRows = computed<T[]>(() => {
+const searchedRows = computed<T[]>(() => {
     if (!isClientSearch.value) return rows.value;
 
-    const term = localSearch.value.trim().toLowerCase();
-    if (!term) return rows.value;
-
-    return rows.value.filter((row) => searchableText(row).toLowerCase().includes(term));
+    return filterLocalRows(rows.value, localSearch.value, searchableText);
 });
+
+const localSortField = computed<string | null>(() => {
+    if (!isStatic.value) return null;
+
+    const { key, direction } = localSort.value;
+    if (!key || !direction) return null;
+
+    const options = props.config.sortOptions ?? [];
+    const exact = options.find((option) => option.sort === key && option.direction === direction);
+    const option = exact ?? options.find((candidate) => candidate.sort === key);
+
+    return option?.field ?? null;
+});
+
+const sortedRows = computed<T[]>(() => {
+    if (!isStatic.value) return searchedRows.value;
+
+    const field = localSortField.value;
+    const direction = localSort.value.direction;
+    if (!field || !direction) return searchedRows.value;
+
+    return sortLocalRows(searchedRows.value, { field, direction });
+});
+
+const localPageState = computed(() => paginateLocalRows(sortedRows.value, localPage.value, localPerPage.value));
+
+const displayedRows = computed<T[]>(() => (isStatic.value ? localPageState.value.rows : rows.value));
+
+const displayedMeta = computed<PageMeta>(() => (isStatic.value ? localPageState.value.meta : meta.value));
+
+// Filtering or replacing the rows can shrink the list below the open page.
+watch(
+    () => (isStatic.value ? localPageState.value.meta.last_page : 1),
+    (lastPage) => {
+        if (localPage.value > lastPage) localPage.value = lastPage;
+    },
+);
 
 // ─── Local UI state ────────────────────────────────────────────────────────
 
@@ -140,12 +177,15 @@ function defaultVisibleKeys(columns: ColumnDef<T>[]): string[] {
 
 const visibleKeys = ref<string[]>(defaultVisibleKeys(props.config.columns));
 
-// Switching to another asset re-seeds the picker and the local search.
+// Switching to another asset re-seeds the picker and every piece of local table state.
 watch(
     () => props.config.key,
     () => {
         visibleKeys.value = defaultVisibleKeys(props.config.columns);
         localSearch.value = '';
+        localPage.value = 1;
+        localPerPage.value = DEFAULT_LOCAL_PER_PAGE;
+        localSort.value = { key: null, direction: null };
         selectedIds.value = [];
         attachRow.value = null;
     },
@@ -172,11 +212,20 @@ const activeFilters = computed<boolean>(() =>
 
 const clientSearchActive = computed<boolean>(() => isClientSearch.value && localSearch.value.trim().length > 0);
 
+const localFiltersActive = computed<boolean>(() => clientSearchActive.value || localSort.value.key !== null);
+
+const visibleActiveFilters = computed<boolean>(() => (isStatic.value ? localFiltersActive.value : activeFilters.value));
+
+const currentSort = computed<SortState>(() =>
+    isStatic.value ? localSort.value : { key: props.filters.sort, direction: props.filters.direction },
+);
+
 // ─── Query string navigation ───────────────────────────────────────────────
 
 function onSearch(term: string): void {
-    if (isClientSearch.value) {
-        localSearch.value = term;
+    if (isStatic.value) {
+        if (isClientSearch.value) localSearch.value = term;
+        localPage.value = 1;
         return;
     }
 
@@ -185,8 +234,10 @@ function onSearch(term: string): void {
 }
 
 function onClear(): void {
-    if (isClientSearch.value) {
+    if (isStatic.value) {
         localSearch.value = '';
+        localSort.value = { key: null, direction: null };
+        localPage.value = 1;
         return;
     }
 
@@ -194,26 +245,54 @@ function onClear(): void {
 }
 
 function onStatus(status: string | null): void {
+    if (isStatic.value) return;
+
     navigate({ status });
 }
 
 function onCategory(category: string | null): void {
+    if (isStatic.value) return;
+
     navigate({ category });
 }
 
 function onSort(sort: string | null, direction: 'asc' | 'desc' | null): void {
+    if (isStatic.value) {
+        localSort.value = { key: sort, direction };
+        localPage.value = 1;
+        return;
+    }
+
     navigate({ sort, direction });
 }
 
 function onColumnSort(state: SortState): void {
+    if (isStatic.value) {
+        localSort.value = { key: state.key, direction: state.direction };
+        localPage.value = 1;
+        return;
+    }
+
     navigate({ sort: state.key, direction: state.direction });
 }
 
 function onPerPage(perPage: number): void {
+    if (isStatic.value) {
+        localPerPage.value = Number.isFinite(perPage) && perPage > 0 ? Math.floor(perPage) : DEFAULT_LOCAL_PER_PAGE;
+        localPage.value = 1;
+        return;
+    }
+
     navigate({ per_page: perPage });
 }
 
 function onPage(pageNumber: number): void {
+    if (isStatic.value) {
+        const requested = Number.isFinite(pageNumber) ? Math.floor(pageNumber) : 1;
+        localPage.value = Math.min(Math.max(1, requested), localPageState.value.meta.last_page);
+        return;
+    }
+
     navigate({ page: pageNumber });
 }
 
@@ -329,17 +408,18 @@ function reloadAfterAttach(): void {
         </header>
 
         <TableToolbar
-            v-if="!config.static || isClientSearch"
+            :key="config.key"
             :search="isClientSearch ? localSearch : (filters.search ?? '')"
-            :per-page="filters.per_page"
-            :show-per-page="!isClientSearch"
+            :per-page="isStatic ? localPerPage : filters.per_page"
+            :show-search="!isStatic || isClientSearch"
+            :show-per-page="true"
             :placeholder="config.searchPlaceholder"
-            :active-filters="isClientSearch ? clientSearchActive : activeFilters"
+            :active-filters="visibleActiveFilters"
             @search="onSearch"
             @update:per-page="onPerPage"
             @clear="onClear"
         >
-            <template v-if="!isClientSearch">
+            <template v-if="!isStatic">
                 <StatusFilter
                     v-if="statusOptions.length > 0"
                     :statuses="statusOptions"
@@ -359,15 +439,15 @@ function reloadAfterAttach(): void {
                     placeholder="كل التصنيفات"
                     @update:model-value="onCategory"
                 />
-
-                <SortSelect
-                    v-if="config.sortOptions"
-                    :options="config.sortOptions"
-                    :sort="filters.sort"
-                    :direction="filters.direction"
-                    @update:sort="onSort"
-                />
             </template>
+
+            <SortSelect
+                v-if="config.sortOptions"
+                :options="config.sortOptions"
+                :sort="currentSort.key"
+                :direction="currentSort.direction"
+                @update:sort="onSort"
+            />
 
             <ColumnPicker
                 :columns="config.columns"
@@ -389,7 +469,7 @@ function reloadAfterAttach(): void {
             :rows="displayedRows"
             :columns="displayedColumns"
             :selectable="Boolean(config.bulkActions?.length)"
-            :sort="{ key: filters.sort, direction: filters.direction }"
+            :sort="currentSort"
             :empty-title="config.emptyTitle"
             :empty-description="config.emptyDescription"
             :row-clickable="config.rowClickable"
@@ -402,7 +482,7 @@ function reloadAfterAttach(): void {
 
             <template #actions>
                 <button
-                    v-if="activeFilters || clientSearchActive"
+                    v-if="visibleActiveFilters"
                     type="button"
                     class="rounded-xl border border-white/10 px-4 py-2 text-xs font-bold text-zinc-300 transition hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
                     @click="onClear"
@@ -419,7 +499,7 @@ function reloadAfterAttach(): void {
             </template>
         </DataTable>
 
-        <TablePagination v-if="!config.static" :meta="meta" @update:page="onPage" />
+        <TablePagination :meta="displayedMeta" @update:page="onPage" />
     </section>
 
     <AttachTaxonomyModal
