@@ -1,7 +1,5 @@
 <template>
-    <div class="min-h-screen bg-[#0a0a0a] text-[#EDEDEC] font-sans p-6" dir="rtl">
-        <Head title="البحث الشامل" />
-
+    <AppLayout title="البحث الشامل">
         <div class="mx-auto max-w-5xl space-y-6">
             <div class="rounded-2xl border border-white/10 bg-white/5 p-8 backdrop-blur-xl">
                 <h1 class="text-2xl font-bold">البحث الشامل</h1>
@@ -60,12 +58,14 @@
                 اكتب كلمة البحث لعرض النتائج من كل أقسام المكتبة.
             </div>
         </div>
-    </div>
+    </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+
+import AppLayout from '../../layouts/AppLayout.vue';
 
 interface SearchHit {
     id: string;

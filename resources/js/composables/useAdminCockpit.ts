@@ -493,9 +493,17 @@ export interface AdminCockpit {
  * Cockpit state: hash routing, sidebar/accordion state and the sector data
  * resolvers. Pure Vue, no DOM queries and no Inertia dependency.
  */
+const SIDEBAR_STORAGE_KEY = 'adminCockpitSidebarCollapsed';
+
+function storedSidebarCollapsed(): boolean {
+    if (typeof localStorage === 'undefined') return false;
+
+    return localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true';
+}
+
 export function useAdminCockpit(data: CockpitData = {}): AdminCockpit {
     const currentViewKey = ref<ViewKey>('stats');
-    const isSidebarCollapsed = ref(false);
+    const isSidebarCollapsed = ref(storedSidebarCollapsed());
     const isMobileNavOpen = ref(false);
     const collapsedGroups = ref<Record<string, boolean>>({});
 
@@ -525,6 +533,10 @@ export function useAdminCockpit(data: CockpitData = {}): AdminCockpit {
 
         if (window.matchMedia('(min-width: 1024px)').matches) {
             isSidebarCollapsed.value = !isSidebarCollapsed.value;
+
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem(SIDEBAR_STORAGE_KEY, String(isSidebarCollapsed.value));
+            }
         } else {
             isMobileNavOpen.value = !isMobileNavOpen.value;
         }

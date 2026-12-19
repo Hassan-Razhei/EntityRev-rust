@@ -1,7 +1,5 @@
 <template>
-    <div class="min-h-screen bg-[#0a0a0a] text-[#EDEDEC] font-sans p-6" dir="rtl">
-        <Head title="لوحة التحكم" />
-
+    <AppLayout title="لوحة التحكم">
         <div class="mx-auto max-w-3xl space-y-6">
             <div class="rounded-2xl border border-white/10 bg-white/5 p-8 backdrop-blur-xl">
                 <p class="text-sm text-gray-400">مرحباً بك مجدداً</p>
@@ -75,12 +73,14 @@
                 </button>
             </div>
         </div>
-    </div>
+    </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+
+import AppLayout from '../layouts/AppLayout.vue';
 
 interface SharedProps {
     [key: string]: unknown;

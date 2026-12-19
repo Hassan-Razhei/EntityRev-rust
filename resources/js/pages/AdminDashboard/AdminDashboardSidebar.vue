@@ -101,6 +101,8 @@
                         isCollapsed ? 'lg:justify-center' : '',
                     ]"
                     :title="group.label"
+                    :aria-expanded="isGroupOpen(group.id)"
+                    :aria-controls="`cockpit-group-${group.id}`"
                     @click="emit('toggleGroup', group.id)"
                 >
                     <span class="flex items-center gap-2">
@@ -127,6 +129,7 @@
                 </button>
 
                 <div
+                    :id="`cockpit-group-${group.id}`"
                     class="grid transition-all duration-300 ease-out"
                     :class="isGroupOpen(group.id) ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
                 >

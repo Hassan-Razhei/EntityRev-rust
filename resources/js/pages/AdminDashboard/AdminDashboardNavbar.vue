@@ -7,6 +7,9 @@
                 type="button"
                 class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-zinc-400 transition hover:bg-white/10 hover:text-white"
                 :title="isSidebarCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'"
+                :aria-label="isSidebarCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'"
+                :aria-expanded="!isSidebarCollapsed"
+                aria-controls="adminCockpitSidebar"
                 @click="emit('toggleSidebar')"
             >
                 <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -77,6 +80,7 @@
                 type="button"
                 class="group flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-zinc-400 transition hover:bg-white/10 hover:text-white"
                 title="تحديث البيانات"
+                aria-label="تحديث البيانات"
                 @click="emit('refresh')"
             >
                 <svg
@@ -85,6 +89,7 @@
                     stroke="currentColor"
                     stroke-width="2"
                     viewBox="0 0 24 24"
+                    aria-hidden="true"
                 >
                     <path
                         stroke-linecap="round"
@@ -94,12 +99,19 @@
                 </svg>
             </button>
 
+            <ThemeToggle />
+
             <!-- User menu -->
             <div ref="userMenuRef" class="relative">
                 <button
+                    ref="userMenuButtonRef"
                     type="button"
                     class="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] p-0.5 pl-2 transition hover:bg-white/10"
                     title="الملف الشخصي وحساب المستخدم"
+                    :aria-label="`قائمة المستخدم: ${user?.name ?? 'زائر'}`"
+                    aria-haspopup="menu"
+                    :aria-expanded="isUserMenuOpen"
+                    aria-controls="admin-user-menu"
                     @click="isUserMenuOpen = !isUserMenuOpen"
                 >
                     <span class="hidden text-right leading-tight xl:block">
@@ -119,6 +131,8 @@
 
                 <div
                     v-if="isUserMenuOpen"
+                    id="admin-user-menu"
+                    role="menu"
                     class="absolute left-0 top-[calc(100%+8px)] w-60 overflow-hidden rounded-2xl border border-white/10 bg-[#121215] p-2 shadow-2xl shadow-black/60"
                 >
                     <div class="border-b border-white/10 px-3 pb-2.5 pt-1.5">
@@ -135,6 +149,7 @@
 
                     <Link
                         href="/dashboard"
+                        role="menuitem"
                         class="mt-1 flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-zinc-400 transition hover:bg-white/5 hover:text-white"
                         @click="isUserMenuOpen = false"
                     >
@@ -150,6 +165,7 @@
 
                     <button
                         type="button"
+                        role="menuitem"
                         class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-red-400 transition hover:bg-red-500/10 hover:text-red-300"
                         @click="logout"
                     >
@@ -173,6 +189,7 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 import type { ViewKey } from '../../composables/useAdminCockpit';
+import ThemeToggle from '../../layouts/ThemeToggle.vue';
 
 defineProps<{
     currentGroupTitle: string;
@@ -209,6 +226,7 @@ const userInitial = computed(() => user.value?.name?.trim().charAt(0) || '؟');
 const searchTerm = ref('');
 const isUserMenuOpen = ref(false);
 const userMenuRef = ref<HTMLElement | null>(null);
+const userMenuButtonRef = ref<HTMLButtonElement | null>(null);
 
 function submitSearch(): void {
     emit('search', searchTerm.value.trim());
@@ -219,12 +237,30 @@ function logout(): void {
     router.post('/logout');
 }
 
+function closeMenu(): void {
+    isUserMenuOpen.value = false;
+}
+
 function handleDocumentClick(event: MouseEvent): void {
     if (userMenuRef.value && !userMenuRef.value.contains(event.target as Node)) {
-        isUserMenuOpen.value = false;
+        closeMenu();
     }
 }
 
-onMounted(() => document.addEventListener('click', handleDocumentClick));
-onUnmounted(() => document.removeEventListener('click', handleDocumentClick));
+function handleDocumentKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && isUserMenuOpen.value) {
+        closeMenu();
+        userMenuButtonRef.value?.focus();
+    }
+}
+
+onMounted(() => {
+    document.addEventListener('click', handleDocumentClick);
+    document.addEventListener('keydown', handleDocumentKeydown);
+});
+
+onUnmounted(() => {
+    document.removeEventListener('click', handleDocumentClick);
+    document.removeEventListener('keydown', handleDocumentKeydown);
+});
 </script>
