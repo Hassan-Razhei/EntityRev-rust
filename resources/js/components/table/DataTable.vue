@@ -105,7 +105,11 @@ function sortDirectionOf(column: ColumnDef<T>): 'asc' | 'desc' | null {
 
 function onSort(column: ColumnDef<T>, direction: 'asc' | 'desc'): void {
     if (!column.sortKey) return;
-    emit('sort', { key: column.sortKey, direction });
+
+    // A first click follows the column's preferred direction (newest/largest
+    // first for counts, dates and durations); later clicks toggle asc/desc.
+    const nextDirection = sortDirectionOf(column) === null ? (column.sortInitial ?? 'asc') : direction;
+    emit('sort', { key: column.sortKey, direction: nextDirection });
 }
 
 function onCellAction(row: T, action: string): void {

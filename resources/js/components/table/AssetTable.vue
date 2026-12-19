@@ -23,6 +23,7 @@ import {
     type AssetTableConfig,
     type BulkAction,
     type CardConfig,
+    type ClientFilterConfig,
     type ColumnDef,
     type SortState,
     type TableViewMode,
@@ -42,8 +43,10 @@ import {
     DEFAULT_LOCAL_PER_PAGE,
     defaultLocalSearchText,
     filterLocalRows,
+    filterLocalRowsByFields,
     paginateLocalRows,
     sortLocalRows,
+    type ActiveLocalFilter,
 } from './tableLocalRows';
 
 interface TablePageProps {
@@ -101,15 +104,46 @@ const total = computed<number>(() => props.stats[props.config.key] ?? meta.value
 
 const statusOptions = computed<string[]>(() => props.assetStatuses[props.config.key as keyof AssetStatuses] ?? []);
 
-// ─── Client-side search, sort and pagination (static lists) ────────────────
+// ─── Client-side search, filters, sort and pagination (static lists) ───────
 
 const isStatic = computed<boolean>(() => props.config.static === true);
 const isClientSearch = computed<boolean>(() => isStatic.value && props.config.clientSearch === true);
 
+function initialLocalFilters(config: AssetTableConfig<T>): Record<string, string | null> {
+    const initial: Record<string, string | null> = {};
+
+    for (const filter of config.clientFilters ?? []) {
+        initial[filter.key] = filter.default ?? null;
+    }
+
+    return initial;
+}
+
+function clearedLocalFilters(config: AssetTableConfig<T>): Record<string, string | null> {
+    const cleared: Record<string, string | null> = {};
+
+    for (const filter of config.clientFilters ?? []) {
+        cleared[filter.key] = null;
+    }
+
+    return cleared;
+}
+
+function isEmptyFilterValue(value: unknown): boolean {
+    if (value === null || value === undefined) return true;
+    if (typeof value === 'string') return value.trim().length === 0;
+    if (typeof value === 'number') return Number.isNaN(value);
+    return false;
+}
+
 const localSearch = ref('');
 const localPage = ref(1);
 const localPerPage = ref(DEFAULT_LOCAL_PER_PAGE);
-const localSort = ref<SortState>({ key: null, direction: null });
+const localFilters = ref<Record<string, string | null>>(initialLocalFilters(props.config));
+const localSort = ref<{ field: string | null; direction: 'asc' | 'desc' | null }>({
+    field: null,
+    direction: null,
+});
 
 /** The text a client search matches against: the caller's projection or the row's own string/number values. */
 function searchableText(row: T): string {
@@ -124,27 +158,54 @@ const searchedRows = computed<T[]>(() => {
     return filterLocalRows(rows.value, localSearch.value, searchableText);
 });
 
-const localSortField = computed<string | null>(() => {
-    if (!isStatic.value) return null;
+interface LocalFilterSelect {
+    filter: ClientFilterConfig<T>;
+    options: { value: string; label: string }[];
+}
 
-    const { key, direction } = localSort.value;
-    if (!key || !direction) return null;
+const clientFilterSelects = computed<LocalFilterSelect[]>(() =>
+    (props.config.clientFilters ?? []).map((filter) => {
+        const rowsByValue = new Map<string, T>();
 
-    const options = props.config.sortOptions ?? [];
-    const exact = options.find((option) => option.sort === key && option.direction === direction);
-    const option = exact ?? options.find((candidate) => candidate.sort === key);
+        for (const row of rows.value) {
+            const raw = (row as unknown as Record<string, unknown>)[filter.field];
+            if (isEmptyFilterValue(raw)) continue;
 
-    return option?.field ?? null;
+            const value = String(raw);
+            if (!rowsByValue.has(value)) rowsByValue.set(value, row);
+        }
+
+        const options = [...rowsByValue.entries()]
+            .map(([value, row]) => ({
+                value,
+                label: filter.labelFor ? filter.labelFor(value, row) : value,
+            }))
+            .sort(
+                (left, right) => left.label.localeCompare(right.label, 'ar') || left.value.localeCompare(right.value),
+            );
+
+        return { filter, options };
+    }),
+);
+
+const filteredRows = computed<T[]>(() => {
+    if (!isStatic.value) return searchedRows.value;
+
+    const activeFilters: ActiveLocalFilter[] = (props.config.clientFilters ?? []).map((filter) => ({
+        field: filter.field,
+        value: localFilters.value[filter.key] ?? null,
+    }));
+
+    return filterLocalRowsByFields(searchedRows.value, activeFilters);
 });
 
 const sortedRows = computed<T[]>(() => {
-    if (!isStatic.value) return searchedRows.value;
+    if (!isStatic.value) return filteredRows.value;
 
-    const field = localSortField.value;
-    const direction = localSort.value.direction;
-    if (!field || !direction) return searchedRows.value;
+    const { field, direction } = localSort.value;
+    if (!field || !direction) return filteredRows.value;
 
-    return sortLocalRows(searchedRows.value, { field, direction });
+    return sortLocalRows(filteredRows.value, { field, direction });
 });
 
 const localPageState = computed(() => paginateLocalRows(sortedRows.value, localPage.value, localPerPage.value));
@@ -208,9 +269,10 @@ watch(
     () => {
         visibleKeys.value = defaultVisibleKeys(props.config.columns);
         localSearch.value = '';
+        localFilters.value = initialLocalFilters(props.config);
         localPage.value = 1;
         localPerPage.value = DEFAULT_LOCAL_PER_PAGE;
-        localSort.value = { key: null, direction: null };
+        localSort.value = { field: null, direction: null };
         selectedIds.value = [];
         attachRow.value = null;
         viewMode.value = 'table';
@@ -224,6 +286,7 @@ const displayedColumns = computed<ColumnDef<T>[]>(() =>
 
         return {
             ...column,
+            sortKey: isStatic.value ? column.sortField : column.sortKey,
             visible: column.required === true || visibleKeys.value.includes(column.key),
             cellProps: rowActionProps ? { ...column.cellProps, ...rowActionProps } : column.cellProps,
         };
@@ -236,13 +299,40 @@ const activeFilters = computed<boolean>(() =>
 
 const clientSearchActive = computed<boolean>(() => isClientSearch.value && localSearch.value.trim().length > 0);
 
-const localFiltersActive = computed<boolean>(() => clientSearchActive.value || localSort.value.key !== null);
+const activeLocalFilter = computed<boolean>(() =>
+    (props.config.clientFilters ?? []).some((filter) => {
+        const value = localFilters.value[filter.key];
+
+        return typeof value === 'string' && value.trim().length > 0;
+    }),
+);
+
+const localSortActive = computed<boolean>(() => localSort.value.field !== null && localSort.value.direction !== null);
+
+const localFiltersActive = computed<boolean>(
+    () => clientSearchActive.value || activeLocalFilter.value || localSortActive.value,
+);
 
 const visibleActiveFilters = computed<boolean>(() => (isStatic.value ? localFiltersActive.value : activeFilters.value));
 
 const currentSort = computed<SortState>(() =>
-    isStatic.value ? localSort.value : { key: props.filters.sort, direction: props.filters.direction },
+    isStatic.value
+        ? { key: localSort.value.field, direction: localSort.value.direction }
+        : { key: props.filters.sort, direction: props.filters.direction },
 );
+
+const sortSelectState = computed<{ sort: string | null; direction: 'asc' | 'desc' | null }>(() => {
+    if (!isStatic.value) return { sort: props.filters.sort, direction: props.filters.direction };
+
+    const { field, direction } = localSort.value;
+    if (!field || !direction) return { sort: null, direction: null };
+
+    const option = (props.config.sortOptions ?? []).find(
+        (candidate) => candidate.field === field && candidate.direction === direction,
+    );
+
+    return option ? { sort: option.sort, direction: option.direction } : { sort: null, direction: null };
+});
 
 // ─── Query string navigation ───────────────────────────────────────────────
 
@@ -260,12 +350,20 @@ function onSearch(term: string): void {
 function onClear(): void {
     if (isStatic.value) {
         localSearch.value = '';
-        localSort.value = { key: null, direction: null };
+        localFilters.value = clearedLocalFilters(props.config);
+        localSort.value = { field: null, direction: null };
         localPage.value = 1;
         return;
     }
 
     clearFilters();
+}
+
+function onLocalFilter(key: string, value: string | null): void {
+    if (!isStatic.value) return;
+
+    localFilters.value = { ...localFilters.value, [key]: value };
+    localPage.value = 1;
 }
 
 function onStatus(status: string | null): void {
@@ -282,7 +380,19 @@ function onCategory(category: string | null): void {
 
 function onSort(sort: string | null, direction: 'asc' | 'desc' | null): void {
     if (isStatic.value) {
-        localSort.value = { key: sort, direction };
+        if (!sort || !direction) {
+            localSort.value = { field: null, direction: null };
+            localPage.value = 1;
+            return;
+        }
+
+        const option = (props.config.sortOptions ?? []).find(
+            (candidate) => candidate.sort === sort && candidate.direction === direction,
+        );
+
+        localSort.value = option?.field
+            ? { field: option.field, direction: option.direction }
+            : { field: null, direction: null };
         localPage.value = 1;
         return;
     }
@@ -292,7 +402,7 @@ function onSort(sort: string | null, direction: 'asc' | 'desc' | null): void {
 
 function onColumnSort(state: SortState): void {
     if (isStatic.value) {
-        localSort.value = { key: state.key, direction: state.direction };
+        localSort.value = { field: state.key, direction: state.direction };
         localPage.value = 1;
         return;
     }
@@ -446,6 +556,18 @@ function reloadAfterAttach(): void {
             @update:view-mode="onViewMode"
             @clear="onClear"
         >
+            <template v-if="isStatic">
+                <FilterSelect
+                    v-for="select in clientFilterSelects"
+                    :key="select.filter.key"
+                    :label="select.filter.label"
+                    :model-value="localFilters[select.filter.key] ?? null"
+                    :options="select.options"
+                    :placeholder="select.filter.placeholder"
+                    @update:model-value="onLocalFilter(select.filter.key, $event)"
+                />
+            </template>
+
             <template v-if="!isStatic">
                 <StatusFilter
                     v-if="statusOptions.length > 0"
@@ -471,8 +593,8 @@ function reloadAfterAttach(): void {
             <SortSelect
                 v-if="config.sortOptions"
                 :options="config.sortOptions"
-                :sort="currentSort.key"
-                :direction="currentSort.direction"
+                :sort="sortSelectState.sort"
+                :direction="sortSelectState.direction"
                 @update:sort="onSort"
             />
 

@@ -59,7 +59,7 @@ import type {
     RecentUser,
     SystemType,
 } from '../../../composables/useAdminCockpit';
-import { systemConfigs } from '../assets/system';
+import { activityLabel, roleLabel, systemConfigs } from '../assets/system';
 
 defineProps<{
     systemType: SystemType;
@@ -69,20 +69,6 @@ defineProps<{
     recentActivities: RecentActivity[];
     filters: CockpitFilters;
 }>();
-
-const roleLabels: Record<string, string> = {
-    super_admin: 'مشرف عام',
-    system_auditor: 'مدقق نظام',
-    chief_editor: 'رئيس المحررين',
-    editor: 'محرر',
-    transcriber: 'مفرّغ',
-    reviewer: 'مراجع',
-    viewer: 'مشاهد',
-};
-
-function roleLabel(role: string): string {
-    return roleLabels[role] ?? role;
-}
 
 function roleTone(role: string): string {
     switch (role) {
@@ -99,17 +85,6 @@ function roleTone(role: string): string {
         default:
             return 'border-white/10 bg-white/5 text-zinc-400';
     }
-}
-
-const activityLabels: Record<string, string> = {
-    created: 'إنشاء',
-    updated: 'تحديث',
-    deleted: 'حذف',
-    restored: 'استعادة',
-};
-
-function activityLabel(type: string): string {
-    return activityLabels[type] ?? type;
 }
 
 function remainingTone(value: string): string {

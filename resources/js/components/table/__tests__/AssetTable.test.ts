@@ -133,10 +133,71 @@ const staticConfig = {
     clientSearch: true,
     searchText: (row: StaticRow) => `${row.name ?? ''} ${row.count ?? ''}`,
     columns: [
-        { key: 'name', label: 'الاسم', field: 'name', required: true },
-        { key: 'count', label: 'المصنفات', field: 'count', align: 'end' },
+        { key: 'name', label: 'الاسم', field: 'name', required: true, sortField: 'name' },
+        { key: 'count', label: 'المصنفات', field: 'count', align: 'end', sortField: 'count' },
     ],
     sortOptions: staticSortOptions,
+};
+
+interface FilterRow {
+    id: string;
+    title: string;
+    status: string | null;
+    rank: number;
+}
+
+function filterRows(total = 60): FilterRow[] {
+    return Array.from({ length: total }, (_, index) => {
+        const number = index + 1;
+
+        return {
+            id: `filter-row-${number}`,
+            title: `عنوان ${number}`,
+            status: number % 2 === 0 ? 'published' : 'draft',
+            rank: number,
+        };
+    });
+}
+
+const statusLabels: Record<string, string> = { published: 'منشور', draft: 'مسودة' };
+
+const filterConfig = {
+    key: 'static-filters',
+    title: 'قائمة مفلترة',
+    static: true,
+    clientSearch: true,
+    searchText: (row: FilterRow) => `${row.title} ${row.status ?? ''}`,
+    columns: [
+        { key: 'title', label: 'العنوان', field: 'title', required: true, sortField: 'title' },
+        { key: 'status', label: 'الحالة', field: 'status' },
+        { key: 'rank', label: 'الرقم', field: 'rank', align: 'end', sortField: 'rank' },
+    ],
+    clientFilters: [
+        {
+            key: 'status',
+            label: 'الحالة',
+            field: 'status',
+            placeholder: 'كل الحالات',
+            labelFor: (value: string) => statusLabels[value] ?? value,
+        },
+    ],
+    sortOptions: [
+        { label: 'العنوان (أ-ي)', sort: 'العنوان', direction: 'asc', field: 'title' },
+        { label: 'العنوان (ي-أ)', sort: 'العنوان', direction: 'desc', field: 'title' },
+        { label: 'الرقم (الأكبر أولاً)', sort: 'الرقم', direction: 'desc', field: 'rank' },
+    ],
+};
+
+const serverSortConfig = {
+    key: 'books',
+    title: 'الكتب',
+    columns: [
+        { key: 'title', label: 'العنوان', field: 'title', required: true, sortKey: 'أبجدياً' },
+        { key: 'serial', label: 'التسلسل', field: 'serial', mono: true, sortKey: 'الصفحات', sortInitial: 'desc' },
+        { key: 'created', label: 'أضيف في', field: 'created_at_human', sortKey: 'الأحدث', sortInitial: 'desc' },
+        { key: 'status', label: 'الحالة', field: 'status' },
+        { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
+    ],
 };
 
 const otherStaticConfig = {
@@ -219,6 +280,37 @@ function sortSelect(wrapper: ReturnType<typeof mountTable>) {
     expect(label).toBeTruthy();
 
     return label!.find('select');
+}
+
+function filterSelect(wrapper: ReturnType<typeof mountTable>, labelText: string) {
+    const label = wrapper
+        .findAll('label')
+        .find((candidate) => candidate.findAll('span').some((span) => span.text().trim() === labelText));
+    expect(label, `filter ${labelText}`).toBeTruthy();
+
+    return label!.find('select');
+}
+
+function filterOptions(select: ReturnType<typeof filterSelect>) {
+    return select.findAll('option').map((option) => ({
+        value: option.attributes('value') ?? '',
+        label: option.text().trim(),
+    }));
+}
+
+function headerCell(wrapper: ReturnType<typeof mountTable>, label: string) {
+    const cell = wrapper.findAll('thead th').find((candidate) => candidate.text().includes(label));
+    expect(cell, `header ${label}`).toBeTruthy();
+
+    return cell!;
+}
+
+async function clickHeader(wrapper: ReturnType<typeof mountTable>, label: string): Promise<void> {
+    const button = headerCell(wrapper, label).find('button');
+    expect(button.exists(), `sort button ${label}`).toBe(true);
+
+    await button.trigger('click');
+    await nextTick();
 }
 
 async function clickPage(wrapper: ReturnType<typeof mountTable>, page: number): Promise<void> {
@@ -506,6 +598,154 @@ describe('AssetTable static local pagination and sorting', () => {
 
         expect(mock.routerGet).not.toHaveBeenCalled();
     });
+
+    it('sorts from column headers asc then desc without navigating and syncs the sort select', async () => {
+        const wrapper = mountStaticTable(staticRows(30));
+        await nextTick();
+        await clickPage(wrapper, 2);
+        expect(pagerPage(wrapper)).toBe('الصفحة 2 / 2');
+
+        expect(headerCell(wrapper, 'الاسم').attributes('aria-sort')).toBe('none');
+
+        await clickHeader(wrapper, 'الاسم');
+
+        expect(firstCellTexts(wrapper)[0]).toBe('عنصر 01');
+        expect(pagerPage(wrapper)).toBe('الصفحة 1 / 2');
+        expect(headerCell(wrapper, 'الاسم').attributes('aria-sort')).toBe('ascending');
+        expect((sortSelect(wrapper).element as HTMLSelectElement).value).toBe('الاسم:asc');
+        expect(mock.routerGet).not.toHaveBeenCalled();
+
+        await clickHeader(wrapper, 'الاسم');
+
+        expect(firstCellTexts(wrapper)[0]).toBe('عنصر 30');
+        expect(headerCell(wrapper, 'الاسم').attributes('aria-sort')).toBe('descending');
+        expect((sortSelect(wrapper).element as HTMLSelectElement).value).toBe('الاسم:desc');
+        expect(mock.routerGet).not.toHaveBeenCalled();
+    });
+});
+
+describe('AssetTable static local field filters', () => {
+    it('derives filter options from real row values and reveals new unseen values', async () => {
+        const rows: FilterRow[] = [
+            { id: 'filter-1', title: 'أ', status: 'published', rank: 1 },
+            { id: 'filter-2', title: 'ب', status: 'draft', rank: 2 },
+            { id: 'filter-3', title: 'ج', status: null, rank: 3 },
+        ];
+        const wrapper = mountTable({ config: filterConfig, asset: rows });
+        await nextTick();
+
+        const options = filterOptions(filterSelect(wrapper, 'الحالة'));
+        expect(options[0]).toEqual({ value: '', label: 'كل الحالات' });
+        expect(options.slice(1)).toEqual(
+            [
+                { value: 'draft', label: 'مسودة' },
+                { value: 'published', label: 'منشور' },
+            ].sort((left, right) => left.label.localeCompare(right.label, 'ar')),
+        );
+
+        await wrapper.setProps({
+            asset: [...rows, { id: 'filter-4', title: 'د', status: 'archived', rank: 4 }],
+        } as never);
+        await nextTick();
+
+        expect(filterOptions(filterSelect(wrapper, 'الحالة'))).toContainEqual({
+            value: 'archived',
+            label: 'archived',
+        });
+    });
+
+    it('filters rows locally, resets the page and marks the filter as active', async () => {
+        const wrapper = mountTable({ config: filterConfig, asset: filterRows(60) });
+        await nextTick();
+        await clickPage(wrapper, 2);
+        expect(pagerPage(wrapper)).toBe('الصفحة 2 / 3');
+
+        await filterSelect(wrapper, 'الحالة').setValue('published');
+        await nextTick();
+
+        expect((filterSelect(wrapper, 'الحالة').element as HTMLSelectElement).value).toBe('published');
+        expect(pagerPage(wrapper)).toBe('الصفحة 1 / 2');
+        expect(pagerSummary(wrapper)).toBe('عرض 1–25 من 30');
+        expect(bodyRows(wrapper)).toHaveLength(25);
+        expect(firstCellTexts(wrapper)[0]).toBe('عنوان 2');
+        expect(wrapper.findAll('button').some((button) => button.text().trim() === 'مسح الفلاتر')).toBe(true);
+        expect(mock.routerGet).not.toHaveBeenCalled();
+    });
+
+    it('combines field filters with search, sort and local pagination', async () => {
+        const wrapper = mountTable({ config: filterConfig, asset: filterRows(60) });
+        await nextTick();
+
+        await filterSelect(wrapper, 'الحالة').setValue('published');
+        await nextTick();
+        await searchFor(wrapper, 'عنوان 1');
+
+        expect(bodyRows(wrapper)).toHaveLength(5);
+        expect(firstCellTexts(wrapper)).toEqual(['عنوان 10', 'عنوان 12', 'عنوان 14', 'عنوان 16', 'عنوان 18']);
+        expect(pagerSummary(wrapper)).toBe('عرض 1–5 من 5');
+
+        await sortSelect(wrapper).setValue('الرقم:desc');
+        await nextTick();
+
+        expect(firstCellTexts(wrapper)).toEqual(['عنوان 18', 'عنوان 16', 'عنوان 14', 'عنوان 12', 'عنوان 10']);
+        expect(pagerPage(wrapper)).toBe('الصفحة 1 / 1');
+        expect(mock.routerGet).not.toHaveBeenCalled();
+    });
+
+    it('clears local search, field filters, sort and page in static mode', async () => {
+        const wrapper = mountTable({ config: filterConfig, asset: filterRows(60) });
+        await nextTick();
+
+        await filterSelect(wrapper, 'الحالة').setValue('published');
+        await nextTick();
+        await searchFor(wrapper, 'عنوان 1');
+        await sortSelect(wrapper).setValue('الرقم:desc');
+        await nextTick();
+
+        const clear = wrapper.findAll('button').find((button) => button.text().trim() === 'مسح الفلاتر');
+        expect(clear).toBeTruthy();
+        await clear!.trigger('click');
+        await nextTick();
+
+        expect((wrapper.find('input[role="searchbox"]').element as HTMLInputElement).value).toBe('');
+        expect((filterSelect(wrapper, 'الحالة').element as HTMLSelectElement).value).toBe('');
+        expect((sortSelect(wrapper).element as HTMLSelectElement).value).toBe('');
+        expect(bodyRows(wrapper)).toHaveLength(25);
+        expect(pagerSummary(wrapper)).toBe('عرض 1–25 من 60');
+        expect(pagerPage(wrapper)).toBe('الصفحة 1 / 3');
+        expect(firstCellTexts(wrapper)[0]).toBe('عنوان 1');
+        expect(mock.routerGet).not.toHaveBeenCalled();
+    });
+
+    it('resets local field filters when config.key changes', async () => {
+        const wrapper = mountTable({ config: filterConfig, asset: filterRows(60) });
+        await nextTick();
+
+        await filterSelect(wrapper, 'الحالة').setValue('published');
+        await nextTick();
+        expect(firstCellTexts(wrapper)[0]).toBe('عنوان 2');
+
+        await wrapper.setProps({
+            config: { ...filterConfig, key: 'static-filters-other' },
+            asset: filterRows(30),
+        } as never);
+        await nextTick();
+
+        expect((filterSelect(wrapper, 'الحالة').element as HTMLSelectElement).value).toBe('');
+        expect(bodyRows(wrapper)).toHaveLength(25);
+        expect(pagerSummary(wrapper)).toBe('عرض 1–25 من 30');
+        expect(firstCellTexts(wrapper)[0]).toBe('عنوان 1');
+        expect(mock.routerGet).not.toHaveBeenCalled();
+    });
+
+    it('keeps static columns without sortField non-sortable', async () => {
+        const wrapper = mountTable({ config: filterConfig, asset: filterRows(4) });
+        await nextTick();
+
+        expect(headerCell(wrapper, 'الحالة').find('button').exists()).toBe(false);
+        expect(headerCell(wrapper, 'الحالة').attributes('aria-sort')).toBeUndefined();
+        expect(headerCell(wrapper, 'العنوان').find('button').exists()).toBe(true);
+    });
 });
 
 describe('AssetTable server-paginated navigation', () => {
@@ -529,6 +769,54 @@ describe('AssetTable server-paginated navigation', () => {
             { preserveState: true, preserveScroll: true, replace: true },
         );
         expect(mock.routerGet).toHaveBeenCalledTimes(2);
+    });
+
+    it('navigates from sortable headers with the backend label and sortInitial direction', async () => {
+        const wrapper = mountTable({
+            config: serverSortConfig,
+            asset: { data: [{ ...ROW, serial: '1', status: 'published' }], meta: META },
+        });
+        await nextTick();
+
+        expect(headerCell(wrapper, 'الحالة').find('button').exists()).toBe(false);
+        expect(headerCell(wrapper, 'الإجراءات').find('button').exists()).toBe(false);
+
+        await clickHeader(wrapper, 'العنوان');
+        expect(mock.routerGet).toHaveBeenLastCalledWith(
+            `/admin/dashboard?page=1&sort=${encodeURIComponent('أبجدياً')}&direction=asc#books`,
+            {},
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+
+        await wrapper.setProps({ filters: { ...FILTERS, sort: 'أبجدياً', direction: 'asc' } } as never);
+        await nextTick();
+        expect(headerCell(wrapper, 'العنوان').attributes('aria-sort')).toBe('ascending');
+
+        await clickHeader(wrapper, 'العنوان');
+        expect(mock.routerGet).toHaveBeenLastCalledWith(
+            `/admin/dashboard?page=1&sort=${encodeURIComponent('أبجدياً')}&direction=desc#books`,
+            {},
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+
+        await clickHeader(wrapper, 'أضيف في');
+        expect(mock.routerGet).toHaveBeenLastCalledWith(
+            `/admin/dashboard?page=1&sort=${encodeURIComponent('الأحدث')}&direction=desc#books`,
+            {},
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+
+        await clickHeader(wrapper, 'التسلسل');
+        expect(mock.routerGet).toHaveBeenLastCalledWith(
+            `/admin/dashboard?page=1&sort=${encodeURIComponent('الصفحات')}&direction=desc#books`,
+            {},
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+
+        const callsBefore = mock.routerGet.mock.calls.length;
+        await headerCell(wrapper, 'الحالة').trigger('click');
+        await nextTick();
+        expect(mock.routerGet).toHaveBeenCalledTimes(callsBefore);
     });
 });
 

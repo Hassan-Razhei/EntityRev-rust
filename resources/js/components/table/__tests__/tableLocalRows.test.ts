@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { filterLocalRows, paginateLocalRows, sortLocalRows } from '../tableLocalRows';
+import { filterLocalRows, filterLocalRowsByFields, paginateLocalRows, sortLocalRows } from '../tableLocalRows';
 
 interface TestRow {
     id: string;
     name?: string | null;
     count?: number;
+}
+
+interface FilterRow {
+    id: string;
+    status?: string | null;
+    kind?: string | null;
+    active?: boolean;
+    level?: number | null;
 }
 
 const ids = (rows: { id: string }[]): string[] => rows.map((row) => row.id);
@@ -43,6 +51,113 @@ describe('filterLocalRows', () => {
 
         expect(filterLocalRows(rows, 'ثان', (row) => row.name ?? '')).toEqual([rows[1]]);
         expect(filterLocalRows(rows, 'row-1', (row) => row.id)).toEqual([rows[0]]);
+    });
+});
+
+describe('filterLocalRowsByFields', () => {
+    it('matches exact string values and combines multiple filters with AND semantics', () => {
+        const rows: FilterRow[] = [
+            { id: 'row-1', status: 'published', kind: 'book' },
+            { id: 'row-2', status: 'draft', kind: 'book' },
+            { id: 'row-3', status: 'published', kind: 'audio' },
+            { id: 'row-4', status: 'Published ', kind: 'book' },
+        ];
+
+        expect(ids(filterLocalRowsByFields(rows, [{ field: 'status', value: 'published' }]))).toEqual([
+            'row-1',
+            'row-3',
+        ]);
+        expect(
+            ids(
+                filterLocalRowsByFields(rows, [
+                    { field: 'status', value: 'published' },
+                    { field: 'kind', value: 'book' },
+                ]),
+            ),
+        ).toEqual(['row-1']);
+        expect(
+            filterLocalRowsByFields(rows, [
+                { field: 'status', value: 'published' },
+                { field: 'kind', value: 'video' },
+            ]),
+        ).toEqual([]);
+    });
+
+    it('ignores empty, whitespace, null and undefined filters and rows with empty values', () => {
+        const rows: FilterRow[] = [
+            { id: 'row-empty', status: '' },
+            { id: 'row-space', status: '   ' },
+            { id: 'row-null', status: null },
+            { id: 'row-missing' },
+            { id: 'row-live', status: 'draft' },
+        ];
+
+        const noFilters = filterLocalRowsByFields(rows, []);
+        expect(ids(noFilters)).toEqual(['row-empty', 'row-space', 'row-null', 'row-missing', 'row-live']);
+        expect(noFilters).not.toBe(rows);
+
+        expect(
+            ids(
+                filterLocalRowsByFields(rows, [
+                    { field: 'status', value: '' },
+                    { field: 'status', value: '   ' },
+                    { field: 'status', value: null },
+                    { field: 'status', value: undefined },
+                ]),
+            ),
+        ).toEqual(['row-empty', 'row-space', 'row-null', 'row-missing', 'row-live']);
+
+        expect(ids(filterLocalRowsByFields(rows, [{ field: 'status', value: 'draft' }]))).toEqual(['row-live']);
+    });
+
+    it('matches boolean and numeric row values through their stable string form', () => {
+        const rows: FilterRow[] = [
+            { id: 'row-true', active: true, level: 5 },
+            { id: 'row-false', active: false, level: 10 },
+            { id: 'row-none', active: undefined, level: null },
+        ];
+
+        expect(ids(filterLocalRowsByFields(rows, [{ field: 'active', value: 'true' }]))).toEqual(['row-true']);
+        expect(ids(filterLocalRowsByFields(rows, [{ field: 'active', value: 'false' }]))).toEqual(['row-false']);
+        expect(ids(filterLocalRowsByFields(rows, [{ field: 'level', value: '5' }]))).toEqual(['row-true']);
+        expect(ids(filterLocalRowsByFields(rows, [{ field: 'level', value: '10' }]))).toEqual(['row-false']);
+        expect(ids(filterLocalRowsByFields(rows, [{ field: 'level', value: '1' }]))).toEqual([]);
+    });
+
+    it('composes with local search, sorting and pagination in pipeline order', () => {
+        interface PipelineRow {
+            id: string;
+            title: string;
+            category: string;
+            score: number;
+        }
+
+        const rows: PipelineRow[] = Array.from({ length: 40 }, (_, index) => {
+            const number = index + 1;
+
+            return {
+                id: `row-${number}`,
+                title: `مادة ${number}`,
+                category: number % 2 === 0 ? 'علوم' : 'أدب',
+                score: number,
+            };
+        });
+
+        const searched = filterLocalRows(rows, 'مادة 2', (row) => row.title);
+        const filtered = filterLocalRowsByFields(searched, [{ field: 'category', value: 'علوم' }]);
+        const sorted = sortLocalRows(filtered, { field: 'score', direction: 'desc' });
+        const page = paginateLocalRows(sorted, 2, 4);
+
+        expect(sorted.map((row) => row.score)).toEqual([28, 26, 24, 22, 20, 2]);
+        expect(page.rows.map((row) => row.score)).toEqual([20, 2]);
+        expect(page.meta).toEqual({
+            total: 6,
+            per_page: 4,
+            current_page: 2,
+            last_page: 2,
+            from: 5,
+            to: 6,
+        });
     });
 });
 

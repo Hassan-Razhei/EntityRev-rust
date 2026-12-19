@@ -34,6 +34,10 @@ export interface ColumnDef<T> {
     field?: string;
     /** Backend sort label, only when the backend whitelist contains it. */
     sortKey?: string;
+    /** Static lists only: real row field sorted locally when the header is clicked. */
+    sortField?: RowField<T>;
+    /** First-click direction for header sorting (defaults to `'asc'`). */
+    sortInitial?: 'asc' | 'desc';
     /** Horizontal alignment of header and cells. */
     align?: ColumnAlign;
     /** Render as a monospace, LTR value (serial numbers, slugs, ISBN). */
@@ -102,9 +106,9 @@ export interface CardConfig<T extends { id: string }> {
 /** View modes offered by the toolbar when an asset defines cards. */
 export type TableViewMode = 'table' | 'cards';
 
-/** The active sort, mirrored in the `sort`/`direction` query parameters. */
+/** The active sort: a backend label in server mode or a real row field in static mode. */
 export interface SortState {
-    /** Backend sort label (e.g. `الأحدث`); null keeps the backend default. */
+    /** Backend sort label (e.g. `الأحدث`) or, for static lists, the real row field. */
     key: string | null;
     direction: 'asc' | 'desc' | null;
 }
@@ -116,6 +120,27 @@ export interface SortOption {
     direction: 'asc' | 'desc';
     /** Static lists only: the real row field sorted locally for this option. */
     field?: string;
+}
+
+/**
+ * One static-list field filter rendered in the toolbar.
+ *
+ * `field` must be a real row property, and its select options are derived from
+ * the distinct non-empty values of that field in the fetched rows.
+ */
+export interface ClientFilterConfig<T> {
+    /** Stable key identifying this filter in the local state. */
+    key: string;
+    /** Visible label above the select. */
+    label: string;
+    /** Real row field matched exactly against the selected option value. */
+    field: RowField<T>;
+    /** Empty option text that clears the filter. */
+    placeholder: string;
+    /** Optional presentation override for an option value (e.g. role labels). */
+    labelFor?: (value: string, row: T) => string;
+    /** Optional initial selected value (defaults to no filter). */
+    default?: string | null;
 }
 
 /**
@@ -248,6 +273,8 @@ export interface AssetTableConfig<T extends { id: string }> {
     columns: ColumnDef<T>[];
     /** Backend sort labels offered by this asset (its real whitelist). */
     sortOptions?: SortOption[];
+    /** Static lists only: real-field filters rendered locally in the toolbar. */
+    clientFilters?: readonly ClientFilterConfig<T>[];
     /** Real category rows for the category filter. */
     categoryOptions?: { value: string; label: string }[];
     searchPlaceholder?: string;

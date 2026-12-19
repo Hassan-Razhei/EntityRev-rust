@@ -24,6 +24,11 @@ export interface LocalSortSpec {
     direction: 'asc' | 'desc';
 }
 
+export interface ActiveLocalFilter {
+    field: string;
+    value: string | null | undefined;
+}
+
 /** The text a local search matches against: every string/number row value except ids and URLs. */
 export function defaultLocalSearchText<T extends { id: string }>(row: T): string {
     const parts: string[] = [];
@@ -46,6 +51,31 @@ export function filterLocalRows<T extends { id: string }>(
     if (!needle) return [...rows];
 
     return rows.filter((row) => searchText(row).toLowerCase().includes(needle));
+}
+
+/** Keep rows whose value for every active field filter matches exactly (stable String form). */
+export function filterLocalRowsByFields<T extends { id: string }>(
+    rows: readonly T[],
+    activeFilters: readonly ActiveLocalFilter[],
+): T[] {
+    const active = activeFilters.flatMap((filter) => {
+        if (filter.value === null || filter.value === undefined) return [];
+
+        const value = String(filter.value);
+        if (value.trim().length === 0) return [];
+
+        return [{ field: filter.field, value }];
+    });
+
+    if (active.length === 0) return [...rows];
+
+    return rows.filter((row) =>
+        active.every((filter) => {
+            const value = readField(row, filter.field);
+            if (value === null || value === undefined) return false;
+            return String(value) === filter.value;
+        }),
+    );
 }
 
 function readField<T extends { id: string }>(row: T, field: string): unknown {
