@@ -309,6 +309,8 @@ describe('AdminDashboardSidebar', () => {
         wrappers.push(wrapper);
         await nextTick();
 
+        expect(wrapper.find('span.text-\\[\\#ffffff\\]').text()).toBe('E');
+
         const group = wrapper.find('button[title="المكتبة"]');
         expect(group.attributes('aria-expanded')).toBe('true');
         expect(group.attributes('aria-controls')).toBe('cockpit-group-library');

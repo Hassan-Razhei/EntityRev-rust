@@ -19,7 +19,7 @@
                 @click="emit('loadView', 'stats')"
             >
                 <span
-                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 text-sm font-black text-white shadow-lg shadow-purple-500/25"
+                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 text-sm font-black text-[#ffffff] shadow-lg shadow-purple-500/25"
                 >
                     E
                 </span>
