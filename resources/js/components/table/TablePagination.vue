@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import type { PageMeta } from '../../composables/useAdminCockpit';
 
@@ -13,6 +13,15 @@ const lastPage = computed(() => Math.max(1, props.meta.last_page));
 const currentPage = computed(() => Math.min(Math.max(1, props.meta.current_page), lastPage.value));
 const canGoPrevious = computed(() => currentPage.value > 1);
 const canGoNext = computed(() => currentPage.value < lastPage.value);
+const canJump = computed(() => props.meta.total > 0 && lastPage.value > 1);
+
+const jumpInput = ref(String(currentPage.value));
+
+// Navigation (local or server-driven) changes the open page: never leave a
+// previously typed page number behind.
+watch([() => props.meta.current_page, () => props.meta.last_page], () => {
+    jumpInput.value = String(currentPage.value);
+});
 
 /** First page, the current page ± 1 and the last page, with gaps between. */
 const pageItems = computed<PageItem[]>(() => {
@@ -36,6 +45,30 @@ const pageItems = computed<PageItem[]>(() => {
 function goToPage(page: number): void {
     if (page < 1 || page > lastPage.value || page === currentPage.value) return;
     emit('update:page', page);
+}
+
+function parseJumpPage(raw: string): number | null {
+    const trimmed = raw.trim();
+    if (!/^[+-]?\d+$/.test(trimmed)) return null;
+
+    const page = Number(trimmed);
+
+    return Number.isFinite(page) ? page : null;
+}
+
+function onJumpInput(event: Event): void {
+    jumpInput.value = (event.target as HTMLInputElement).value;
+}
+
+function submitJump(): void {
+    if (!canJump.value) return;
+
+    const parsed = parseJumpPage(jumpInput.value);
+    if (parsed === null) return;
+
+    const target = Math.min(Math.max(1, parsed), lastPage.value);
+    jumpInput.value = String(target);
+    goToPage(target);
 }
 </script>
 
@@ -91,6 +124,31 @@ function goToPage(page: number): void {
             >
                 التالي
             </button>
+
+            <div v-if="canJump" class="flex items-center gap-1.5 border-s border-white/10 ps-2.5">
+                <label class="flex items-center gap-1.5">
+                    <span>الانتقال إلى صفحة</span>
+                    <input
+                        :value="jumpInput"
+                        type="number"
+                        min="1"
+                        :max="lastPage"
+                        step="1"
+                        inputmode="numeric"
+                        aria-label="الانتقال إلى صفحة"
+                        class="w-14 rounded-lg border border-white/10 bg-[var(--cockpit-surface)] px-2 py-1.5 text-center text-[11px] font-bold tabular-nums text-zinc-200 transition placeholder:text-zinc-600 focus:border-emerald-500/40 focus-visible:ring-2 focus-visible:ring-emerald-500/30 focus-visible:outline-none"
+                        @input="onJumpInput"
+                        @keydown.enter.prevent="submitJump"
+                    />
+                </label>
+                <button
+                    type="button"
+                    class="rounded-lg border border-white/10 px-2.5 py-1.5 text-zinc-400 transition hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
+                    @click="submitJump"
+                >
+                    انتقال
+                </button>
+            </div>
         </div>
     </nav>
 </template>
