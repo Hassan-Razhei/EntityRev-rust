@@ -56,6 +56,8 @@
                     :status-meta="statusMeta"
                     :asset-statuses="assetStatuses"
                     :categories="categories"
+                    :collections="collections"
+                    :series="series"
                     :create-url="`/${currentViewKey}/create`"
                     :filters="filters"
                 />

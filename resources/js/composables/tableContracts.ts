@@ -105,6 +105,43 @@ export function filterStateFrom(filters: CockpitFilters): FilterState {
     };
 }
 
+/** The content-entity kinds the attach endpoints accept. */
+export type AttachEntityType = 'book' | 'manuscript' | 'audio' | 'video';
+
+/** The taxonomy lists a content entity can be attached to. */
+export type AttachTargetType = 'collection' | 'series';
+
+/** One real destination offered by the attach modal. */
+export interface AttachTargetOption {
+    id: string;
+    name: string;
+}
+
+/** Real destination options grouped by taxonomy kind. */
+export interface AttachTargets {
+    collections: AttachTargetOption[];
+    series: AttachTargetOption[];
+}
+
+/**
+ * One row-level action offered by the shared actions cell.
+ *
+ * `ability` mirrors the `auth.user.can` map so the UI never offers what the
+ * server would refuse; `visible` can narrow the action to specific rows.
+ */
+export interface RowAction<T = { id: string }> {
+    /** Stable action key emitted through `row-action` (e.g. `attach`). */
+    key: string;
+    /** Accessible label and button title. */
+    label: string;
+    /** Compact glyph rendered inside the action button. */
+    icon?: string;
+    /** Ability from `auth.user.can` required to render the action. */
+    ability?: string;
+    /** Optional per-row visibility predicate. */
+    visible?: (row: T) => boolean;
+}
+
 /**
  * One bulk action offered above the table.
  *
@@ -159,6 +196,12 @@ export interface AssetTableConfig<T extends { id: string }> {
     emptyTitle?: string;
     emptyDescription?: string;
     rowClickable?: boolean;
+    /** Row actions rendered by the shared actions cell (ability-gated in the cell). */
+    rowActions?: RowAction<T>[];
+    /** Entity kind posted by the attach row action (`book`, `manuscript`, `audio`, `video`). */
+    attachEntityType?: AttachEntityType;
+    /** Real collection/series destinations offered by the attach modal. */
+    attachTargets?: AttachTargets;
     /** Extra handler for custom cell actions. */
     onRowAction?: (action: string, row: T) => void;
 }

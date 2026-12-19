@@ -232,28 +232,108 @@ async fn a_curator_can_attach_entities_to_a_collection(app: Application) -> lara
     let user = User::factory().with_role(UserRole::Cataloger).create().await?;
     let collection = Collection::factory().create().await?;
     let book = Book::factory().create().await?;
+    let collection_id = collection.id.to_string();
     let book_id = book.id.to_string();
 
     app.post(format!("/collections/{}/entities", collection.id))
         .acting_as(&user)
-        .form([("entity_type", "book"), ("entity_id", book_id.as_str())])
+        .json(json!({ "entity_type": "book", "entity_id": book_id.as_str() }))
         .await
-        .assert_redirect_to(format!("/collections/{}", collection.id));
+        .assert_ok()
+        .assert_json(json!({
+            "success": true,
+            "collection_id": collection_id.as_str(),
+            "entity_id": book_id.as_str(),
+            "message": "تمت إضافة العنصر إلى المجموعة بنجاح",
+        }));
 
     let attached = collection.books().joined().get().await?;
     assert_eq!(attached.len(), 1);
     assert_eq!(attached[0].id, book.id);
     assert_eq!(attached[0].join.order_column, 1);
+    assert_eq!(Collection::find_or_fail(collection.id).await?.items_count, 1);
 
     // Attaching the same entity again is a no-op rather than a duplicate-key error.
     app.post(format!("/collections/{}/entities", collection.id))
         .acting_as(&user)
-        .form([("entity_type", "book"), ("entity_id", book_id.as_str())])
+        .json(json!({ "entity_type": "book", "entity_id": book_id.as_str() }))
         .await
-        .assert_redirect_to(format!("/collections/{}", collection.id));
+        .assert_ok()
+        .assert_json(json!({
+            "success": true,
+            "collection_id": collection_id.as_str(),
+            "entity_id": book_id.as_str(),
+            "message": "العنصر مضاف إلى المجموعة مسبقاً.",
+        }));
     assert_eq!(collection.books().get().await?.len(), 1);
-
     assert_eq!(Collection::find_or_fail(collection.id).await?.items_count, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_researcher_cannot_attach_entities_to_a_collection(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Researcher).create().await?;
+    let collection = Collection::factory().create().await?;
+    let book = Book::factory().create().await?;
+    let book_id = book.id.to_string();
+
+    app.post(format!("/collections/{}/entities", collection.id))
+        .acting_as(&user)
+        .json(json!({ "entity_type": "book", "entity_id": book_id.as_str() }))
+        .await
+        .assert_forbidden();
+
+    assert_eq!(collection.books().get().await?.len(), 0);
+    assert_eq!(Collection::find_or_fail(collection.id).await?.items_count, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn attaching_an_unknown_entity_to_a_collection_is_rejected(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let collection = Collection::factory().create().await?;
+    let book = Book::factory().create().await?;
+    let book_id = book.id.to_string();
+    let ghost = laravel::str::Uuid::from_u128(1).to_string();
+    let mut hidden = Book::factory().create().await?;
+    let hidden_id = hidden.id.to_string();
+    update!(hidden {
+        deleted_at: laravel::now()
+    })
+    .await?;
+
+    app.post(format!("/collections/{}/entities", collection.id))
+        .acting_as(&user)
+        .json(json!({ "entity_type": "book", "entity_id": ghost.as_str() }))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["entity_id"]);
+
+    app.post(format!("/collections/{}/entities", collection.id))
+        .acting_as(&user)
+        .json(json!({ "entity_type": "book", "entity_id": hidden_id.as_str() }))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["entity_id"]);
+
+    app.post(format!("/collections/{}/entities", collection.id))
+        .acting_as(&user)
+        .json(json!({ "entity_type": "book" }))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["entity_id"]);
+
+    app.post(format!("/collections/{}/entities", collection.id))
+        .acting_as(&user)
+        .json(json!({ "entity_type": "scroll", "entity_id": book_id.as_str() }))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["entity_type"]);
+
+    assert_eq!(collection.books().get().await?.len(), 0);
+    assert_eq!(Collection::find_or_fail(collection.id).await?.items_count, 0);
 
     Ok(())
 }

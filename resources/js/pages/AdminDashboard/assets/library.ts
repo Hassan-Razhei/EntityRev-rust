@@ -1,4 +1,4 @@
-import type { AssetTableConfig, SortOption } from '../../../composables/tableContracts';
+import type { AssetTableConfig, RowAction, SortOption } from '../../../composables/tableContracts';
 import type { AudioRow, BookRow, ManuscriptRow, VideoRow } from '../../../composables/useAdminCockpit';
 
 // ─── Library sector ───────────────────────────────────────────────────────
@@ -9,6 +9,13 @@ import type { AudioRow, BookRow, ManuscriptRow, VideoRow } from '../../../compos
 const newestFirst: SortOption = { label: 'الأحدث', sort: 'الأحدث', direction: 'desc' };
 const oldestFirst: SortOption = { label: 'الأقدم', sort: 'الأقدم', direction: 'asc' };
 const alphabetical: SortOption = { label: 'أبجدياً', sort: 'أبجدياً', direction: 'asc' };
+
+const attachAction: RowAction = {
+    key: 'attach',
+    label: 'ضم إلى مجموعة أو سلسلة',
+    icon: '📦',
+    ability: 'curate_metadata',
+};
 
 const books: AssetTableConfig<BookRow> = {
     key: 'books',
@@ -29,6 +36,8 @@ const books: AssetTableConfig<BookRow> = {
     searchPlaceholder: 'ابحث بالعنوان أو المؤلف أو ISBN…',
     emptyTitle: 'لا توجد كتب بعد',
     emptyDescription: 'أضف أول كتاب إلى المكتبة ليظهر هنا.',
+    rowActions: [attachAction],
+    attachEntityType: 'book',
 };
 
 const manuscripts: AssetTableConfig<ManuscriptRow> = {
@@ -52,6 +61,8 @@ const manuscripts: AssetTableConfig<ManuscriptRow> = {
     searchPlaceholder: 'ابحث بالعنوان أو الناسخ أو الرقم المفهرس…',
     emptyTitle: 'لا توجد مخطوطات بعد',
     emptyDescription: 'أضف أول مخطوطة إلى الخزانة ليظهر هنا.',
+    rowActions: [attachAction],
+    attachEntityType: 'manuscript',
 };
 
 const audios: AssetTableConfig<AudioRow> = {
@@ -75,6 +86,8 @@ const audios: AssetTableConfig<AudioRow> = {
     searchPlaceholder: 'ابحث بالعنوان أو الرمز…',
     emptyTitle: 'لا توجد تسجيلات صوتية بعد',
     emptyDescription: 'أضف أول تسجيل صوتي إلى المكتبة ليظهر هنا.',
+    rowActions: [attachAction],
+    attachEntityType: 'audio',
 };
 
 const videos: AssetTableConfig<VideoRow> = {
@@ -97,6 +110,8 @@ const videos: AssetTableConfig<VideoRow> = {
     searchPlaceholder: 'ابحث بالعنوان أو الرمز…',
     emptyTitle: 'لا توجد تسجيلات مرئية بعد',
     emptyDescription: 'أضف أول تسجيل مرئي إلى المكتبة ليظهر هنا.',
+    rowActions: [attachAction],
+    attachEntityType: 'video',
 };
 
 export const libraryConfigs = { books, manuscripts, audios, videos };

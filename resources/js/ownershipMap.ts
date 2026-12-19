@@ -42,6 +42,7 @@ export const MODULE_OWNERSHIP: Readonly<Record<string, ModuleOwner>> = {
     'composables/rafCoalesce.ts': 'shared',
     'composables/store.ts': 'shared',
     'composables/useBulkSelection.ts': 'shared',
+    'composables/useHttp.ts': 'shared',
     'ownershipMap.ts': 'shared',
 
     // studio
@@ -156,6 +157,7 @@ export const MODULE_OWNERSHIP: Readonly<Record<string, ModuleOwner>> = {
 
     // table
     'components/table/AssetTable.vue': 'table',
+    'components/table/AttachTaxonomyModal.vue': 'table',
     'components/table/BulkActions.vue': 'table',
     'components/table/ColumnPicker.vue': 'table',
     'components/table/DataTable.vue': 'table',

@@ -53,13 +53,15 @@ import {
     type CategoryRow,
     type CockpitFilters,
     type CockpitStats,
+    type CollectionRow,
     type LibraryRow,
     type LibraryType,
     type ManuscriptRow,
+    type SeriesRow,
     type StatusMeta,
     type VideoRow,
 } from '../../../composables/useAdminCockpit';
-import type { AssetTableConfig } from '../../../composables/tableContracts';
+import type { AssetTableConfig, AttachTargets } from '../../../composables/tableContracts';
 import AssetTable from '../../../components/table/AssetTable.vue';
 import { libraryConfigs } from '../assets/library';
 
@@ -70,6 +72,8 @@ const props = defineProps<{
     statusMeta: StatusMeta;
     assetStatuses: AssetStatuses;
     categories: CategoryRow[];
+    collections: CollectionRow[];
+    series: SeriesRow[];
     createUrl: string;
     filters: CockpitFilters;
 }>();
@@ -86,8 +90,18 @@ const categoryOptions = computed(() =>
     })),
 );
 
+const attachTargets = computed<AttachTargets>(() => ({
+    collections: props.collections.map((collection) => ({ id: collection.id, name: collection.name })),
+    series: props.series.map((series) => ({ id: series.id, name: series.title })),
+}));
+
 function withRuntime<T extends { id: string }>(config: AssetTableConfig<T>): AssetTableConfig<T> {
-    return { ...config, createUrl: props.createUrl, categoryOptions: categoryOptions.value };
+    return {
+        ...config,
+        createUrl: props.createUrl,
+        categoryOptions: categoryOptions.value,
+        attachTargets: attachTargets.value,
+    };
 }
 
 const booksTableConfig = computed(() => withRuntime(libraryConfigs.books));

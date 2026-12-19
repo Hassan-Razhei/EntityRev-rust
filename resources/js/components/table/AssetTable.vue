@@ -25,6 +25,7 @@ import {
     type SortState,
 } from '../../composables/tableContracts';
 import { useTableQuery } from '../../composables/useTableQuery';
+import AttachTaxonomyModal from './AttachTaxonomyModal.vue';
 import BulkActions from './BulkActions.vue';
 import ColumnPicker from './ColumnPicker.vue';
 import DataTable from './DataTable.vue';
@@ -123,6 +124,7 @@ const displayedRows = computed<T[]>(() => {
 // ─── Local UI state ────────────────────────────────────────────────────────
 
 const selectedIds = ref<string[]>([]);
+const attachRow = ref<T | null>(null);
 
 // A new page, filter or local search means a new id set: stale selections never survive it.
 watch(
@@ -145,14 +147,23 @@ watch(
         visibleKeys.value = defaultVisibleKeys(props.config.columns);
         localSearch.value = '';
         selectedIds.value = [];
+        attachRow.value = null;
     },
 );
 
 const displayedColumns = computed<ColumnDef<T>[]>(() =>
-    props.config.columns.map((column) => ({
-        ...column,
-        visible: column.required === true || visibleKeys.value.includes(column.key),
-    })),
+    props.config.columns.map((column) => {
+        const rowActionProps =
+            column.cell === 'actions' && props.config.rowActions?.length
+                ? { rowActions: props.config.rowActions }
+                : undefined;
+
+        return {
+            ...column,
+            visible: column.required === true || visibleKeys.value.includes(column.key),
+            cellProps: rowActionProps ? { ...column.cellProps, ...rowActionProps } : column.cellProps,
+        };
+    }),
 );
 
 const activeFilters = computed<boolean>(() =>
@@ -245,8 +256,31 @@ function onBulkExecute(action: BulkAction<T>): void {
     router.post(action.endpoint, { ids: selectedIds.value }, options);
 }
 
+// ─── Attach modal ──────────────────────────────────────────────────────────
+
+const attachModal = computed(() => {
+    const row = attachRow.value;
+    const entityType = props.config.attachEntityType;
+    if (!row || !entityType) return null;
+
+    return {
+        row,
+        entityType,
+        collections: props.config.attachTargets?.collections ?? [],
+        series: props.config.attachTargets?.series ?? [],
+    };
+});
+
 function onRowAction(payload: { action: string; row: T }): void {
+    if (payload.action === 'attach' && props.config.attachEntityType) {
+        attachRow.value = payload.row;
+    }
+
     props.config.onRowAction?.(payload.action, payload.row);
+}
+
+function reloadAfterAttach(): void {
+    router.reload();
 }
 </script>
 
@@ -387,4 +421,15 @@ function onRowAction(payload: { action: string; row: T }): void {
 
         <TablePagination v-if="!config.static" :meta="meta" @update:page="onPage" />
     </section>
+
+    <AttachTaxonomyModal
+        v-if="attachModal"
+        :open="true"
+        :row="attachModal.row"
+        :entity-type="attachModal.entityType"
+        :collections="attachModal.collections"
+        :series="attachModal.series"
+        @close="attachRow = null"
+        @attached="reloadAfterAttach"
+    />
 </template>

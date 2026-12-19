@@ -285,40 +285,79 @@ async fn a_curator_can_attach_entities_to_a_series(app: Application) -> laravel:
     let series = Series::factory().create().await?;
     let book = Book::factory().create().await?;
     let audio = Audio::factory().create().await?;
+    let series_id = series.id.to_string();
     let book_id = book.id.to_string();
     let audio_id = audio.id.to_string();
 
     app.post(format!("/series/{}/entities", series.id))
         .acting_as(&user)
-        .form([
-            ("entity_type", "book"),
-            ("entity_id", book_id.as_str()),
-            ("position", "3"),
-        ])
+        .json(json!({ "entity_type": "book", "entity_id": book_id.as_str(), "position": 3 }))
         .await
-        .assert_redirect_to(format!("/series/{}", series.id));
+        .assert_ok()
+        .assert_json(json!({
+            "success": true,
+            "series_id": series_id.as_str(),
+            "entity_id": book_id.as_str(),
+            "message": "تمت إضافة العنصر إلى السلسلة بنجاح",
+        }));
 
     let attached = series.books().joined().get().await?;
     assert_eq!(attached.len(), 1);
     assert_eq!(attached[0].id, book.id);
     assert_eq!(attached[0].join.position, 3);
+    assert_eq!(Series::find_or_fail(series.id).await?.items_count, 1);
 
     // Attaching the same entity again is a no-op rather than a duplicate-key error.
     app.post(format!("/series/{}/entities", series.id))
         .acting_as(&user)
-        .form([("entity_type", "book"), ("entity_id", book_id.as_str())])
+        .json(json!({ "entity_type": "book", "entity_id": book_id.as_str() }))
         .await
-        .assert_redirect_to(format!("/series/{}", series.id));
+        .assert_ok()
+        .assert_json(json!({
+            "success": true,
+            "series_id": series_id.as_str(),
+            "entity_id": book_id.as_str(),
+            "message": "العنصر مضاف إلى السلسلة مسبقاً.",
+        }));
     assert_eq!(series.books().get().await?.len(), 1);
+    assert_eq!(Series::find_or_fail(series.id).await?.items_count, 1);
+
+    // Without an explicit position, the new item lands at items_count + 1.
+    app.post(format!("/series/{}/entities", series.id))
+        .acting_as(&user)
+        .json(json!({ "entity_type": "audio", "entity_id": audio_id.as_str() }))
+        .await
+        .assert_ok()
+        .assert_json(json!({
+            "success": true,
+            "series_id": series_id.as_str(),
+            "entity_id": audio_id.as_str(),
+            "message": "تمت إضافة العنصر إلى السلسلة بنجاح",
+        }));
+    let audios = series.audios().joined().get().await?;
+    assert_eq!(audios.len(), 1);
+    assert_eq!(audios[0].join.position, 2);
+
+    assert_eq!(Series::find_or_fail(series.id).await?.items_count, 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_researcher_cannot_attach_entities_to_a_series(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Researcher).create().await?;
+    let series = Series::factory().create().await?;
+    let book = Book::factory().create().await?;
+    let book_id = book.id.to_string();
 
     app.post(format!("/series/{}/entities", series.id))
         .acting_as(&user)
-        .form([("entity_type", "audio"), ("entity_id", audio_id.as_str())])
+        .json(json!({ "entity_type": "book", "entity_id": book_id.as_str() }))
         .await
-        .assert_redirect_to(format!("/series/{}", series.id));
-    assert_eq!(series.audios().get().await?.len(), 1);
+        .assert_forbidden();
 
-    assert_eq!(Series::find_or_fail(series.id).await?.items_count, 2);
+    assert_eq!(series.books().get().await?.len(), 0);
+    assert_eq!(Series::find_or_fail(series.id).await?.items_count, 0);
 
     Ok(())
 }
@@ -327,14 +366,46 @@ async fn a_curator_can_attach_entities_to_a_series(app: Application) -> laravel:
 async fn attaching_an_unknown_entity_to_a_series_is_rejected(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Cataloger).create().await?;
     let series = Series::factory().create().await?;
+    let book = Book::factory().create().await?;
+    let book_id = book.id.to_string();
     let ghost = laravel::str::Uuid::from_u128(1).to_string();
+    let mut hidden = Book::factory().create().await?;
+    let hidden_id = hidden.id.to_string();
+    update!(hidden {
+        deleted_at: laravel::now()
+    })
+    .await?;
 
     app.post(format!("/series/{}/entities", series.id))
         .acting_as(&user)
-        .form([("entity_type", "book"), ("entity_id", ghost.as_str())])
+        .json(json!({ "entity_type": "book", "entity_id": ghost.as_str() }))
         .await
-        .assert_redirect()
+        .assert_unprocessable()
         .assert_invalid(&["entity_id"]);
+
+    app.post(format!("/series/{}/entities", series.id))
+        .acting_as(&user)
+        .json(json!({ "entity_type": "book", "entity_id": hidden_id.as_str() }))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["entity_id"]);
+
+    app.post(format!("/series/{}/entities", series.id))
+        .acting_as(&user)
+        .json(json!({ "entity_type": "book" }))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["entity_id"]);
+
+    app.post(format!("/series/{}/entities", series.id))
+        .acting_as(&user)
+        .json(json!({ "entity_type": "scroll", "entity_id": book_id.as_str() }))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["entity_type"]);
+
+    assert_eq!(series.books().get().await?.len(), 0);
+    assert_eq!(Series::find_or_fail(series.id).await?.items_count, 0);
 
     Ok(())
 }

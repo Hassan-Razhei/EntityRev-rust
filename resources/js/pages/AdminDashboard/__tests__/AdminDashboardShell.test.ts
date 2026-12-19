@@ -215,60 +215,43 @@ describe('AdminDashboardNavbar', () => {
     });
 });
 
+function cockpitProps(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+    const emptyPage = {
+        data: [],
+        meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
+    };
+
+    return {
+        stats: {},
+        statusMeta: {},
+        assetStatuses: { books: [], manuscripts: [], audios: [], videos: [] },
+        recentActivities: [],
+        recentUsers: [],
+        books: emptyPage,
+        manuscripts: emptyPage,
+        audios: emptyPage,
+        videos: emptyPage,
+        authors: emptyPage,
+        publishers: emptyPage,
+        deletions: [],
+        categories: [],
+        tags: [],
+        versions: [],
+        studioBooks: [],
+        studioManuscripts: emptyPage,
+        studioAudios: emptyPage,
+        studioVideos: emptyPage,
+        collections: [],
+        series: [],
+        topics: [],
+        ...overrides,
+    };
+}
+
 describe('AdminDashboardIndex', () => {
     it('scopes the cockpit subtree so the light palette can remap its surfaces', async () => {
         const wrapper = mount(AdminDashboardIndex, {
-            props: {
-                stats: {},
-                statusMeta: {},
-                assetStatuses: { books: [], manuscripts: [], audios: [], videos: [] },
-                recentActivities: [],
-                recentUsers: [],
-                books: {
-                    data: [],
-                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
-                },
-                manuscripts: {
-                    data: [],
-                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
-                },
-                audios: {
-                    data: [],
-                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
-                },
-                videos: {
-                    data: [],
-                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
-                },
-                authors: {
-                    data: [],
-                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
-                },
-                publishers: {
-                    data: [],
-                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
-                },
-                deletions: [],
-                categories: [],
-                tags: [],
-                versions: [],
-                studioBooks: [],
-                studioManuscripts: {
-                    data: [],
-                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
-                },
-                studioAudios: {
-                    data: [],
-                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
-                },
-                studioVideos: {
-                    data: [],
-                    meta: { total: 0, per_page: 25, current_page: 1, last_page: 1, from: null, to: null },
-                },
-                collections: [],
-                series: [],
-                topics: [],
-            } as never,
+            props: cockpitProps() as never,
             global: {
                 stubs: {
                     AdminDashboardSidebar: true,
@@ -290,6 +273,58 @@ describe('AdminDashboardIndex', () => {
         const root = wrapper.find('.admin-cockpit');
         expect(root.exists()).toBe(true);
         expect(root.classes()).toContain('bg-[var(--cockpit-bg)]');
+    });
+
+    it('passes the real collections and series destinations into the library view', async () => {
+        const collections = [{ id: 'collection-1', name: 'المجموعة الأولى' }];
+        const series = [{ id: 'series-1', title: 'السلسلة الأولى' }];
+        const LibraryViewStub = {
+            name: 'LibraryView',
+            props: [
+                'libraryType',
+                'items',
+                'stats',
+                'statusMeta',
+                'assetStatuses',
+                'categories',
+                'collections',
+                'series',
+                'createUrl',
+                'filters',
+            ],
+            template: '<div data-test="library-view" />',
+        };
+
+        window.location.hash = '#books';
+        const wrapper = mount(AdminDashboardIndex, {
+            props: cockpitProps({ collections, series }) as never,
+            global: {
+                stubs: {
+                    AdminDashboardSidebar: true,
+                    AdminDashboardNavbar: true,
+                    StatsView: true,
+                    LibraryView: LibraryViewStub,
+                    PeopleView: true,
+                    SystemView: true,
+                    StudioView: true,
+                    TaxonomyView: true,
+                    OpsView: true,
+                    CommandsView: true,
+                },
+            },
+        });
+        wrappers.push(wrapper);
+        await nextTick();
+        await nextTick();
+
+        const library = wrapper.findComponent(LibraryViewStub);
+        expect(library.exists()).toBe(true);
+        expect(library.props('libraryType')).toBe('books');
+        expect(library.props('collections')).toEqual(collections);
+        expect(library.props('series')).toEqual(series);
+
+        wrapper.unmount();
+        window.history.replaceState(null, '', '/superadmin/dashboard');
     });
 });
 

@@ -2,8 +2,8 @@ use laravel::model::{joined, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::validation::{Valid, invalid};
+use serde::Serialize;
 
-use crate::http::handlers::collections;
 use crate::models::{Audio, Book, Collectable, Collection, Manuscript, UserPolicy, Video};
 
 #[laravel::input]
@@ -15,15 +15,27 @@ pub struct AttachEntity {
     pub entity_id: Uuid,
 }
 
-pub async fn store(mut collection: Collection, Valid(input): Valid<AttachEntity>) -> laravel::Result<Redirect> {
+#[derive(Serialize)]
+pub struct AttachResponse {
+    pub success: bool,
+    pub entity_id: Uuid,
+    pub collection_id: Uuid,
+    pub message: &'static str,
+}
+
+pub async fn store(
+    mut collection: Collection,
+    Valid(input): Valid<AttachEntity>,
+) -> laravel::Result<Json<AttachResponse>> {
     super::ensure_visible(&collection)?;
 
+    let entity_id = input.entity_id;
     let order_column = collection.items_count + 1;
 
     let attached = match input.entity_type.as_str() {
         "book" => {
             let Some(book) = Book::query()
-                .filter(Book::is_visible() & Book::id.eq(input.entity_id))
+                .filter(Book::is_visible() & Book::id.eq(entity_id))
                 .first()
                 .await?
             else {
@@ -47,7 +59,7 @@ pub async fn store(mut collection: Collection, Valid(input): Valid<AttachEntity>
         }
         "manuscript" => {
             let Some(manuscript) = Manuscript::query()
-                .filter(Manuscript::is_visible() & Manuscript::id.eq(input.entity_id))
+                .filter(Manuscript::is_visible() & Manuscript::id.eq(entity_id))
                 .first()
                 .await?
             else {
@@ -71,7 +83,7 @@ pub async fn store(mut collection: Collection, Valid(input): Valid<AttachEntity>
         }
         "audio" => {
             let Some(audio) = Audio::query()
-                .filter(Audio::is_visible() & Audio::id.eq(input.entity_id))
+                .filter(Audio::is_visible() & Audio::id.eq(entity_id))
                 .first()
                 .await?
             else {
@@ -95,7 +107,7 @@ pub async fn store(mut collection: Collection, Valid(input): Valid<AttachEntity>
         }
         "video" => {
             let Some(video) = Video::query()
-                .filter(Video::is_visible() & Video::id.eq(input.entity_id))
+                .filter(Video::is_visible() & Video::id.eq(entity_id))
                 .first()
                 .await?
             else {
@@ -120,9 +132,17 @@ pub async fn store(mut collection: Collection, Valid(input): Valid<AttachEntity>
         _ => unreachable!("the entity type is validated against the four supported kinds"),
     };
 
-    if attached {
+    let message = if attached {
         update!(collection { items_count += 1 }).await?;
-    }
+        "تمت إضافة العنصر إلى المجموعة بنجاح"
+    } else {
+        "العنصر مضاف إلى المجموعة مسبقاً."
+    };
 
-    Ok(redirect!(collections::show, &collection).with("status", "تمت إضافة العنصر إلى المجموعة بنجاح"))
+    Ok(Json(AttachResponse {
+        success: true,
+        entity_id,
+        collection_id: collection.id,
+        message,
+    }))
 }
