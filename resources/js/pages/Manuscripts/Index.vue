@@ -140,6 +140,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface StatusOption {
@@ -206,9 +207,16 @@ const reset = () => {
     search();
 };
 
-const destroy = (id: string) => {
-    if (confirm('هل تريد حذف هذه المخطوطة؟')) {
-        router.delete(`/manuscripts/${id}`);
-    }
+const destroy = async (id: string) => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: 'هل تريد حذف هذه المخطوطة؟',
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/manuscripts/${id}`);
 };
 </script>

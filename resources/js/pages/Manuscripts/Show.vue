@@ -128,7 +128,9 @@
                     <dl class="space-y-3 text-sm">
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">اكتمال النسخة</dt>
-                            <dd class="font-bold text-white">{{ completenessLabel(manuscript.completeness_status) }}</dd>
+                            <dd class="font-bold text-white">
+                                {{ completenessLabel(manuscript.completeness_status) }}
+                            </dd>
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">تاريخ النسخ</dt>
@@ -166,7 +168,9 @@
                     <dl class="space-y-3 text-sm">
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">الدار / المكتبة</dt>
-                            <dd class="max-w-[60%] truncate font-bold text-white">{{ manuscript.repository ?? '—' }}</dd>
+                            <dd class="max-w-[60%] truncate font-bold text-white">
+                                {{ manuscript.repository ?? '—' }}
+                            </dd>
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">رقم الرف</dt>
@@ -174,7 +178,9 @@
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">المجموعة</dt>
-                            <dd class="max-w-[60%] truncate font-bold text-white">{{ manuscript.collection_name ?? '—' }}</dd>
+                            <dd class="max-w-[60%] truncate font-bold text-white">
+                                {{ manuscript.collection_name ?? '—' }}
+                            </dd>
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">المدينة / البلد</dt>
@@ -276,11 +282,15 @@
                 <dl class="space-y-3 text-sm">
                     <div class="flex items-center justify-between gap-4">
                         <dt class="text-gray-500">الغلاف</dt>
-                        <dd class="max-w-[60%] truncate font-bold text-white" dir="ltr">{{ manuscript.cover_path ?? '—' }}</dd>
+                        <dd class="max-w-[60%] truncate font-bold text-white" dir="ltr">
+                            {{ manuscript.cover_path ?? '—' }}
+                        </dd>
                     </div>
                     <div class="flex items-center justify-between gap-4">
                         <dt class="text-gray-500">الملف</dt>
-                        <dd class="max-w-[60%] truncate font-bold text-white" dir="ltr">{{ manuscript.file_path ?? '—' }}</dd>
+                        <dd class="max-w-[60%] truncate font-bold text-white" dir="ltr">
+                            {{ manuscript.file_path ?? '—' }}
+                        </dd>
                     </div>
                 </dl>
             </section>
@@ -292,6 +302,7 @@
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface StatusOption {
@@ -392,9 +403,16 @@ const completenessLabel = (value: string) => completenessLabels[value] ?? value;
 
 const formatSerial = (value: number) => `#${String(value).padStart(5, '0')}`;
 
-const destroy = () => {
-    if (confirm(`هل تريد حذف المخطوطة «${props.manuscript.title}»؟`)) {
-        router.delete(`/manuscripts/${props.manuscript.id}`);
-    }
+const destroy = async () => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: `هل تريد حذف المخطوطة «${props.manuscript.title}»؟`,
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/manuscripts/${props.manuscript.id}`);
 };
 </script>

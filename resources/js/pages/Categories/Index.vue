@@ -53,11 +53,7 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5">
-                    <tr
-                        v-for="category in categories.data"
-                        :key="category.id"
-                        class="transition hover:bg-white/5"
-                    >
+                    <tr v-for="category in categories.data" :key="category.id" class="transition hover:bg-white/5">
                         <td class="px-5 py-4 text-center">
                             <input
                                 v-model="selected"
@@ -108,9 +104,7 @@
                         </td>
                     </tr>
                     <tr v-if="categories.data.length === 0">
-                        <td colspan="6" class="px-5 py-12 text-center text-gray-500">
-                            لا توجد تصنيفات مطابقة.
-                        </td>
+                        <td colspan="6" class="px-5 py-12 text-center text-gray-500">لا توجد تصنيفات مطابقة.</td>
                     </tr>
                 </tbody>
             </table>
@@ -144,6 +138,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import { useBulkSelection } from '../../composables/useBulkSelection';
 import AppLayout from '../../layouts/AppLayout.vue';
 
@@ -184,9 +179,16 @@ const term = ref(props.filters.q);
 
 const search = () => router.get('/categories', { q: term.value }, { preserveState: true, replace: true });
 
-const destroy = (id: string) => {
-    if (confirm('هل تريد حذف هذا التصنيف؟')) {
-        router.delete(`/categories/${id}`);
-    }
+const destroy = async (id: string) => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: 'هل تريد حذف هذا التصنيف؟',
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/categories/${id}`);
 };
 </script>

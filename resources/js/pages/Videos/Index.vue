@@ -133,6 +133,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface StatusOption {
@@ -208,9 +209,16 @@ const reset = () => {
     search();
 };
 
-const destroy = (id: string) => {
-    if (confirm('هل تريد حذف هذه المرئية؟')) {
-        router.delete(`/videos/${id}`);
-    }
+const destroy = async (id: string) => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: 'هل تريد حذف هذه المرئية؟',
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/videos/${id}`);
 };
 </script>

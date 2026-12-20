@@ -28,7 +28,9 @@
             <section class="rounded-2xl border border-white/10 bg-white/5 p-8">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-3">
-                        <span class="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/10 text-sm font-black text-emerald-400">
+                        <span
+                            class="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/10 text-sm font-black text-emerald-400"
+                        >
                             {{ comment.user?.name?.slice(0, 1) ?? '؟' }}
                         </span>
                         <div>
@@ -37,7 +39,9 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-2 text-xs font-bold">
-                        <span class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-emerald-400">
+                        <span
+                            class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-emerald-400"
+                        >
                             {{ statusLabel(comment.status) }}
                         </span>
                         <span
@@ -94,6 +98,7 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface CommentRow {
@@ -125,9 +130,16 @@ const statusLabel = (value: string) => labels[value] ?? value;
 
 const formatDate = (value: string) => new Date(value).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' });
 
-const destroy = () => {
-    if (confirm('هل تريد حذف هذا التعليق؟')) {
-        router.delete(`/comments/${props.comment.id}`);
-    }
+const destroy = async () => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: 'هل تريد حذف هذا التعليق؟',
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/comments/${props.comment.id}`);
 };
 </script>

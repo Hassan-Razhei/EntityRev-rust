@@ -68,7 +68,9 @@
                         </td>
                         <td class="px-5 py-4 font-bold text-white">{{ tag.name }}</td>
                         <td class="px-5 py-4">
-                            <span class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400">
+                            <span
+                                class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400"
+                            >
                                 {{ tag.tag_type }}
                             </span>
                         </td>
@@ -135,6 +137,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import { useBulkSelection } from '../../composables/useBulkSelection';
 import AppLayout from '../../layouts/AppLayout.vue';
 
@@ -175,15 +178,18 @@ const term = ref(props.filters.q);
 const tagType = ref(props.filters.tag_type ?? '');
 
 const search = () =>
-    router.get(
-        '/tags',
-        { q: term.value, tag_type: tagType.value },
-        { preserveState: true, replace: true },
-    );
+    router.get('/tags', { q: term.value, tag_type: tagType.value }, { preserveState: true, replace: true });
 
-const destroy = (id: string) => {
-    if (confirm('هل تريد حذف هذا الوسم؟')) {
-        router.delete(`/tags/${id}`);
-    }
+const destroy = async (id: string) => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: 'هل تريد حذف هذا الوسم؟',
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/tags/${id}`);
 };
 </script>

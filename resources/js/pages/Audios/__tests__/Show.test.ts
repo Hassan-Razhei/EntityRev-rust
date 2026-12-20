@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const routerDelete = vi.hoisted(() => vi.fn());
+const confirmMock = vi.hoisted(() => vi.fn());
 const page = vi.hoisted(() => ({
     props: {
         auth: {
@@ -19,6 +20,10 @@ vi.mock('@inertiajs/vue3', () => ({
     },
     usePage: () => page,
     router: { delete: routerDelete },
+}));
+
+vi.mock('../../../composables/confirmDialog', () => ({
+    confirmAction: confirmMock,
 }));
 
 import MediaPlayer from '../../../components/player/MediaPlayer.vue';
@@ -81,6 +86,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     routerDelete.mockReset();
+    confirmMock.mockReset();
     page.props.auth = { user: { can: { access_studio: false } } };
     document.body.innerHTML = '';
 });
@@ -170,24 +176,31 @@ describe('Audios/Show player integration', () => {
     });
 
     it('deletes the audio only after confirmation', async () => {
-        const confirm = vi.fn().mockReturnValue(true);
-        vi.stubGlobal('confirm', confirm);
+        confirmMock.mockResolvedValueOnce(true);
         const wrapper = mountPage();
         const deleteButton = wrapper.findAll('button').find((button) => button.text() === 'حذف')!;
 
         await deleteButton.trigger('click');
+        await flushPromises();
 
-        expect(confirm).toHaveBeenCalledWith('هل تريد حذف التسجيل «Lesson One»؟');
+        expect(confirmMock).toHaveBeenCalledWith({
+            title: 'تأكيد الحذف',
+            message: 'هل تريد حذف التسجيل «Lesson One»؟',
+            confirmLabel: 'حذف',
+            cancelLabel: 'إلغاء',
+        });
         expect(routerDelete).toHaveBeenCalledWith('/audios/audio-1');
     });
 
     it('does not delete when confirmation is refused', async () => {
-        vi.stubGlobal('confirm', vi.fn().mockReturnValue(false));
+        confirmMock.mockResolvedValueOnce(false);
         const wrapper = mountPage();
         const deleteButton = wrapper.findAll('button').find((button) => button.text() === 'حذف')!;
 
         await deleteButton.trigger('click');
+        await flushPromises();
 
+        expect(confirmMock).toHaveBeenCalledTimes(1);
         expect(routerDelete).not.toHaveBeenCalled();
     });
 });

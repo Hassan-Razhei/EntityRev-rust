@@ -74,6 +74,7 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface Shelf {
@@ -95,9 +96,16 @@ interface Shelf {
 
 const props = defineProps<{ shelf: Shelf }>();
 
-const destroy = () => {
-    if (confirm(`هل تريد حذف الرف «${props.shelf.name}»؟`)) {
-        router.delete(`/shelves/${props.shelf.id}`);
-    }
+const destroy = async () => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: `هل تريد حذف الرف «${props.shelf.name}»؟`,
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/shelves/${props.shelf.id}`);
 };
 </script>

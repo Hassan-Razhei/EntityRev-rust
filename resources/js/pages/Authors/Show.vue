@@ -151,6 +151,7 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface Author {
@@ -181,9 +182,16 @@ interface Author {
 
 const props = defineProps<{ author: Author }>();
 
-const destroy = () => {
-    if (confirm(`هل تريد حذف المؤلف «${props.author.full_name}»؟`)) {
-        router.delete(`/authors/${props.author.id}`);
-    }
+const destroy = async () => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: `هل تريد حذف المؤلف «${props.author.full_name}»؟`,
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/authors/${props.author.id}`);
 };
 </script>

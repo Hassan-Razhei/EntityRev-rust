@@ -72,7 +72,9 @@
                         <td class="px-5 py-4 font-black text-emerald-400 uppercase">{{ language.code }}</td>
                         <td class="px-5 py-4 font-bold text-white">{{ language.name_arabic }}</td>
                         <td class="px-5 py-4 text-gray-400">{{ language.name_native }}</td>
-                        <td class="px-5 py-4 text-gray-400">{{ language.direction === 'rtl' ? 'يمين ← يسار' : 'يسار ← يمين' }}</td>
+                        <td class="px-5 py-4 text-gray-400">
+                            {{ language.direction === 'rtl' ? 'يمين ← يسار' : 'يسار ← يمين' }}
+                        </td>
                         <td class="px-5 py-4">
                             <span
                                 class="rounded-full border px-3 py-1 text-xs font-bold"
@@ -144,6 +146,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import { useBulkSelection } from '../../composables/useBulkSelection';
 import AppLayout from '../../layouts/AppLayout.vue';
 
@@ -182,15 +185,18 @@ const term = ref(props.filters.q);
 const direction = ref(props.filters.direction ?? '');
 
 const search = () =>
-    router.get(
-        '/languages',
-        { q: term.value, direction: direction.value },
-        { preserveState: true, replace: true },
-    );
+    router.get('/languages', { q: term.value, direction: direction.value }, { preserveState: true, replace: true });
 
-const destroy = (id: string) => {
-    if (confirm('هل تريد حذف هذه اللغة؟')) {
-        router.delete(`/languages/${id}`);
-    }
+const destroy = async (id: string) => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: 'هل تريد حذف هذه اللغة؟',
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/languages/${id}`);
 };
 </script>

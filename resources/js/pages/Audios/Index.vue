@@ -131,6 +131,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface StatusOption {
@@ -205,9 +206,16 @@ const reset = () => {
     search();
 };
 
-const destroy = (id: string) => {
-    if (confirm('هل تريد حذف هذا التسجيل؟')) {
-        router.delete(`/audios/${id}`);
-    }
+const destroy = async (id: string) => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: 'هل تريد حذف هذا التسجيل؟',
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/audios/${id}`);
 };
 </script>

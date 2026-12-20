@@ -87,7 +87,9 @@
                         class="flex items-center justify-between rounded-xl border border-white/10 bg-black/20 px-5 py-4 transition hover:border-emerald-500/30"
                     >
                         <span class="flex items-center gap-3">
-                            <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-xs font-black text-emerald-400">
+                            <span
+                                class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-xs font-black text-emerald-400"
+                            >
                                 {{ child.icon || child.name.slice(0, 1) }}
                             </span>
                             <span class="font-bold text-white">{{ child.name }}</span>
@@ -104,6 +106,7 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface Category {
@@ -124,9 +127,16 @@ const props = defineProps<{
     children: Category[];
 }>();
 
-const destroy = () => {
-    if (confirm(`هل تريد حذف التصنيف «${props.category.name}»؟`)) {
-        router.delete(`/categories/${props.category.id}`);
-    }
+const destroy = async () => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: `هل تريد حذف التصنيف «${props.category.name}»؟`,
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/categories/${props.category.id}`);
 };
 </script>

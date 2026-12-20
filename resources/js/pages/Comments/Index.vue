@@ -3,7 +3,9 @@
         <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-black text-emerald-400">التعليقات</h1>
-                <p class="mt-1 text-xs font-bold tracking-widest text-gray-500 uppercase">ملاحظات القراء والمراجعين على الكيانات</p>
+                <p class="mt-1 text-xs font-bold tracking-widest text-gray-500 uppercase">
+                    ملاحظات القراء والمراجعين على الكيانات
+                </p>
             </div>
             <Link
                 href="/comments/create"
@@ -40,7 +42,9 @@
             >
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="flex items-center gap-3">
-                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/10 text-xs font-black text-emerald-400">
+                        <span
+                            class="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/10 text-xs font-black text-emerald-400"
+                        >
                             {{ comment.user?.name?.slice(0, 1) ?? '؟' }}
                         </span>
                         <div>
@@ -50,7 +54,9 @@
                     </div>
 
                     <div class="flex items-center gap-2 text-xs font-bold">
-                        <span class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-emerald-400">
+                        <span
+                            class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-emerald-400"
+                        >
                             {{ statusLabel(comment.status) }}
                         </span>
                         <span
@@ -64,7 +70,9 @@
 
                 <p class="mt-4 line-clamp-3 text-sm leading-relaxed text-gray-300">{{ comment.content }}</p>
 
-                <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-4 text-xs">
+                <div
+                    class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-4 text-xs"
+                >
                     <span class="text-gray-500">
                         على: <span class="font-bold text-gray-300">{{ comment.entity?.title ?? 'كيان محذوف' }}</span>
                     </span>
@@ -92,7 +100,10 @@
                 </div>
             </article>
 
-            <p v-if="comments.data.length === 0" class="rounded-2xl border border-white/10 bg-white/5 px-5 py-12 text-center text-gray-500">
+            <p
+                v-if="comments.data.length === 0"
+                class="rounded-2xl border border-white/10 bg-white/5 px-5 py-12 text-center text-gray-500"
+            >
                 لا توجد تعليقات مطابقة.
             </p>
         </div>
@@ -125,6 +136,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface CommentRow {
@@ -169,15 +181,18 @@ const statusLabel = (value: string) => labels[value] ?? value;
 const formatDate = (value: string) => new Date(value).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' });
 
 const search = () =>
-    router.get(
-        '/comments',
-        { q: term.value, status: status.value },
-        { preserveState: true, replace: true },
-    );
+    router.get('/comments', { q: term.value, status: status.value }, { preserveState: true, replace: true });
 
-const destroy = (id: string) => {
-    if (confirm('هل تريد حذف هذا التعليق؟')) {
-        router.delete(`/comments/${id}`);
-    }
+const destroy = async (id: string) => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: 'هل تريد حذف هذا التعليق؟',
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/comments/${id}`);
 };
 </script>

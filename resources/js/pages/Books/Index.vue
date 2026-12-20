@@ -121,6 +121,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface BookRow {
@@ -175,9 +176,16 @@ const term = ref(props.filters.q);
 
 const search = () => router.get('/books', { q: term.value }, { preserveState: true, replace: true });
 
-const destroy = (id: string) => {
-    if (confirm('هل تريد حذف هذا الكتاب؟')) {
-        router.delete(`/books/${id}`);
-    }
+const destroy = async (id: string) => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: 'هل تريد حذف هذا الكتاب؟',
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/books/${id}`);
 };
 </script>

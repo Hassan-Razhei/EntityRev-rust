@@ -28,7 +28,9 @@
             <section class="rounded-2xl border border-white/10 bg-white/5 p-8">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-3">
-                        <span class="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/10 text-sm font-black text-emerald-400">
+                        <span
+                            class="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/10 text-sm font-black text-emerald-400"
+                        >
                             {{ note.user?.name?.slice(0, 1) ?? '؟' }}
                         </span>
                         <div>
@@ -37,8 +39,13 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-2 text-xs font-bold">
-                        <span class="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-gray-300">
-                            <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: colorHex(note.highlight_color) }" />
+                        <span
+                            class="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-gray-300"
+                        >
+                            <span
+                                class="h-2.5 w-2.5 rounded-full"
+                                :style="{ backgroundColor: colorHex(note.highlight_color) }"
+                            />
                             {{ colorLabel(note.highlight_color) }}
                         </span>
                         <span
@@ -81,6 +88,7 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface Note {
@@ -121,9 +129,16 @@ const colorLabel = (value: string) => colorOptions.find((option) => option.value
 
 const formatDate = (value: string) => new Date(value).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' });
 
-const destroy = () => {
-    if (confirm('هل تريد حذف هذه الملاحظة؟')) {
-        router.delete(`/notes/${props.note.id}`);
-    }
+const destroy = async () => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: 'هل تريد حذف هذه الملاحظة؟',
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/notes/${props.note.id}`);
 };
 </script>

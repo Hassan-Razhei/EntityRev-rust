@@ -1,5 +1,5 @@
-use app::models::{Book, Collection, User, UserRole};
-use laravel::model::update;
+use app::models::{Audio, Book, Collectable, Collection, ContentNode, Manuscript, User, UserRole, Video};
+use laravel::model::{joined, update};
 use laravel::testing::prelude::*;
 
 #[laravel::test]
@@ -139,6 +139,97 @@ async fn the_show_page_displays_a_collection(app: Application) -> laravel::Resul
         .assert_inertia()
         .component("Collections/Show")
         .equals("collection.name", "Al-Maktaba");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_show_page_displays_linked_contents_and_attach_options(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let mut collection = Collection::factory().named("Al-Maktaba").create().await?;
+    let book = Book::factory().titled("Al-Shifa").create().await?;
+    let manuscript = Manuscript::factory().titled("Risala").create().await?;
+    let audio = Audio::factory().titled("Lesson").create().await?;
+    let video = Video::factory().titled("Lecture").create().await?;
+    let mut hidden = Book::factory().titled("Hidden").create().await?;
+    ContentNode::factory().create().await?;
+
+    collection
+        .books()
+        .attach((
+            &book,
+            joined!(Collectable {
+                order_column: 1,
+                added_at: laravel::now(),
+            }),
+        ))
+        .await?;
+    collection
+        .manuscripts()
+        .attach((
+            &manuscript,
+            joined!(Collectable {
+                order_column: 2,
+                added_at: laravel::now(),
+            }),
+        ))
+        .await?;
+    collection
+        .audios()
+        .attach((
+            &audio,
+            joined!(Collectable {
+                order_column: 3,
+                added_at: laravel::now(),
+            }),
+        ))
+        .await?;
+    collection
+        .videos()
+        .attach((
+            &video,
+            joined!(Collectable {
+                order_column: 4,
+                added_at: laravel::now(),
+            }),
+        ))
+        .await?;
+    collection
+        .books()
+        .attach((
+            &hidden,
+            joined!(Collectable {
+                order_column: 5,
+                added_at: laravel::now(),
+            }),
+        ))
+        .await?;
+    update!(hidden {
+        deleted_at: laravel::now()
+    })
+    .await?;
+    update!(collection { items_count: 5 }).await?;
+
+    app.get(format!("/collections/{}", collection.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Collections/Show")
+        .equals("collection.name", "Al-Maktaba")
+        .equals("collection.items_count", 5)
+        .has_count("collection.books", 1)
+        .equals("collection.books.0.title", "Al-Shifa")
+        .equals("collection.manuscripts.0.title", "Risala")
+        .equals("collection.audios.0.title", "Lesson")
+        .equals("collection.videos.0.title", "Lecture")
+        .has_count("entities", 4)
+        .equals("entities.0.entity_type", "book")
+        .equals("entities.0.label", "Al-Shifa")
+        .equals("entities.1.entity_type", "manuscript")
+        .equals("entities.2.entity_type", "audio")
+        .equals("entities.3.entity_type", "video")
+        .missing("entities.4");
 
     Ok(())
 }

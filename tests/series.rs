@@ -1,5 +1,5 @@
-use app::models::{Audio, Author, Book, Series, User, UserRole};
-use laravel::model::update;
+use app::models::{Audio, Author, Book, ContentNode, Manuscript, Seriable, Series, User, UserRole, Video};
+use laravel::model::{joined, update};
 use laravel::testing::prelude::*;
 
 #[laravel::test]
@@ -146,6 +146,67 @@ async fn the_show_page_displays_a_series(app: Application) -> laravel::Result<()
         .assert_inertia()
         .component("Series/Show")
         .equals("series.title", "Al-Maktaba");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_show_page_displays_linked_contents_and_attach_options(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let mut series = Series::factory().titled("Al-Maktaba").create().await?;
+    let book = Book::factory().titled("Al-Shifa").create().await?;
+    let manuscript = Manuscript::factory().titled("Risala").create().await?;
+    let audio = Audio::factory().titled("Lesson").create().await?;
+    let video = Video::factory().titled("Lecture").create().await?;
+    let mut hidden = Book::factory().titled("Hidden").create().await?;
+    ContentNode::factory().create().await?;
+
+    series
+        .books()
+        .attach((&book, joined!(Seriable { position: 1 })))
+        .await?;
+    series
+        .manuscripts()
+        .attach((&manuscript, joined!(Seriable { position: 2 })))
+        .await?;
+    series
+        .audios()
+        .attach((&audio, joined!(Seriable { position: 3 })))
+        .await?;
+    series
+        .videos()
+        .attach((&video, joined!(Seriable { position: 4 })))
+        .await?;
+    series
+        .books()
+        .attach((&hidden, joined!(Seriable { position: 5 })))
+        .await?;
+    update!(hidden {
+        deleted_at: laravel::now()
+    })
+    .await?;
+    update!(series { items_count: 5 }).await?;
+
+    app.get(format!("/series/{}", series.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Series/Show")
+        .equals("series.title", "Al-Maktaba")
+        .equals("series.items_count", 5)
+        .has_count("series.books", 1)
+        .equals("series.books.0.title", "Al-Shifa")
+        .equals("series.manuscripts.0.title", "Risala")
+        .equals("series.audios.0.title", "Lesson")
+        .equals("series.videos.0.title", "Lecture")
+        .has_count("entities", 4)
+        .equals("entities.0.entity_type", "book")
+        .equals("entities.0.label", "Al-Shifa")
+        .equals("entities.1.entity_type", "manuscript")
+        .equals("entities.2.entity_type", "audio")
+        .equals("entities.3.entity_type", "video")
+        .missing("entities.4");
 
     Ok(())
 }

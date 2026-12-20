@@ -221,6 +221,7 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 import MediaPlayer from '../../components/player/MediaPlayer.vue';
+import { confirmAction } from '../../composables/confirmDialog';
 import { buildPlayerSource, mediaImageUrl } from '../../composables/playerSource';
 import AppLayout from '../../layouts/AppLayout.vue';
 
@@ -311,9 +312,16 @@ const formatDuration = (milliseconds: number) => {
     return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${minutes}:${pad(seconds)}`;
 };
 
-const destroy = () => {
-    if (confirm(`هل تريد حذف التسجيل «${props.audio.title}»؟`)) {
-        router.delete(`/audios/${props.audio.id}`);
-    }
+const destroy = async () => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: `هل تريد حذف التسجيل «${props.audio.title}»؟`,
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/audios/${props.audio.id}`);
 };
 </script>

@@ -51,6 +51,7 @@ import { router } from '@inertiajs/vue3';
 
 import AssetTable from '../../../components/table/AssetTable.vue';
 import { internalHref } from '../../../components/table/cellRegistry';
+import { confirmAction } from '../../../composables/confirmDialog';
 import type {
     CockpitFilters,
     CockpitStats,
@@ -97,11 +98,18 @@ function remainingTone(value: string): string {
     return 'text-emerald-400';
 }
 
-function restore(row: DeletedRow): void {
+async function restore(row: DeletedRow): Promise<void> {
     const href = internalHref(row.restore_url);
     if (!href) return;
 
-    if (typeof window !== 'undefined' && !window.confirm(`استعادة «${row.title}» من سلة المحذوفات؟`)) return;
+    const confirmed = await confirmAction({
+        title: 'تأكيد الاستعادة',
+        message: `استعادة «${row.title}» من سلة المحذوفات؟`,
+        confirmLabel: 'استعادة',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
 
     router.post(href);
 }

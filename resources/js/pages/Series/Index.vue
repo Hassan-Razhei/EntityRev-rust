@@ -128,6 +128,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import { useBulkSelection } from '../../composables/useBulkSelection';
 import AppLayout from '../../layouts/AppLayout.vue';
 
@@ -166,9 +167,16 @@ const term = ref(props.filters.q);
 
 const search = () => router.get('/series', { q: term.value }, { preserveState: true, replace: true });
 
-const destroy = (id: string) => {
-    if (confirm('هل تريد حذف هذه السلسلة؟')) {
-        router.delete(`/series/${id}`);
-    }
+const destroy = async (id: string) => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: 'هل تريد حذف هذه السلسلة؟',
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/series/${id}`);
 };
 </script>

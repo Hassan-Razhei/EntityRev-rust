@@ -119,8 +119,8 @@ pub struct EntityOption {
     pub label: String,
 }
 
-/// Every visible entity an interaction may point at, grouped by type.
-pub async fn entity_options() -> laravel::Result<Vec<EntityOption>> {
+/// Every visible content entity that can be attached to a series or collection.
+pub async fn content_entity_options() -> laravel::Result<Vec<EntityOption>> {
     let mut options = Vec::new();
 
     for book in Book::query()
@@ -178,6 +178,13 @@ pub async fn entity_options() -> laravel::Result<Vec<EntityOption>> {
             label: video.title,
         });
     }
+
+    Ok(options)
+}
+
+/// Every visible entity an interaction may point at, grouped by type.
+pub async fn entity_options() -> laravel::Result<Vec<EntityOption>> {
+    let mut options = content_entity_options().await?;
 
     for node in ContentNode::query()
         .filter(ContentNode::is_visible())

@@ -84,6 +84,7 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface Topic {
@@ -101,9 +102,16 @@ const props = defineProps<{
     children: { id: string; name: string; slug: string }[];
 }>();
 
-const destroy = () => {
-    if (confirm(`هل تريد حذف الموضوع «${props.topic.name}»؟`)) {
-        router.delete(`/topics/${props.topic.id}`);
-    }
+const destroy = async () => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: `هل تريد حذف الموضوع «${props.topic.name}»؟`,
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/topics/${props.topic.id}`);
 };
 </script>

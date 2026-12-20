@@ -126,6 +126,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import { useBulkSelection } from '../../composables/useBulkSelection';
 import AppLayout from '../../layouts/AppLayout.vue';
 
@@ -163,9 +164,16 @@ const term = ref(props.filters.q);
 
 const search = () => router.get('/topics', { q: term.value }, { preserveState: true, replace: true });
 
-const destroy = (id: string) => {
-    if (confirm('هل تريد حذف هذا الموضوع؟')) {
-        router.delete(`/topics/${id}`);
-    }
+const destroy = async (id: string) => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: 'هل تريد حذف هذا الموضوع؟',
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/topics/${id}`);
 };
 </script>

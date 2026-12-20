@@ -226,6 +226,7 @@ export const MODULE_OWNERSHIP: Readonly<Record<string, ModuleOwner>> = {
     'pages/AdminDashboard/views/TaxonomyView.vue': 'cockpit',
 
     // resources — generic Inertia CRUD, auth, search, dashboard and error pages
+    'components/resources/AttachEntityModal.vue': 'resources',
     'pages/Activities/Index.vue': 'resources',
     'pages/Activities/Show.vue': 'resources',
     'pages/Auth/Login.vue': 'resources',
@@ -439,8 +440,7 @@ export const LEGACY_NAMING_EXCEPTIONS: Readonly<Record<string, string>> = {
         'Single-word shared keyboard utility predating the naming rules; imported widely, kept as legacy.',
     'composables/store.ts':
         'Single-word shared store helper predating the naming rules; imported widely, kept as legacy.',
-    'layouts/navigation.ts':
-        'Single-word layout navigation utility predating the naming rules; kept as legacy.',
+    'layouts/navigation.ts': 'Single-word layout navigation utility predating the naming rules; kept as legacy.',
     'pages/AdminDashboard/assets/library.ts':
         'Cockpit asset descriptor table keyed by its resource folder; legacy lowercase name kept.',
     'pages/AdminDashboard/assets/people.ts':

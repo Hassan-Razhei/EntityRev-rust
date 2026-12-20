@@ -27,20 +27,30 @@
 
             <section class="rounded-2xl border border-white/10 bg-white/5 p-8">
                 <div class="flex items-start gap-5">
-                    <span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-2xl font-black text-emerald-400">
+                    <span
+                        class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-2xl font-black text-emerald-400"
+                    >
                         {{ booker.name.slice(0, 1) }}
                     </span>
                     <div class="min-w-0 flex-1">
                         <h1 class="text-3xl font-black text-white">{{ booker.name }}</h1>
                         <p v-if="booker.full_name" class="mt-1 text-sm text-gray-500">{{ booker.full_name }}</p>
                         <div class="mt-3 flex flex-wrap gap-2">
-                            <span class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400">
+                            <span
+                                class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400"
+                            >
                                 {{ typeLabel(booker.booker_type) }}
                             </span>
-                            <span v-if="booker.country" class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-bold text-gray-300">
+                            <span
+                                v-if="booker.country"
+                                class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-bold text-gray-300"
+                            >
                                 {{ booker.country }}
                             </span>
-                            <span v-if="booker.death_hijri_year" class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-bold text-gray-300">
+                            <span
+                                v-if="booker.death_hijri_year"
+                                class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-bold text-gray-300"
+                            >
                                 توفي {{ booker.death_hijri_year }} هـ
                             </span>
                         </div>
@@ -96,6 +106,7 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface Booker {
@@ -126,9 +137,16 @@ const labels: Record<string, string> = {
 
 const typeLabel = (value: string) => labels[value] ?? value;
 
-const destroy = () => {
-    if (confirm(`هل تريد حذف المساهم «${props.booker.name}»؟`)) {
-        router.delete(`/bookers/${props.booker.id}`);
-    }
+const destroy = async () => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: `هل تريد حذف المساهم «${props.booker.name}»؟`,
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/bookers/${props.booker.id}`);
 };
 </script>

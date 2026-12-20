@@ -8,6 +8,7 @@
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, provide, ref, useSlots, watch, type Slot } from 'vue';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import {
     metaOf,
     rowsOf,
@@ -506,10 +507,18 @@ function confirmationFor(action: BulkAction<T>, selected: T[]): string {
     return `هل تريد تنفيذ «${action.label}» على ${selected.length.toLocaleString()} عنصر محدد؟`;
 }
 
-function onBulkExecute(action: BulkAction<T>): void {
+async function onBulkExecute(action: BulkAction<T>): Promise<void> {
     const selected = selectedRows.value;
     if (selected.length === 0) return;
-    if (!window.confirm(confirmationFor(action, selected))) return;
+
+    const confirmed = await confirmAction({
+        title: action.danger ? 'تأكيد الحذف' : 'تأكيد الإجراء',
+        message: confirmationFor(action, selected),
+        confirmLabel: action.danger ? 'حذف' : 'تأكيد',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
 
     const options = {
         preserveScroll: true,

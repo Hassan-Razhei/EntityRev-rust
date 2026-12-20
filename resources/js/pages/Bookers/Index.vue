@@ -77,13 +77,20 @@
                             <p v-if="booker.full_name" class="text-xs text-gray-500">{{ booker.full_name }}</p>
                         </td>
                         <td class="px-5 py-4">
-                            <span class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400">
+                            <span
+                                class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400"
+                            >
                                 {{ typeLabel(booker.booker_type) }}
                             </span>
                         </td>
                         <td class="px-5 py-4 text-gray-400">{{ booker.country ?? '—' }}</td>
                         <td class="px-5 py-4 text-gray-400">
-                            {{ booker.books_count + booker.manuscripts_count + booker.audios_count + booker.videos_count }}
+                            {{
+                                booker.books_count +
+                                booker.manuscripts_count +
+                                booker.audios_count +
+                                booker.videos_count
+                            }}
                         </td>
                         <td class="px-5 py-4">
                             <div class="flex items-center justify-end gap-2 text-xs font-bold">
@@ -144,6 +151,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import { useBulkSelection } from '../../composables/useBulkSelection';
 import AppLayout from '../../layouts/AppLayout.vue';
 
@@ -194,15 +202,18 @@ const labels: Record<string, string> = {
 const typeLabel = (value: string) => labels[value] ?? value;
 
 const search = () =>
-    router.get(
-        '/bookers',
-        { q: term.value, booker_type: bookerType.value },
-        { preserveState: true, replace: true },
-    );
+    router.get('/bookers', { q: term.value, booker_type: bookerType.value }, { preserveState: true, replace: true });
 
-const destroy = (id: string) => {
-    if (confirm('هل تريد حذف هذا المساهم؟')) {
-        router.delete(`/bookers/${id}`);
-    }
+const destroy = async (id: string) => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: 'هل تريد حذف هذا المساهم؟',
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/bookers/${id}`);
 };
 </script>

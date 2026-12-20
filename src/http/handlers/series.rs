@@ -6,8 +6,8 @@ use laravel::str::Uuid;
 use laravel::validation::{Sometimes, Valid};
 use serde::Serialize;
 
-use crate::http::handlers::options::author_options;
-use crate::models::{Author, Series, User, UserPolicy};
+use crate::http::handlers::options::{author_options, content_entity_options};
+use crate::models::{Audio, Author, Book, Manuscript, Series, User, UserPolicy, Video};
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -68,9 +68,23 @@ pub async fn store(Valid(input): Valid<NewSeries>) -> laravel::Result<Redirect> 
 
 pub async fn show(mut series: Series) -> laravel::Result<Page> {
     ensure_visible(&series)?;
-    series.load(Series::author).await?;
+    series
+        .load((
+            Series::author,
+            Series::books.query(|books| books.filter(Book::is_visible())),
+            Series::manuscripts.query(|manuscripts| manuscripts.filter(Manuscript::is_visible())),
+            Series::audios.query(|audios| audios.filter(Audio::is_visible())),
+            Series::videos.query(|videos| videos.filter(Video::is_visible())),
+        ))
+        .await?;
 
-    Ok(inertia::render("Series/Show", props! { series }))
+    Ok(inertia::render(
+        "Series/Show",
+        props! {
+            series,
+            entities => content_entity_options().await?,
+        },
+    ))
 }
 
 pub async fn edit(user: Authenticated<User>, mut series: Series) -> laravel::Result<Page> {

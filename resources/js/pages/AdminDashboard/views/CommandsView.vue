@@ -113,6 +113,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 
+import { confirmAction } from '../../../composables/confirmDialog';
 import { failureMessage, request, type CommandOutput } from '../../../composables/systemApi';
 
 interface CommandDefinition {
@@ -174,11 +175,15 @@ async function run(): Promise<void> {
     const definition = commands.find((candidate) => candidate.command === selected.value);
     if (!definition) return;
 
-    if (
-        definition.destructive &&
-        !window.confirm(`سيتم تنفيذ «${definition.label}» وقد تُكتب بيانات في قاعدة البيانات. هل تريد المتابعة؟`)
-    ) {
-        return;
+    if (definition.destructive) {
+        const confirmed = await confirmAction({
+            title: 'تأكيد التنفيذ',
+            message: `سيتم تنفيذ «${definition.label}» وقد تُكتب بيانات في قاعدة البيانات. هل تريد المتابعة؟`,
+            confirmLabel: 'تنفيذ',
+            cancelLabel: 'إلغاء',
+        });
+
+        if (!confirmed) return;
     }
 
     running.value = true;

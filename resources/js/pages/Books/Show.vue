@@ -182,6 +182,7 @@
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface Book {
@@ -239,9 +240,16 @@ const statusClasses: Record<string, string> = {
     published: 'border-teal-500/20 bg-teal-500/10 text-teal-400',
 };
 
-const destroy = () => {
-    if (confirm(`هل تريد حذف الكتاب «${props.book.title}»؟`)) {
-        router.delete(`/books/${props.book.id}`);
-    }
+const destroy = async () => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: `هل تريد حذف الكتاب «${props.book.title}»؟`,
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/books/${props.book.id}`);
 };
 </script>

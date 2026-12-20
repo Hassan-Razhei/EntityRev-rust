@@ -3,7 +3,9 @@
         <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-black text-emerald-400">الملاحظات</h1>
-                <p class="mt-1 text-xs font-bold tracking-widest text-gray-500 uppercase">ملاحظات بحثية وتظليلات على النصوص</p>
+                <p class="mt-1 text-xs font-bold tracking-widest text-gray-500 uppercase">
+                    ملاحظات بحثية وتظليلات على النصوص
+                </p>
             </div>
             <Link
                 href="/notes/create"
@@ -39,7 +41,9 @@
             >
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="flex items-center gap-3">
-                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/10 text-xs font-black text-emerald-400">
+                        <span
+                            class="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/10 text-xs font-black text-emerald-400"
+                        >
                             {{ note.user?.name?.slice(0, 1) ?? '؟' }}
                         </span>
                         <div>
@@ -49,8 +53,13 @@
                     </div>
 
                     <div class="flex items-center gap-2 text-xs font-bold">
-                        <span class="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-gray-300">
-                            <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: colorHex(note.highlight_color) }" />
+                        <span
+                            class="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-gray-300"
+                        >
+                            <span
+                                class="h-2.5 w-2.5 rounded-full"
+                                :style="{ backgroundColor: colorHex(note.highlight_color) }"
+                            />
                             {{ colorLabel(note.highlight_color) }}
                         </span>
                         <span
@@ -70,7 +79,9 @@
                     {{ note.highlight_text }}
                 </blockquote>
 
-                <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-4 text-xs">
+                <div
+                    class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-4 text-xs"
+                >
                     <span class="text-gray-500">
                         على: <span class="font-bold text-gray-300">{{ note.entity?.title ?? 'كيان محذوف' }}</span>
                     </span>
@@ -98,7 +109,10 @@
                 </div>
             </article>
 
-            <p v-if="notes.data.length === 0" class="rounded-2xl border border-white/10 bg-white/5 px-5 py-12 text-center text-gray-500">
+            <p
+                v-if="notes.data.length === 0"
+                class="rounded-2xl border border-white/10 bg-white/5 px-5 py-12 text-center text-gray-500"
+            >
                 لا توجد ملاحظات مطابقة.
             </p>
         </div>
@@ -131,6 +145,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface NoteRow {
@@ -188,15 +203,18 @@ const color = ref(props.filters.highlight_color ?? '');
 const formatDate = (value: string) => new Date(value).toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' });
 
 const search = () =>
-    router.get(
-        '/notes',
-        { q: term.value, highlight_color: color.value },
-        { preserveState: true, replace: true },
-    );
+    router.get('/notes', { q: term.value, highlight_color: color.value }, { preserveState: true, replace: true });
 
-const destroy = (id: string) => {
-    if (confirm('هل تريد حذف هذه الملاحظة؟')) {
-        router.delete(`/notes/${id}`);
-    }
+const destroy = async (id: string) => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: 'هل تريد حذف هذه الملاحظة؟',
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/notes/${id}`);
 };
 </script>

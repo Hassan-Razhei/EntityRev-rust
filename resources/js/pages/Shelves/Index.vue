@@ -3,7 +3,9 @@
         <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-black text-emerald-400">الرفوف</h1>
-                <p class="mt-1 text-xs font-bold tracking-widest text-gray-500 uppercase">مواقع حفظ المخطوطات في المكتبات</p>
+                <p class="mt-1 text-xs font-bold tracking-widest text-gray-500 uppercase">
+                    مواقع حفظ المخطوطات في المكتبات
+                </p>
             </div>
             <div class="flex items-center gap-3">
                 <button
@@ -126,6 +128,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import { useBulkSelection } from '../../composables/useBulkSelection';
 import AppLayout from '../../layouts/AppLayout.vue';
 
@@ -164,9 +167,16 @@ const term = ref(props.filters.q);
 
 const search = () => router.get('/shelves', { q: term.value }, { preserveState: true, replace: true });
 
-const destroy = (id: string) => {
-    if (confirm('هل تريد حذف هذا الرف؟')) {
-        router.delete(`/shelves/${id}`);
-    }
+const destroy = async (id: string) => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: 'هل تريد حذف هذا الرف؟',
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/shelves/${id}`);
 };
 </script>

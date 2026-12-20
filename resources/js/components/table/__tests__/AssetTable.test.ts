@@ -7,6 +7,7 @@ const mock = vi.hoisted(() => ({
     routerGet: vi.fn(),
     routerPost: vi.fn(),
     routerReload: vi.fn(),
+    confirmAction: vi.fn(),
     page: {
         url: '/admin/dashboard?page=1#books',
         props: {
@@ -40,6 +41,10 @@ vi.mock('@inertiajs/vue3', async () => {
         },
     };
 });
+
+vi.mock('../../../composables/confirmDialog', () => ({
+    confirmAction: mock.confirmAction,
+}));
 
 import AssetTable from '../AssetTable.vue';
 
@@ -221,6 +226,8 @@ beforeEach(() => {
     mock.routerGet.mockClear();
     mock.routerPost.mockClear();
     mock.routerReload.mockClear();
+    mock.confirmAction.mockReset();
+    mock.confirmAction.mockResolvedValue(true);
     mock.page.props.auth.user.can = { curate_metadata: true, soft_delete: true };
 });
 
@@ -983,14 +990,17 @@ describe('AssetTable cards view mode', () => {
         await switchToView(wrapper, 'بطاقات');
         expect((wrapper.find('input[aria-label="تحديد الصف book-1"]').element as HTMLInputElement).checked).toBe(true);
 
-        vi.stubGlobal(
-            'confirm',
-            vi.fn(() => true),
-        );
         const destroy = wrapper.findAll('button').find((button) => button.text().trim() === 'حذف المحدد');
         expect(destroy).toBeTruthy();
         await destroy!.trigger('click');
+        await flushPromises();
 
+        expect(mock.confirmAction).toHaveBeenCalledWith({
+            title: 'تأكيد الحذف',
+            message: 'هل تريد تنفيذ «حذف المحدد» على 1 عنصر محدد؟',
+            confirmLabel: 'حذف',
+            cancelLabel: 'إلغاء',
+        });
         expect(mock.routerPost).toHaveBeenCalledWith(
             '/books/bulk-destroy',
             { ids: ['book-1'] },

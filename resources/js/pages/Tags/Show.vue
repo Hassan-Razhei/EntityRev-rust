@@ -27,13 +27,17 @@
 
             <section class="rounded-2xl border border-white/10 bg-white/5 p-8">
                 <div class="flex items-start gap-5">
-                    <span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-2xl font-black text-emerald-400">
+                    <span
+                        class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-2xl font-black text-emerald-400"
+                    >
                         #
                     </span>
                     <div class="min-w-0 flex-1">
                         <h1 class="text-3xl font-black text-white">{{ tag.name }}</h1>
                         <p class="mt-1 text-sm text-gray-500">{{ tag.slug }}</p>
-                        <span class="mt-3 inline-block rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400">
+                        <span
+                            class="mt-3 inline-block rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400"
+                        >
                             {{ tag.tag_type }}
                         </span>
                     </div>
@@ -69,6 +73,7 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface Tag {
@@ -85,9 +90,16 @@ interface Tag {
 
 const props = defineProps<{ tag: Tag }>();
 
-const destroy = () => {
-    if (confirm(`هل تريد حذف الوسم «${props.tag.name}»؟`)) {
-        router.delete(`/tags/${props.tag.id}`);
-    }
+const destroy = async () => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: `هل تريد حذف الوسم «${props.tag.name}»؟`,
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/tags/${props.tag.id}`);
 };
 </script>

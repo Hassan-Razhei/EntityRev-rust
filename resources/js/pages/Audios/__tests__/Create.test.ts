@@ -1,0 +1,156 @@
+// @vitest-environment happy-dom
+import { mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+
+const mocks = vi.hoisted(() => ({
+    post: vi.fn(),
+    patch: vi.fn(),
+    forms: [] as Array<{ errors: Record<string, string>; processing: boolean }>,
+}));
+
+vi.mock('@inertiajs/vue3', async () => {
+    const { reactive } = await import('vue');
+
+    interface MockForm {
+        [key: string]: unknown;
+        errors: Record<string, string>;
+        processing: boolean;
+        transform: (callback: (data: Record<string, unknown>) => Record<string, unknown>) => MockForm;
+        post: (url: string) => void;
+        patch: (url: string) => void;
+    }
+
+    const Link = {
+        name: 'Link',
+        props: ['href'],
+        template: '<a :href="href"><slot /></a>',
+    };
+
+    const useForm = (initial: Record<string, unknown>) => {
+        let transformFn = (data: Record<string, unknown>) => data;
+        const form = reactive({ ...initial, errors: {}, processing: false }) as unknown as MockForm;
+        const snapshot = () => {
+            const { errors: _errors, processing: _processing, ...data } = form;
+
+            return data;
+        };
+
+        form.transform = (callback) => {
+            transformFn = callback;
+
+            return form;
+        };
+        form.post = (url: string) => {
+            mocks.post(url, transformFn(snapshot()));
+        };
+        form.patch = (url: string) => {
+            mocks.patch(url, transformFn(snapshot()));
+        };
+
+        mocks.forms.push(form as unknown as { errors: Record<string, string>; processing: boolean });
+
+        return form;
+    };
+
+    return { Link, useForm };
+});
+
+import AudiosCreate from '../Create.vue';
+
+const AppLayoutStub = { name: 'AppLayout', props: ['title'], template: '<div><slot /></div>' };
+const options = {
+    statuses: [{ value: 'draft', label: 'مسودة' }],
+    transcription_statuses: [{ value: 'not_started', label: 'لم يبدأ' }],
+    authors: [{ id: 'author-1', label: 'ابن سينا' }],
+    categories: [
+        { id: 'category-1', label: 'فلسفة' },
+        { id: 'category-2', label: 'طب' },
+    ],
+    books: [{ id: 'book-1', label: 'كتاب الشفاء' }],
+    series: [{ id: 'series-1', label: 'سلسلة التراث' }],
+};
+const wrappers: Array<{ unmount: () => void }> = [];
+
+const mountPage = () => {
+    const wrapper = mount(AudiosCreate, {
+        props: options,
+        global: { stubs: { AppLayout: AppLayoutStub } },
+    });
+    wrappers.push(wrapper);
+
+    return wrapper;
+};
+
+afterEach(() => {
+    while (wrappers.length > 0) wrappers.pop()?.unmount();
+    mocks.post.mockReset();
+    mocks.patch.mockReset();
+    mocks.forms.length = 0;
+    document.body.innerHTML = '';
+});
+
+describe('Audios/Create form', () => {
+    it('submits relation arrays, numeric coercions and null IDs', async () => {
+        const wrapper = mountPage();
+
+        await wrapper.find('#title').setValue('الدرس الأول');
+        await wrapper.find('#series_id').setValue('series-1');
+        await wrapper.find('#episode_number').setValue('4');
+        await wrapper.find('#recording_hijri_year').setValue('');
+        await wrapper.find('#duration_ms').setValue('65000');
+        await wrapper.find('#bitrate').setValue('');
+        await wrapper.find('#sample_rate').setValue('');
+        await wrapper.find('#book_id').setValue('');
+        await wrapper.find('#author_ids').setValue(['author-1']);
+        await wrapper.find('#category_ids').setValue(['category-1', 'category-2']);
+        const checkboxes = wrapper.findAll('input[type="checkbox"]');
+        await checkboxes[0]!.setValue(true);
+        await checkboxes[1]!.setValue(true);
+        await wrapper.find('form').trigger('submit');
+
+        expect(mocks.post).toHaveBeenCalledTimes(1);
+        expect(mocks.patch).not.toHaveBeenCalled();
+        expect(mocks.post).toHaveBeenCalledWith(
+            '/audios',
+            expect.objectContaining({
+                title: 'الدرس الأول',
+                series_id: 'series-1',
+                episode_number: 4,
+                recording_hijri_year: null,
+                duration_ms: 65000,
+                bitrate: null,
+                sample_rate: null,
+                book_id: null,
+                author_ids: ['author-1'],
+                category_ids: ['category-1', 'category-2'],
+                is_featured: true,
+                is_restricted: true,
+            }),
+        );
+    });
+
+    it('submits empty optional values as null and default duration as zero', async () => {
+        const wrapper = mountPage();
+
+        await wrapper.find('#title').setValue('تسجيل');
+        await wrapper.find('#book_id').setValue('book-1');
+        await wrapper.find('#duration_ms').setValue('');
+        await wrapper.find('form').trigger('submit');
+
+        expect(mocks.post).toHaveBeenCalledWith(
+            '/audios',
+            expect.objectContaining({
+                title: 'تسجيل',
+                series_id: null,
+                book_id: 'book-1',
+                episode_number: null,
+                recording_hijri_year: null,
+                duration_ms: 0,
+                bitrate: null,
+                sample_rate: null,
+                author_ids: [],
+                category_ids: [],
+            }),
+        );
+    });
+});

@@ -5,7 +5,8 @@ use laravel::prelude::*;
 use laravel::validation::{Sometimes, Valid};
 use serde::Serialize;
 
-use crate::models::{Collection, User, UserPolicy};
+use crate::http::handlers::options::content_entity_options;
+use crate::models::{Audio, Book, Collection, Manuscript, User, UserPolicy, Video};
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -59,9 +60,23 @@ pub async fn store(user: Authenticated<User>, Valid(input): Valid<NewCollection>
 
 pub async fn show(mut collection: Collection) -> laravel::Result<Page> {
     ensure_visible(&collection)?;
-    collection.load(Collection::user).await?;
+    collection
+        .load((
+            Collection::user,
+            Collection::books.query(|books| books.filter(Book::is_visible())),
+            Collection::manuscripts.query(|manuscripts| manuscripts.filter(Manuscript::is_visible())),
+            Collection::audios.query(|audios| audios.filter(Audio::is_visible())),
+            Collection::videos.query(|videos| videos.filter(Video::is_visible())),
+        ))
+        .await?;
 
-    Ok(inertia::render("Collections/Show", props! { collection }))
+    Ok(inertia::render(
+        "Collections/Show",
+        props! {
+            collection,
+            entities => content_entity_options().await?,
+        },
+    ))
 }
 
 pub async fn edit(user: Authenticated<User>, collection: Collection) -> laravel::Result<Page> {

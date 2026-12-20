@@ -235,6 +235,7 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 import MediaPlayer from '../../components/player/MediaPlayer.vue';
+import { confirmAction } from '../../composables/confirmDialog';
 import { buildPlayerSource, mediaImageUrl } from '../../composables/playerSource';
 import AppLayout from '../../layouts/AppLayout.vue';
 
@@ -330,9 +331,16 @@ const formatDuration = (milliseconds: number) => {
     return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${minutes}:${pad(seconds)}`;
 };
 
-const destroy = () => {
-    if (confirm(`هل تريد حذف المرئية «${props.video.title}»؟`)) {
-        router.delete(`/videos/${props.video.id}`);
-    }
+const destroy = async () => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: `هل تريد حذف المرئية «${props.video.title}»؟`,
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/videos/${props.video.id}`);
 };
 </script>

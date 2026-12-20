@@ -82,6 +82,7 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
 
+import { confirmAction } from '../../composables/confirmDialog';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface Publisher {
@@ -99,9 +100,16 @@ interface Publisher {
 
 const props = defineProps<{ publisher: Publisher }>();
 
-const destroy = () => {
-    if (confirm(`هل تريد حذف دار النشر «${props.publisher.name}»؟`)) {
-        router.delete(`/publishers/${props.publisher.id}`);
-    }
+const destroy = async () => {
+    const confirmed = await confirmAction({
+        title: 'تأكيد الحذف',
+        message: `هل تريد حذف دار النشر «${props.publisher.name}»؟`,
+        confirmLabel: 'حذف',
+        cancelLabel: 'إلغاء',
+    });
+
+    if (!confirmed) return;
+
+    router.delete(`/publishers/${props.publisher.id}`);
 };
 </script>
