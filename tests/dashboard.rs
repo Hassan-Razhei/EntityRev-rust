@@ -1352,3 +1352,211 @@ async fn dashboard_deletions_derive_remaining_days_from_the_retention_window(app
 
     Ok(())
 }
+
+#[laravel::test]
+async fn dashboard_rows_expose_every_database_column_without_secrets(app: Application) -> laravel::Result<()> {
+    use app::models::{Activity, Audio, Category, Collection, Publisher, Series, Tag, Topic, Version, Video};
+
+    let admin = User::factory().super_admin().create().await?;
+
+    let mut book = Book::factory().titled("Db book").create().await?;
+    update!(book {
+        canonical_urn: Some("urn:book:db".to_owned()),
+        subtitle: Some("Subtitle raw".to_owned()),
+        original_title: Some("Original raw".to_owned()),
+        abstract_text: Some("Abstract raw".to_owned()),
+        ddc_number: Some("123.45".to_owned()),
+        metadata: json!({ "page": 12 }),
+        is_featured: true,
+    })
+    .await?;
+
+    let mut manuscript = Manuscript::factory().titled("Db manuscript").create().await?;
+    update!(manuscript {
+        canonical_urn: Some("urn:manuscript:db".to_owned()),
+        width_cm: Some("24.50".parse::<Decimal>().expect("decimal")),
+        height_cm: Some("32".parse::<Decimal>().expect("decimal")),
+        incipit: Some("Incipit raw".to_owned()),
+        physical_condition: Some("جيدة".to_owned()),
+    })
+    .await?;
+
+    let mut audio = Audio::factory().titled("Db audio").create().await?;
+    update!(audio {
+        canonical_urn: Some("urn:audio:db".to_owned()),
+        format: "wav".to_owned(),
+        bitrate: Some(192),
+        sample_rate: Some(48_000),
+        file_size_bytes: 2_097_152,
+    })
+    .await?;
+
+    let mut video = Video::factory().titled("Db video").create().await?;
+    update!(video {
+        canonical_urn: Some("urn:video:db".to_owned()),
+        format: "mkv".to_owned(),
+        resolution: Some("1080p".to_owned()),
+        video_codec: Some("h264".to_owned()),
+        file_size_bytes: 10_485_760,
+    })
+    .await?;
+
+    let mut author = Author::factory().named("Db author").create().await?;
+    update!(author {
+        canonical_urn: Some("urn:author:db".to_owned()),
+        kunya: Some("أبو علي".to_owned()),
+        nisba: Some("البخاري".to_owned()),
+    })
+    .await?;
+
+    let mut publisher = Publisher::factory().named("Db publisher").create().await?;
+    update!(publisher {
+        canonical_urn: Some("urn:publisher:db".to_owned()),
+        country_code: Some("SA".to_owned()),
+        website_url: Some("https://example.test".to_owned()),
+        logo_path: Some("logos/pub.png".to_owned()),
+    })
+    .await?;
+
+    Version::factory()
+        .of_book(&book)
+        .published_by(&publisher)
+        .with_edition(2)
+        .with_format("epub")
+        .with_file_size(4_194_304)
+        .create()
+        .await?;
+
+    let mut category = Category::factory().named("Db category").create().await?;
+    update!(category {
+        description: Some("Category raw".to_owned()),
+        icon: Some("folder".to_owned()),
+        color: Some("#123456".to_owned()),
+    })
+    .await?;
+    let mut tag = Tag::factory().named("Db tag").create().await?;
+    update!(tag {
+        tag_type: "topic".to_owned()
+    })
+    .await?;
+    let mut collection = Collection::factory().named("Db collection").create().await?;
+    update!(collection {
+        slug: Some("db-collection".to_owned()),
+        description: Some("Collection raw".to_owned()),
+        is_public: true,
+        user_id: Some(admin.id),
+    })
+    .await?;
+    let mut series = Series::factory().titled("Db series").create().await?;
+    update!(series {
+        slug: Some("db-series".to_owned()),
+        description: Some("Series raw".to_owned()),
+        order_column: 3,
+    })
+    .await?;
+    let mut topic = Topic::factory().named("Db topic").create().await?;
+    update!(topic {
+        description: Some("Topic raw".to_owned())
+    })
+    .await?;
+
+    Activity::factory()
+        .by(&admin)
+        .on_book(&book)
+        .of_type("created")
+        .described("Db activity")
+        .create()
+        .await?;
+
+    let response = app.get("/superadmin/dashboard").acting_as(&admin).await;
+    let page = response.assert_ok().assert_inertia();
+
+    for (path, table) in [
+        ("books.data.0", "books"),
+        ("manuscripts.data.0", "manuscripts"),
+        ("audios.data.0", "audios"),
+        ("videos.data.0", "videos"),
+        ("authors.data.0", "authors"),
+        ("publishers.data.0", "publishers"),
+        ("versions.0", "versions"),
+        ("collections.0", "collections"),
+        ("series.0", "series"),
+        ("topics.0", "topics"),
+        ("tags.0", "tags"),
+        ("categories.0", "categories"),
+        ("recentUsers.0", "users"),
+        ("recentActivities.0", "activities"),
+        ("studioBooks.0", "books"),
+    ] {
+        let db_map = page
+            .prop(&format!("{path}.db"))
+            .and_then(|value| value.as_object())
+            .unwrap_or_else(|| panic!("`{path}.db` should be an object"));
+        let mut expected: Vec<String> = db::query!(
+            "SELECT column_name FROM information_schema.columns \
+             WHERE table_schema = 'public' AND table_name = {table} ORDER BY ordinal_position"
+        )
+        .select_as::<String>()
+        .await?;
+        if table == "users" {
+            expected.retain(|column| column != "password" && column != "remember_token");
+        }
+        let mut actual: Vec<String> = db_map.keys().cloned().collect();
+        expected.sort();
+        actual.sort();
+        assert_eq!(actual, expected, "`{path}.db` must expose every `{table}` column");
+    }
+
+    let user_db = page.prop("recentUsers.0.db").unwrap().as_object().unwrap();
+    assert!(!user_db.contains_key("password"));
+    assert!(!user_db.contains_key("remember_token"));
+
+    page.equals("books.data.0.db.canonical_urn", "urn:book:db")
+        .equals("books.data.0.db.subtitle", "Subtitle raw")
+        .equals("books.data.0.db.original_title", "Original raw")
+        .equals("books.data.0.db.abstract", "Abstract raw")
+        .equals("books.data.0.db.ddc_number", "123.45")
+        .equals("books.data.0.db.metadata.page", 12)
+        .equals("books.data.0.db.is_featured", true)
+        .equals("manuscripts.data.0.db.canonical_urn", "urn:manuscript:db")
+        .equals("manuscripts.data.0.db.incipit", "Incipit raw")
+        .equals("manuscripts.data.0.db.physical_condition", "جيدة")
+        .equals("audios.data.0.db.canonical_urn", "urn:audio:db")
+        .equals("audios.data.0.db.format", "wav")
+        .equals("audios.data.0.format", "WAV")
+        .equals("audios.data.0.db.bitrate", 192)
+        .equals("audios.data.0.db.sample_rate", 48_000)
+        .equals("audios.data.0.db.file_size_bytes", 2_097_152)
+        .equals("videos.data.0.db.format", "mkv")
+        .equals("videos.data.0.db.resolution", "1080p")
+        .equals("videos.data.0.db.video_codec", "h264")
+        .equals("authors.data.0.db.kunya", "أبو علي")
+        .equals("authors.data.0.db.nisba", "البخاري")
+        .equals("publishers.data.0.db.website_url", "https://example.test")
+        .equals("publishers.data.0.db.logo_path", "logos/pub.png")
+        .equals("publishers.data.0.db.country_code", "SA")
+        .equals("versions.0.db.format", "epub")
+        .equals("versions.0.format", "EPUB")
+        .equals("versions.0.db.edition_number", 2)
+        .equals("versions.0.db.file_size_bytes", 4_194_304)
+        .equals("collections.0.db.slug", "db-collection")
+        .equals("collections.0.db.is_public", true)
+        .equals("collections.0.db.user_id", admin.id.to_string())
+        .equals("series.0.db.description", "Series raw")
+        .equals("series.0.db.order_column", 3)
+        .equals("topics.0.db.description", "Topic raw")
+        .equals("tags.0.db.type", "topic")
+        .equals("categories.0.db.description", "Category raw")
+        .equals("categories.0.db.color", "#123456")
+        .equals("recentUsers.0.db.email", admin.email.as_str())
+        .equals("recentUsers.0.db.is_active", true)
+        .equals("recentActivities.0.db.description", "Db activity")
+        .equals("recentActivities.0.db.activity_type", "created")
+        .equals("recentActivities.0.db.entity_type", "book")
+        .equals("recentActivities.0.db.entity_id", book.id.to_string());
+
+    assert!(page.prop("categories.0.db.path").is_some());
+    assert!(page.prop("topics.0.db.path").is_some());
+
+    Ok(())
+}

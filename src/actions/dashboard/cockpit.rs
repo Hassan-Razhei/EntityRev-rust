@@ -7,11 +7,11 @@ use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::models::{
     Activity, Audio, Author, Book, BookStatus, Category, Collection, ContentNode, Manuscript, ManuscriptStatus,
-    MediaStatus, Publisher, Series, Tag, Topic, User, Video,
+    MediaStatus, Publisher, Series, Tag, Topic, User, Version, Video,
 };
 
 use super::stats;
@@ -161,6 +161,7 @@ pub struct BookRow {
     pub reader_url: String,
     pub studio_url: String,
     pub edit_url: String,
+    pub db: Map<String, Value>,
 }
 
 #[derive(Serialize)]
@@ -191,6 +192,7 @@ pub struct ManuscriptRow {
     pub reader_url: String,
     pub studio_url: String,
     pub edit_url: String,
+    pub db: Map<String, Value>,
 }
 
 #[derive(Serialize)]
@@ -212,6 +214,7 @@ pub struct AudioRow {
     pub player_url: String,
     pub studio_url: String,
     pub edit_url: String,
+    pub db: Map<String, Value>,
 }
 
 #[derive(Serialize)]
@@ -231,6 +234,7 @@ pub struct VideoRow {
     pub player_url: String,
     pub studio_url: String,
     pub edit_url: String,
+    pub db: Map<String, Value>,
 }
 
 #[derive(Serialize)]
@@ -247,6 +251,7 @@ pub struct AuthorRow {
     pub bio: Option<String>,
     pub profile_url: String,
     pub edit_url: String,
+    pub db: Map<String, Value>,
 }
 
 #[derive(Serialize)]
@@ -261,6 +266,7 @@ pub struct PublisherRow {
     pub versions_count: i64,
     pub profile_url: String,
     pub edit_url: String,
+    pub db: Map<String, Value>,
 }
 
 #[derive(Serialize)]
@@ -293,6 +299,7 @@ pub struct CategoryRow {
     pub name: String,
     pub slug: String,
     pub books_count: i64,
+    pub db: Map<String, Value>,
 }
 
 #[derive(Serialize)]
@@ -302,6 +309,7 @@ pub struct TagRow {
     pub name: String,
     pub slug: String,
     pub books_count: i64,
+    pub db: Map<String, Value>,
 }
 
 #[derive(Serialize)]
@@ -316,6 +324,7 @@ pub struct VersionRow {
     pub format: String,
     pub file_size_human: Option<String>,
     pub created_at_human: String,
+    pub db: Map<String, Value>,
 }
 
 #[derive(Serialize)]
@@ -329,6 +338,7 @@ pub struct StudioBookRow {
     pub editor_name: Option<String>,
     pub updated_at_human: String,
     pub studio_url: String,
+    pub db: Map<String, Value>,
 }
 
 #[derive(Serialize)]
@@ -342,6 +352,7 @@ pub struct CollectionRow {
     pub show_url: String,
     pub edit_url: String,
     pub created_at_human: String,
+    pub db: Map<String, Value>,
 }
 
 #[derive(Serialize)]
@@ -354,6 +365,7 @@ pub struct SeriesRow {
     pub show_url: String,
     pub edit_url: String,
     pub created_at_human: String,
+    pub db: Map<String, Value>,
 }
 
 #[derive(Serialize)]
@@ -362,6 +374,7 @@ pub struct TopicRow {
     pub name: String,
     pub slug: String,
     pub books_count: i64,
+    pub db: Map<String, Value>,
 }
 
 #[derive(Serialize)]
@@ -375,6 +388,7 @@ pub struct RecentActivity {
     pub user_name: Option<String>,
     pub user_avatar_char: Option<String>,
     pub created_at: String,
+    pub db: Map<String, Value>,
 }
 
 #[derive(Serialize)]
@@ -384,6 +398,7 @@ pub struct RecentUser {
     pub email: String,
     pub role: String,
     pub created_at: Option<String>,
+    pub db: Map<String, Value>,
 }
 
 /// Aggregate every cockpit prop in one pass.
@@ -611,6 +626,7 @@ async fn books_page(filters: &CockpitFilters) -> laravel::Result<AssetPage<BookR
     };
 
     Ok(AssetPage::from_paginator(page.map(|book| {
+        let db = db_columns(&book, BOOK_COLUMNS, BOOK_ALIASES);
         let author = author_name(book.author.clone(), &book.authors);
         let reader_url = format!("/books/{}/reader", book.slug);
         let studio_url = format!("/studio/book/{}", book.slug);
@@ -631,6 +647,7 @@ async fn books_page(filters: &CockpitFilters) -> laravel::Result<AssetPage<BookR
             reader_url,
             studio_url,
             edit_url,
+            db,
         }
     })))
 }
@@ -757,6 +774,7 @@ async fn publishers_page(filters: &CockpitFilters) -> laravel::Result<AssetPage<
 }
 
 fn manuscript_row(manuscript: Manuscript) -> ManuscriptRow {
+    let db = db_columns(&manuscript, MANUSCRIPT_COLUMNS, &[]);
     let author = author_name(None, &manuscript.authors);
     let original_title = optional_text(manuscript.original_title.clone());
     let copy_date = optional_text(manuscript.copy_date.clone());
@@ -808,10 +826,12 @@ fn manuscript_row(manuscript: Manuscript) -> ManuscriptRow {
         reader_url,
         studio_url,
         edit_url,
+        db,
     }
 }
 
 fn audio_row(audio: Audio) -> AudioRow {
+    let db = db_columns(&audio, AUDIO_COLUMNS, AUDIO_ALIASES);
     let author = author_name(audio.speaker.clone(), &audio.authors);
     let duration = (audio.duration_ms > 0).then(|| duration_hms(audio.duration_ms));
     let format = optional_text(Some(audio.format.clone())).map(|format| format.to_uppercase());
@@ -840,10 +860,12 @@ fn audio_row(audio: Audio) -> AudioRow {
         player_url,
         studio_url,
         edit_url,
+        db,
     }
 }
 
 fn video_row(video: Video) -> VideoRow {
+    let db = db_columns(&video, VIDEO_COLUMNS, VIDEO_ALIASES);
     let author = author_name(video.speaker.clone(), &video.authors);
     let duration = (video.duration_ms > 0).then(|| duration_hms(video.duration_ms));
     let format = optional_text(Some(video.format.clone())).map(|format| format.to_uppercase());
@@ -868,10 +890,12 @@ fn video_row(video: Video) -> VideoRow {
         player_url,
         studio_url,
         edit_url,
+        db,
     }
 }
 
 fn author_row(author: Author, books_count: i64) -> AuthorRow {
+    let db = db_columns(&author, AUTHOR_COLUMNS, &[]);
     let century_lived = author.century_hijri.map(|century| format!("القرن {century} هـ"));
     let lifespan = match (author.birth_hijri_year, author.death_hijri_year) {
         (Some(birth), Some(death)) => Some(format!("{birth} - {death} هـ")),
@@ -897,10 +921,12 @@ fn author_row(author: Author, books_count: i64) -> AuthorRow {
         bio,
         profile_url,
         edit_url,
+        db,
     }
 }
 
 fn publisher_row(publisher: Publisher, versions_count: i64) -> PublisherRow {
+    let db = db_columns(&publisher, PUBLISHER_COLUMNS, &[]);
     let profile_url = format!("/publishers/{}", publisher.id);
     let edit_url = format!("/publishers/{}/edit", publisher.id);
 
@@ -915,6 +941,7 @@ fn publisher_row(publisher: Publisher, versions_count: i64) -> PublisherRow {
         versions_count,
         profile_url,
         edit_url,
+        db,
     }
 }
 
@@ -931,6 +958,7 @@ async fn recent_activities() -> laravel::Result<Vec<RecentActivity>> {
     Ok(activities
         .into_iter()
         .map(|activity| {
+            let db = db_columns(&activity, ACTIVITY_COLUMNS, &[]);
             let kind = activity.entity_type.name().to_lowercase();
             let entity_title = titles.get(&(kind.clone(), activity.entity_id)).cloned();
             let user_name = activity
@@ -951,6 +979,7 @@ async fn recent_activities() -> laravel::Result<Vec<RecentActivity>> {
                 user_name,
                 user_avatar_char,
                 created_at: human_ago(activity.created_at),
+                db,
             }
         })
         .collect())
@@ -1024,12 +1053,16 @@ async fn recent_users() -> laravel::Result<Vec<RecentUser>> {
         .get()
         .await?
         .into_iter()
-        .map(|user| RecentUser {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            role: user.role.value().to_owned(),
-            created_at: user.created_at.map(human_ago),
+        .map(|user| {
+            let db = db_columns(&user, USER_COLUMNS, &[]);
+            RecentUser {
+                id: user.id,
+                name: user.name,
+                email: user.email,
+                role: user.role.value().to_owned(),
+                created_at: user.created_at.map(human_ago),
+                db,
+            }
         })
         .collect())
 }
@@ -1134,16 +1167,32 @@ async fn categories() -> laravel::Result<Vec<CategoryRow>> {
         .order_by(Category::name)
         .get()
         .await?;
+    let ids: Vec<Uuid> = categories.iter().map(|category| category.id).collect();
+    let paths = ltree_paths("categories", &ids).await?;
     let books_count = grouped_counts("categorizables", "category_id", Some(col("entity_type").eq("book"))).await?;
 
     Ok(categories
         .into_iter()
-        .map(|category| CategoryRow {
-            id: category.id,
-            serial_number: category.serial_number,
-            name: category.name,
-            slug: category.slug,
-            books_count: books_count.get(&category.id).copied().unwrap_or(0),
+        .map(|category| {
+            let mut db = db_columns(&category, CATEGORY_COLUMNS, &[]);
+            db.insert(
+                "path".to_owned(),
+                paths
+                    .get(&category.id)
+                    .cloned()
+                    .flatten()
+                    .map(Value::String)
+                    .unwrap_or(Value::Null),
+            );
+
+            CategoryRow {
+                id: category.id,
+                serial_number: category.serial_number,
+                name: category.name,
+                slug: category.slug,
+                books_count: books_count.get(&category.id).copied().unwrap_or(0),
+                db,
+            }
         })
         .collect())
 }
@@ -1157,9 +1206,10 @@ async fn tags() -> laravel::Result<Vec<TagRow>> {
         .map(|tag| TagRow {
             id: tag.id,
             serial_number: tag.serial_number,
-            name: tag.name,
-            slug: tag.slug,
+            name: tag.name.clone(),
+            slug: tag.slug.clone(),
             books_count: books_count.get(&tag.id).copied().unwrap_or(0),
+            db: db_columns(&tag, TAG_COLUMNS, TAG_ALIASES),
         })
         .collect();
 
@@ -1174,42 +1224,18 @@ async fn tags() -> laravel::Result<Vec<TagRow>> {
     Ok(tags)
 }
 
-#[derive(db::FromRow)]
-struct VersionRecord {
-    id: Uuid,
-    title: Option<String>,
-    edition_number: i32,
-    versionable_type: String,
-    versionable_id: Uuid,
-    publisher_id: Option<Uuid>,
-    format: String,
-    file_size_bytes: i64,
-    created_at: Timestamp,
-}
-
 async fn versions() -> laravel::Result<Vec<VersionRow>> {
-    let records: Vec<VersionRecord> = db::table("versions")
-        .filter(col("deleted_at").is_null())
-        .select([
-            "id",
-            "title",
-            "edition_number",
-            "versionable_type",
-            "versionable_id",
-            "publisher_id",
-            "format",
-            "file_size_bytes",
-            "created_at",
-        ])
-        .order_by(col("created_at").desc())
-        .order_by(col("id").desc())
+    let records: Vec<Version> = Version::query()
+        .filter(Version::is_visible())
+        .order_by(Version::created_at.desc())
+        .order_by(Version::id.desc())
         .limit(50)
         .get()
         .await?;
 
     let mut ids: HashMap<&str, Vec<Uuid>> = HashMap::new();
     for record in &records {
-        ids.entry(record.versionable_type.as_str())
+        ids.entry(record.versionable_type.name())
             .or_default()
             .push(record.versionable_id);
     }
@@ -1271,7 +1297,9 @@ async fn versions() -> laravel::Result<Vec<VersionRow>> {
     Ok(records
         .into_iter()
         .map(|record| {
-            let target = targets.get(&(record.versionable_type.clone(), record.versionable_id));
+            let db = db_columns(&record, VERSION_COLUMNS, &[]);
+            let versionable_type = record.versionable_type.name().to_owned();
+            let target = targets.get(&(versionable_type.clone(), record.versionable_id));
             let versionable_title = target.and_then(|target| optional_text(Some(target.0.clone())));
             let versionable_slug = target.and_then(|target| optional_text(Some(target.1.clone())));
             let publisher_name = record
@@ -1284,12 +1312,13 @@ async fn versions() -> laravel::Result<Vec<VersionRow>> {
                 title: optional_text(record.title),
                 edition_number: record.edition_number,
                 versionable_title,
-                versionable_type: record.versionable_type,
+                versionable_type,
                 versionable_slug,
                 publisher_name,
                 format: record.format.to_uppercase(),
                 file_size_human: (record.file_size_bytes > 0).then(|| file_size_human(record.file_size_bytes)),
                 created_at_human: human_ago(record.created_at),
+                db,
             }
         })
         .collect())
@@ -1347,6 +1376,7 @@ async fn studio_books(filters: &CockpitFilters) -> laravel::Result<Vec<StudioBoo
     Ok(books
         .into_iter()
         .map(|book| {
+            let db = db_columns(&book, BOOK_COLUMNS, BOOK_ALIASES);
             let author = author_name(book.author.clone(), &book.authors);
             let latest = nodes.get(&book.id);
             let current_node = latest.and_then(|node| optional_text(Some(node.title.clone())));
@@ -1366,6 +1396,7 @@ async fn studio_books(filters: &CockpitFilters) -> laravel::Result<Vec<StudioBoo
                 editor_name,
                 updated_at_human: human_ago(book.updated_at),
                 studio_url,
+                db,
             }
         })
         .collect())
@@ -1390,6 +1421,7 @@ async fn collections() -> laravel::Result<Vec<CollectionRow>> {
     Ok(collections
         .into_iter()
         .map(|collection| {
+            let db = db_columns(&collection, COLLECTION_COLUMNS, &[]);
             let show_url = format!("/collections/{}", collection.id);
             let edit_url = format!("/collections/{}/edit", collection.id);
 
@@ -1406,6 +1438,7 @@ async fn collections() -> laravel::Result<Vec<CollectionRow>> {
                 show_url,
                 edit_url,
                 created_at_human: human_ago(collection.created_at),
+                db,
             }
         })
         .collect())
@@ -1424,6 +1457,7 @@ async fn series() -> laravel::Result<Vec<SeriesRow>> {
     Ok(series
         .into_iter()
         .map(|series| {
+            let db = db_columns(&series, SERIES_COLUMNS, &[]);
             let show_url = format!("/series/{}", series.id);
             let edit_url = format!("/series/{}/edit", series.id);
 
@@ -1436,6 +1470,7 @@ async fn series() -> laravel::Result<Vec<SeriesRow>> {
                 show_url,
                 edit_url,
                 created_at_human: human_ago(series.created_at),
+                db,
             }
         })
         .collect())
@@ -1448,17 +1483,47 @@ async fn topics() -> laravel::Result<Vec<TopicRow>> {
         .limit(50)
         .get()
         .await?;
+    let ids: Vec<Uuid> = topics.iter().map(|topic| topic.id).collect();
+    let paths = ltree_paths("topics", &ids).await?;
     let books_count = grouped_counts("book_topic", "topic_id", None).await?;
 
     Ok(topics
         .into_iter()
-        .map(|topic| TopicRow {
-            id: topic.id,
-            name: topic.name,
-            slug: topic.slug,
-            books_count: books_count.get(&topic.id).copied().unwrap_or(0),
+        .map(|topic| {
+            let mut db = db_columns(&topic, TOPIC_COLUMNS, &[]);
+            db.insert(
+                "path".to_owned(),
+                paths
+                    .get(&topic.id)
+                    .cloned()
+                    .flatten()
+                    .map(Value::String)
+                    .unwrap_or(Value::Null),
+            );
+
+            TopicRow {
+                id: topic.id,
+                name: topic.name,
+                slug: topic.slug,
+                books_count: books_count.get(&topic.id).copied().unwrap_or(0),
+                db,
+            }
         })
         .collect())
+}
+
+async fn ltree_paths(table: &str, ids: &[Uuid]) -> laravel::Result<HashMap<Uuid, Option<String>>> {
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+
+    let rows: Vec<(Uuid, Option<String>)> = db::table(table)
+        .filter(col("id").is_in(ids))
+        .select(("id", db::raw!("path::text").alias("path")))
+        .get()
+        .await?;
+
+    Ok(rows.into_iter().collect())
 }
 
 /// Count rows of a pivot table per owning key, optionally restricted to one kind
@@ -1476,6 +1541,419 @@ async fn grouped_counts(
         .await?;
 
     Ok(rows.into_iter().collect())
+}
+
+const BOOK_COLUMNS: &[&str] = &[
+    "id",
+    "serial_number",
+    "canonical_urn",
+    "title",
+    "subtitle",
+    "original_title",
+    "slug",
+    "isbn",
+    "author",
+    "author_death_hijri_year",
+    "volumes_count",
+    "pages_count",
+    "status",
+    "is_restricted",
+    "original_language_id",
+    "translation_language_id",
+    "ddc_number",
+    "lc_classification",
+    "abstract",
+    "description",
+    "cover_path",
+    "file_path",
+    "license_type",
+    "copyright_status",
+    "metadata",
+    "created_by",
+    "reviewed_by",
+    "reviewed_at",
+    "is_featured",
+    "views_count",
+    "citations_count",
+    "created_at",
+    "updated_at",
+    "deleted_at",
+];
+
+const MANUSCRIPT_COLUMNS: &[&str] = &[
+    "id",
+    "serial_number",
+    "canonical_urn",
+    "title",
+    "original_title",
+    "slug",
+    "status",
+    "is_restricted",
+    "code",
+    "catalog_number",
+    "parts",
+    "book_id",
+    "base_manuscript_id",
+    "is_composite",
+    "composite_order",
+    "composite_parent_id",
+    "is_autograph",
+    "completeness_status",
+    "scribe",
+    "copy_date",
+    "copy_hijri_year",
+    "copy_gregorian_year",
+    "century",
+    "script_type",
+    "material_type",
+    "folios_count",
+    "pages_count",
+    "quires_count",
+    "lines_per_page",
+    "width_cm",
+    "height_cm",
+    "binding_type",
+    "physical_condition",
+    "has_tashkeel",
+    "has_gold_illumination",
+    "has_marginalia",
+    "incipit",
+    "explicit",
+    "colophon",
+    "inscriptions",
+    "repository",
+    "shelf_mark",
+    "collection_name",
+    "country",
+    "city",
+    "iiif_manifest_url",
+    "cover_path",
+    "file_path",
+    "images_count",
+    "codicological_records",
+    "metadata",
+    "language_id",
+    "description",
+    "notes",
+    "created_by",
+    "collated_by",
+    "is_verified",
+    "views_count",
+    "created_at",
+    "updated_at",
+    "deleted_at",
+];
+
+const AUDIO_COLUMNS: &[&str] = &[
+    "id",
+    "serial_number",
+    "canonical_urn",
+    "title",
+    "subtitle",
+    "slug",
+    "code",
+    "status",
+    "is_restricted",
+    "content_type",
+    "speaker",
+    "series_id",
+    "episode_number",
+    "event_name",
+    "recording_date",
+    "recording_hijri_year",
+    "recording_location",
+    "recording_city",
+    "recording_country",
+    "duration_ms",
+    "file_path",
+    "cover_path",
+    "stream_url",
+    "external_id",
+    "file_size_bytes",
+    "format",
+    "bitrate",
+    "sample_rate",
+    "channels",
+    "file_checksum",
+    "waveform_data",
+    "transcription_status",
+    "transcriber_id",
+    "transcription_completed_at",
+    "segments_count",
+    "book_id",
+    "language_id",
+    "abstract",
+    "description",
+    "metadata",
+    "license_type",
+    "copyright_status",
+    "created_by",
+    "is_featured",
+    "views_count",
+    "plays_count",
+    "downloads_count",
+    "created_at",
+    "updated_at",
+    "deleted_at",
+];
+
+const VIDEO_COLUMNS: &[&str] = &[
+    "id",
+    "serial_number",
+    "canonical_urn",
+    "title",
+    "subtitle",
+    "slug",
+    "code",
+    "status",
+    "is_restricted",
+    "content_type",
+    "speaker",
+    "series_id",
+    "season_number",
+    "episode_number",
+    "event_name",
+    "recording_date",
+    "recording_hijri_year",
+    "recording_location",
+    "recording_city",
+    "recording_country",
+    "duration_ms",
+    "resolution",
+    "width_pixels",
+    "height_pixels",
+    "frame_rate",
+    "format",
+    "video_codec",
+    "audio_codec",
+    "bitrate",
+    "file_size_bytes",
+    "file_checksum",
+    "stream_url",
+    "external_id",
+    "file_path",
+    "cover_path",
+    "thumbnail_path",
+    "scenes_count",
+    "slides_count",
+    "segments_count",
+    "transcription_status",
+    "transcriber_id",
+    "transcription_completed_at",
+    "audio_id",
+    "book_id",
+    "language_id",
+    "abstract",
+    "description",
+    "metadata",
+    "license_type",
+    "copyright_status",
+    "created_by",
+    "is_featured",
+    "views_count",
+    "plays_count",
+    "downloads_count",
+    "created_at",
+    "updated_at",
+    "deleted_at",
+];
+
+const AUTHOR_COLUMNS: &[&str] = &[
+    "id",
+    "serial_number",
+    "canonical_urn",
+    "full_name",
+    "famous_name",
+    "kunya",
+    "laqab",
+    "nisba",
+    "slug",
+    "birth_hijri_year",
+    "death_hijri_year",
+    "birth_gregorian_year",
+    "death_gregorian_year",
+    "century_hijri",
+    "madhab",
+    "original_region",
+    "bio",
+    "viaf_id",
+    "wikidata_id",
+    "is_verified",
+    "avatar_path",
+    "metadata",
+    "created_at",
+    "updated_at",
+    "deleted_at",
+];
+
+const PUBLISHER_COLUMNS: &[&str] = &[
+    "id",
+    "serial_number",
+    "canonical_urn",
+    "name",
+    "slug",
+    "country_code",
+    "city",
+    "website_url",
+    "establishment_year",
+    "is_academic",
+    "logo_path",
+    "metadata",
+    "created_at",
+    "updated_at",
+    "deleted_at",
+];
+
+const VERSION_COLUMNS: &[&str] = &[
+    "id",
+    "canonical_urn",
+    "versionable_type",
+    "versionable_id",
+    "title",
+    "edition_number",
+    "edition_hijri_year",
+    "edition_gregorian_year",
+    "is_default",
+    "publisher_id",
+    "language_id",
+    "shelf_id",
+    "investigator_name",
+    "file_path",
+    "cover_path",
+    "format",
+    "file_size_bytes",
+    "checksum_sha256",
+    "isbn",
+    "pages_count",
+    "volumes_count",
+    "ocr_status",
+    "metadata",
+    "created_at",
+    "updated_at",
+    "deleted_at",
+];
+
+const COLLECTION_COLUMNS: &[&str] = &[
+    "id",
+    "serial_number",
+    "user_id",
+    "name",
+    "slug",
+    "description",
+    "is_public",
+    "items_count",
+    "created_at",
+    "updated_at",
+    "deleted_at",
+];
+
+const SERIES_COLUMNS: &[&str] = &[
+    "id",
+    "serial_number",
+    "title",
+    "slug",
+    "description",
+    "author_id",
+    "items_count",
+    "order_column",
+    "created_at",
+    "updated_at",
+    "deleted_at",
+];
+
+const TOPIC_COLUMNS: &[&str] = &[
+    "id",
+    "serial_number",
+    "name",
+    "slug",
+    "description",
+    "parent_id",
+    "created_at",
+    "updated_at",
+    "deleted_at",
+    "path",
+];
+
+const TAG_COLUMNS: &[&str] = &[
+    "id",
+    "serial_number",
+    "name",
+    "slug",
+    "type",
+    "created_at",
+    "updated_at",
+];
+
+const CATEGORY_COLUMNS: &[&str] = &[
+    "id",
+    "serial_number",
+    "name",
+    "slug",
+    "description",
+    "parent_id",
+    "depth",
+    "order_index",
+    "icon",
+    "color",
+    "created_at",
+    "updated_at",
+    "deleted_at",
+    "path",
+];
+
+const USER_COLUMNS: &[&str] = &[
+    "id",
+    "name",
+    "email",
+    "role",
+    "is_active",
+    "email_verified_at",
+    "metadata",
+    "last_studio_type",
+    "last_studio_slug",
+    "last_studio_child_id",
+    "created_at",
+    "updated_at",
+];
+
+const ACTIVITY_COLUMNS: &[&str] = &[
+    "id",
+    "user_id",
+    "entity_type",
+    "entity_id",
+    "activity_type",
+    "batch_uuid",
+    "description",
+    "changes",
+    "ip_address",
+    "user_agent",
+    "created_at",
+];
+
+const BOOK_ALIASES: &[(&str, &str)] = &[("abstract_text", "abstract")];
+const AUDIO_ALIASES: &[(&str, &str)] = &[("abstract_text", "abstract")];
+const VIDEO_ALIASES: &[(&str, &str)] = &[("abstract_text", "abstract")];
+const TAG_ALIASES: &[(&str, &str)] = &[("tag_type", "type")];
+
+fn db_columns<T: Serialize>(model: &T, columns: &[&str], aliases: &[(&str, &str)]) -> Map<String, Value> {
+    let source = serde_json::to_value(model)
+        .ok()
+        .and_then(|value| value.as_object().cloned())
+        .unwrap_or_default();
+    let mut map = Map::new();
+
+    for column in columns {
+        let source_key = aliases
+            .iter()
+            .find(|(_, database_column)| database_column == column)
+            .map_or(*column, |(rust_field, _)| *rust_field);
+        map.insert(
+            (*column).to_owned(),
+            source.get(source_key).cloned().unwrap_or(Value::Null),
+        );
+    }
+
+    map
 }
 
 fn optional_text(value: Option<String>) -> Option<String> {
