@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { buildPlayerSource, encodeMediaPath, mediaStreamUrl } from '../playerSource';
+import { buildPlayerSource, encodeMediaPath, mediaImageUrl, mediaStreamUrl } from '../playerSource';
 
 describe('encodeMediaPath', () => {
     it('encodes each path segment and keeps the slashes', () => {
@@ -18,6 +18,33 @@ describe('mediaStreamUrl', () => {
     it('builds the video streaming route with encoded segments', () => {
         expect(mediaStreamUrl('video', 'videos/clip#1.mp4')).toBe('/stream/video/videos/clip%231.mp4');
         expect(mediaStreamUrl('video', 'clip.mp4')).toBe('/stream/video/clip.mp4');
+    });
+});
+
+describe('mediaImageUrl', () => {
+    it('returns null for missing or blank paths', () => {
+        expect(mediaImageUrl()).toBeNull();
+        expect(mediaImageUrl(null)).toBeNull();
+        expect(mediaImageUrl('')).toBeNull();
+        expect(mediaImageUrl('   ')).toBeNull();
+    });
+
+    it('builds the image streaming route with encoded segments', () => {
+        expect(mediaImageUrl('covers/lesson 1.jpg')).toBe('/stream/image/covers/lesson%201.jpg');
+        expect(mediaImageUrl('أغلفة/غلاف.jpg')).toBe(
+            '/stream/image/%D8%A3%D8%BA%D9%84%D9%81%D8%A9/%D8%BA%D9%84%D8%A7%D9%81.jpg',
+        );
+    });
+
+    it('keeps absolute and root-relative image URLs intact', () => {
+        expect(mediaImageUrl('https://cdn.example.test/cover.jpg')).toBe('https://cdn.example.test/cover.jpg');
+        expect(mediaImageUrl('/storage/cover.jpg')).toBe('/storage/cover.jpg');
+    });
+
+    it('rejects traversal segments and protocol-relative URLs', () => {
+        expect(mediaImageUrl('../secret.jpg')).toBeNull();
+        expect(mediaImageUrl('covers/../../secret.jpg')).toBeNull();
+        expect(mediaImageUrl('//evil.example.test/cover.jpg')).toBeNull();
     });
 });
 

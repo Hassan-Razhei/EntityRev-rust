@@ -16,6 +16,13 @@
                         قراءة
                     </Link>
                     <Link
+                        v-if="canAccessStudio"
+                        :href="`/studio/manuscript/${manuscript.slug}`"
+                        class="rounded-xl border border-amber-500/20 px-5 py-2.5 text-amber-400 transition hover:border-amber-500/50"
+                    >
+                        تحرير في الأستوديو
+                    </Link>
+                    <Link
                         :href="`/manuscripts/${manuscript.id}/edit`"
                         class="rounded-xl border border-emerald-500/20 px-5 py-2.5 text-emerald-400 transition hover:border-emerald-500/50"
                     >
@@ -139,6 +146,18 @@
                             <dt class="text-gray-500">المادة</dt>
                             <dd class="font-bold text-white">{{ manuscript.material_type ?? '—' }}</dd>
                         </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <dt class="text-gray-500">عدد الأجزاء</dt>
+                            <dd class="font-bold text-white">{{ manuscript.parts ?? '—' }}</dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <dt class="text-gray-500">عدد الكراسات</dt>
+                            <dd class="font-bold text-white">{{ manuscript.quires_count ?? '—' }}</dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <dt class="text-gray-500">الأسطر في الصفحة</dt>
+                            <dd class="font-bold text-white">{{ manuscript.lines_per_page ?? '—' }}</dd>
+                        </div>
                     </dl>
                 </div>
 
@@ -164,6 +183,19 @@
                             </dd>
                         </div>
                         <div class="flex items-center justify-between gap-4">
+                            <dt class="text-gray-500">الكتاب المرتبط</dt>
+                            <dd class="max-w-[60%] truncate font-bold text-white">
+                                <Link
+                                    v-if="manuscript.book"
+                                    :href="`/books/${manuscript.book.id}`"
+                                    class="text-emerald-400 transition hover:text-emerald-300"
+                                >
+                                    {{ manuscript.book.title }}
+                                </Link>
+                                <span v-else>—</span>
+                            </dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">المشاهدات</dt>
                             <dd class="font-bold text-white">{{ manuscript.views_count }}</dd>
                         </div>
@@ -185,6 +217,14 @@
             <section v-if="manuscript.colophon" class="rounded-2xl border border-white/10 bg-white/5 p-6">
                 <h2 class="mb-3 text-lg font-black text-white">الكولوفون</h2>
                 <p class="leading-relaxed text-gray-300">{{ manuscript.colophon }}</p>
+            </section>
+
+            <section class="rounded-2xl border border-white/10 bg-white/5 p-6">
+                <h2 class="mb-3 text-lg font-black text-white">القيود والبلاغات</h2>
+                <p v-if="manuscript.inscriptions" class="leading-relaxed whitespace-pre-line text-gray-300">
+                    {{ manuscript.inscriptions }}
+                </p>
+                <p v-else class="text-sm text-gray-500">—</p>
             </section>
 
             <section v-if="manuscript.description" class="rounded-2xl border border-white/10 bg-white/5 p-6">
@@ -249,7 +289,8 @@
 </template>
 
 <script setup lang="ts">
-import { Link, router } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 
 import AppLayout from '../../layouts/AppLayout.vue';
 
@@ -274,6 +315,9 @@ interface Manuscript {
     material_type: string | null;
     folios_count: number | null;
     pages_count: number;
+    parts: string | null;
+    quires_count: number | null;
+    lines_per_page: number | null;
     repository: string | null;
     shelf_mark: string | null;
     collection_name: string | null;
@@ -282,6 +326,7 @@ interface Manuscript {
     incipit: string | null;
     explicit: string | null;
     colophon: string | null;
+    inscriptions: string | null;
     cover_path: string | null;
     file_path: string | null;
     description: string | null;
@@ -292,6 +337,7 @@ interface Manuscript {
     views_count: number;
     authors: { id: string; full_name: string }[];
     categories: { id: string; name: string }[];
+    book: { id: string; title: string } | null;
     versions: {
         id: string;
         title: string | null;
@@ -308,6 +354,12 @@ const props = defineProps<{
     manuscript: Manuscript;
     statuses?: StatusOption[];
 }>();
+
+const page = usePage<{
+    auth?: { user?: { can?: { access_studio?: boolean } } | null };
+}>();
+
+const canAccessStudio = computed(() => Boolean(page.props.auth?.user?.can?.access_studio));
 
 const statusClasses: Record<string, string> = {
     draft: 'border-white/10 bg-white/5 text-gray-400',

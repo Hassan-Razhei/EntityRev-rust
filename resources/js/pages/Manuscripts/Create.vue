@@ -122,6 +122,39 @@
                             <input id="pages_count" v-model="form.pages_count" type="number" min="0" class="input" />
                             <p v-if="form.errors.pages_count" class="text-xs text-red-400">{{ form.errors.pages_count }}</p>
                         </div>
+
+                        <div class="space-y-2">
+                            <label for="parts" class="text-sm font-medium text-gray-300">عدد الأجزاء</label>
+                            <input
+                                id="parts"
+                                v-model="form.parts"
+                                type="text"
+                                maxlength="255"
+                                class="input"
+                                placeholder="مثال: جزآن"
+                            />
+                            <p v-if="form.errors.parts" class="text-xs text-red-400">{{ form.errors.parts }}</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="quires_count" class="text-sm font-medium text-gray-300">عدد الكراسات</label>
+                            <input id="quires_count" v-model="form.quires_count" type="number" min="0" class="input" />
+                            <p v-if="form.errors.quires_count" class="text-xs text-red-400">{{ form.errors.quires_count }}</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="lines_per_page" class="text-sm font-medium text-gray-300">الأسطر في الصفحة</label>
+                            <input
+                                id="lines_per_page"
+                                v-model="form.lines_per_page"
+                                type="number"
+                                min="1"
+                                class="input"
+                            />
+                            <p v-if="form.errors.lines_per_page" class="text-xs text-red-400">
+                                {{ form.errors.lines_per_page }}
+                            </p>
+                        </div>
                     </div>
                 </section>
 
@@ -189,6 +222,12 @@
                         <label for="colophon" class="text-sm font-medium text-gray-300">الكولوفون</label>
                         <textarea id="colophon" v-model="form.colophon" rows="2" class="input" />
                         <p v-if="form.errors.colophon" class="text-xs text-red-400">{{ form.errors.colophon }}</p>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label for="inscriptions" class="text-sm font-medium text-gray-300">القيود والبلاغات</label>
+                        <textarea id="inscriptions" v-model="form.inscriptions" rows="3" class="input" />
+                        <p v-if="form.errors.inscriptions" class="text-xs text-red-400">{{ form.errors.inscriptions }}</p>
                     </div>
 
                     <div class="space-y-2">
@@ -321,6 +360,9 @@ const form = useForm({
     material_type: '',
     folios_count: '' as string | number,
     pages_count: 0 as string | number,
+    parts: '',
+    quires_count: '' as string | number,
+    lines_per_page: '' as string | number,
     repository: '',
     shelf_mark: '',
     collection_name: '',
@@ -329,6 +371,7 @@ const form = useForm({
     incipit: '',
     explicit: '',
     colophon: '',
+    inscriptions: '',
     cover_path: '',
     file_path: '',
     description: '',
@@ -349,6 +392,8 @@ const submit = () =>
             century: toNumber(data.century),
             folios_count: toNumber(data.folios_count),
             pages_count: data.pages_count === '' ? 0 : Number(data.pages_count),
+            quires_count: toNumber(data.quires_count),
+            lines_per_page: toNumber(data.lines_per_page),
             book_id: data.book_id || null,
         }))
         .post('/manuscripts');

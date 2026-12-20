@@ -89,6 +89,10 @@ async fn a_curator_can_create_a_manuscript(app: Application) -> laravel::Result<
             ("status", "collated".to_owned()),
             ("century", "5".to_owned()),
             ("pages_count", "120".to_owned()),
+            ("parts", "جزآن".to_owned()),
+            ("quires_count", "14".to_owned()),
+            ("lines_per_page", "21".to_owned()),
+            ("inscriptions", "وقف على المدرسة".to_owned()),
             ("repository", "Bibliothèque nationale".to_owned()),
             ("book_id", book.id.to_string()),
         ])
@@ -103,6 +107,10 @@ async fn a_curator_can_create_a_manuscript(app: Application) -> laravel::Result<
     assert_eq!(manuscript.status, ManuscriptStatus::Collated);
     assert_eq!(manuscript.century, Some(5));
     assert_eq!(manuscript.pages_count, 120);
+    assert_eq!(manuscript.parts.as_deref(), Some("جزآن"));
+    assert_eq!(manuscript.quires_count, Some(14));
+    assert_eq!(manuscript.lines_per_page, Some(21));
+    assert_eq!(manuscript.inscriptions.as_deref(), Some("وقف على المدرسة"));
     assert_eq!(manuscript.book_id, Some(book.id));
 
     Ok(())
@@ -137,10 +145,15 @@ async fn creating_a_manuscript_validates_its_fields(app: Application) -> laravel
 
     app.post("/manuscripts")
         .acting_as(&user)
-        .form([("title", ""), ("century", "0")])
+        .form([
+            ("title", ""),
+            ("century", "0"),
+            ("quires_count", "-1"),
+            ("lines_per_page", "0"),
+        ])
         .await
         .assert_redirect()
-        .assert_invalid(&["title", "century"]);
+        .assert_invalid(&["title", "century", "quires_count", "lines_per_page"]);
 
     Ok(())
 }
@@ -197,7 +210,9 @@ async fn linking_a_missing_author_to_a_manuscript_is_rejected(app: Application) 
 #[laravel::test]
 async fn the_show_page_displays_a_manuscript(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let manuscript = Manuscript::factory().titled("Al-Shifa").create().await?;
+    let book = app::models::Book::factory().titled("Al-Shifa Book").create().await?;
+    let mut manuscript = Manuscript::factory().titled("Al-Shifa").create().await?;
+    update!(manuscript { book_id: Some(book.id) }).await?;
 
     app.get(format!("/manuscripts/{}", manuscript.id))
         .acting_as(&user)
@@ -206,7 +221,8 @@ async fn the_show_page_displays_a_manuscript(app: Application) -> laravel::Resul
         .assert_inertia()
         .component("Manuscripts/Show")
         .equals("manuscript.title", "Al-Shifa")
-        .equals("manuscript.slug", manuscript.slug);
+        .equals("manuscript.slug", manuscript.slug)
+        .equals("manuscript.book.title", "Al-Shifa Book");
 
     Ok(())
 }
@@ -236,7 +252,15 @@ async fn a_curator_can_update_a_manuscript(app: Application) -> laravel::Result<
 
     app.patch(format!("/manuscripts/{}", manuscript.id))
         .acting_as(&user)
-        .form([("title", "New"), ("status", "edited"), ("is_verified", "1")])
+        .form([
+            ("title", "New"),
+            ("status", "edited"),
+            ("is_verified", "1"),
+            ("parts", "ثلاثة أجزاء"),
+            ("quires_count", "18"),
+            ("lines_per_page", "23"),
+            ("inscriptions", "قيد جديد"),
+        ])
         .await
         .assert_redirect_to(format!("/manuscripts/{}", manuscript.id));
 
@@ -244,6 +268,10 @@ async fn a_curator_can_update_a_manuscript(app: Application) -> laravel::Result<
     assert_eq!(updated.title, "New");
     assert_eq!(updated.status, ManuscriptStatus::Edited);
     assert!(updated.is_verified);
+    assert_eq!(updated.parts.as_deref(), Some("ثلاثة أجزاء"));
+    assert_eq!(updated.quires_count, Some(18));
+    assert_eq!(updated.lines_per_page, Some(23));
+    assert_eq!(updated.inscriptions.as_deref(), Some("قيد جديد"));
     assert_eq!(updated.slug, original_slug);
 
     Ok(())

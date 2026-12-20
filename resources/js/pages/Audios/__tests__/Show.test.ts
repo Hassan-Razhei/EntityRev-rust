@@ -3,6 +3,13 @@ import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const routerDelete = vi.hoisted(() => vi.fn());
+const page = vi.hoisted(() => ({
+    props: {
+        auth: {
+            user: { can: { access_studio: false } },
+        } as { user: { can: { access_studio?: boolean } } | null } | null,
+    },
+}));
 
 vi.mock('@inertiajs/vue3', () => ({
     Link: {
@@ -10,6 +17,7 @@ vi.mock('@inertiajs/vue3', () => ({
         props: ['href'],
         template: '<a :href="href"><slot /></a>',
     },
+    usePage: () => page,
     router: { delete: routerDelete },
 }));
 
@@ -73,6 +81,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     routerDelete.mockReset();
+    page.props.auth = { user: { can: { access_studio: false } } };
     document.body.innerHTML = '';
 });
 
@@ -117,6 +126,47 @@ describe('Audios/Show player integration', () => {
         expect(wrapper.findComponent(MediaPlayer).exists()).toBe(false);
         expect(wrapper.find('audio').exists()).toBe(false);
         expect(wrapper.text()).toContain('لا يوجد ملف صوتي مرتبط بهذا التسجيل.');
+    });
+
+    it('passes the encoded cover poster to the embedded player', () => {
+        const wrapper = mountPage(
+            makeAudio({
+                stream_url: 'https://cdn.example.test/lecture.mp3',
+                cover_path: 'covers/lesson one.jpg',
+            }),
+        );
+
+        expect(wrapper.findComponent(MediaPlayer).props('poster')).toBe('/stream/image/covers/lesson%20one.jpg');
+    });
+
+    it('passes a null poster when the audio has no cover', () => {
+        const wrapper = mountPage(makeAudio({ stream_url: 'https://cdn.example.test/lecture.mp3', cover_path: null }));
+
+        expect(wrapper.findComponent(MediaPlayer).props('poster')).toBeNull();
+    });
+
+    it('shows the Studio link only when the user can access the Studio', () => {
+        const wrapper = mountPage();
+        const studioLabel = 'تحرير في الأستوديو';
+
+        expect(wrapper.findAll('a').some((link) => link.text() === studioLabel)).toBe(false);
+
+        page.props.auth = { user: { can: { access_studio: true } } };
+        const permitted = mountPage();
+
+        expect(permitted.text()).toContain(studioLabel);
+        const studioLink = permitted.findAll('a').find((link) => link.text() === studioLabel);
+        expect(studioLink?.attributes('href')).toBe('/studio/audio/lesson-one');
+        expect(permitted.findAll('a').some((link) => link.text() === 'قراءة')).toBe(true);
+        expect(permitted.findAll('a').some((link) => link.text() === 'تعديل')).toBe(true);
+    });
+
+    it('hides the Studio link for guests and users without Studio access', () => {
+        page.props.auth = { user: null };
+        expect(mountPage().text()).not.toContain('تحرير في الأستوديو');
+
+        page.props.auth = { user: { can: { access_studio: false } } };
+        expect(mountPage().text()).not.toContain('تحرير في الأستوديو');
     });
 
     it('deletes the audio only after confirmation', async () => {

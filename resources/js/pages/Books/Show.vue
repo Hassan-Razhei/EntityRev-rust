@@ -16,6 +16,13 @@
                         قراءة
                     </Link>
                     <Link
+                        v-if="canAccessStudio"
+                        :href="`/studio/book/${book.slug}`"
+                        class="rounded-xl border border-amber-500/20 px-5 py-2.5 text-amber-400 transition hover:border-amber-500/50"
+                    >
+                        تحرير في الأستوديو
+                    </Link>
+                    <Link
                         :href="`/books/${book.id}/edit`"
                         class="rounded-xl border border-emerald-500/20 px-5 py-2.5 text-emerald-400 transition hover:border-emerald-500/50"
                     >
@@ -172,7 +179,8 @@
 </template>
 
 <script setup lang="ts">
-import { Link, router } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 
 import AppLayout from '../../layouts/AppLayout.vue';
 
@@ -204,6 +212,12 @@ interface Book {
 }
 
 const props = defineProps<{ book: Book }>();
+
+const page = usePage<{
+    auth?: { user?: { can?: { access_studio?: boolean } } | null };
+}>();
+
+const canAccessStudio = computed(() => Boolean(page.props.auth?.user?.can?.access_studio));
 
 const statusLabels: Record<string, string> = {
     draft: 'مسودة',

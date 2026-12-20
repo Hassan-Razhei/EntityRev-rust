@@ -16,6 +16,13 @@
                         قراءة
                     </Link>
                     <Link
+                        v-if="canAccessStudio"
+                        :href="`/studio/audio/${audio.slug}`"
+                        class="rounded-xl border border-amber-500/20 px-5 py-2.5 text-amber-400 transition hover:border-amber-500/50"
+                    >
+                        تحرير في الأستوديو
+                    </Link>
+                    <Link
                         :href="`/audios/${audio.id}/edit`"
                         class="rounded-xl border border-emerald-500/20 px-5 py-2.5 text-emerald-400 transition hover:border-emerald-500/50"
                     >
@@ -71,6 +78,7 @@
                             <MediaPlayer
                                 v-if="source.src"
                                 :src="source.src"
+                                :poster="posterUrl"
                                 :title="audio.title"
                                 type="audio"
                                 embedded
@@ -209,11 +217,11 @@
 </template>
 
 <script setup lang="ts">
-import { Link, router } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 import MediaPlayer from '../../components/player/MediaPlayer.vue';
-import { buildPlayerSource } from '../../composables/playerSource';
+import { buildPlayerSource, mediaImageUrl } from '../../composables/playerSource';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface Audio {
@@ -252,6 +260,12 @@ interface Audio {
 
 const props = defineProps<{ audio: Audio }>();
 
+const page = usePage<{
+    auth?: { user?: { can?: { access_studio?: boolean } } | null };
+}>();
+
+const canAccessStudio = computed(() => Boolean(page.props.auth?.user?.can?.access_studio));
+
 const statusLabels: Record<string, string> = {
     draft: 'مسودة',
     transcribed: 'مفرّغ',
@@ -283,6 +297,8 @@ const source = computed(() =>
         type: 'audio',
     }),
 );
+
+const posterUrl = computed(() => mediaImageUrl(props.audio.cover_path));
 
 const formatSerial = (value: number) => `#${String(value).padStart(5, '0')}`;
 

@@ -3,6 +3,13 @@ import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const routerDelete = vi.hoisted(() => vi.fn());
+const page = vi.hoisted(() => ({
+    props: {
+        auth: {
+            user: { can: { access_studio: false } },
+        } as { user: { can: { access_studio?: boolean } } | null } | null,
+    },
+}));
 
 vi.mock('@inertiajs/vue3', () => ({
     Link: {
@@ -10,6 +17,7 @@ vi.mock('@inertiajs/vue3', () => ({
         props: ['href'],
         template: '<a :href="href"><slot /></a>',
     },
+    usePage: () => page,
     router: { delete: routerDelete },
 }));
 
@@ -78,6 +86,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     routerDelete.mockReset();
+    page.props.auth = { user: { can: { access_studio: false } } };
     document.body.innerHTML = '';
 });
 
@@ -120,6 +129,68 @@ describe('Videos/Show player integration', () => {
         expect(wrapper.findComponent(MediaPlayer).exists()).toBe(false);
         expect(wrapper.find('video').exists()).toBe(false);
         expect(wrapper.text()).toContain('لا يوجد ملف مرئي مرتبط بهذه المرئية.');
+    });
+
+    it('passes the encoded cover poster to the embedded player', () => {
+        const wrapper = mountPage(
+            makeVideo({
+                stream_url: 'https://cdn.example.test/lecture.mp4',
+                cover_path: 'covers/lecture one.jpg',
+                thumbnail_path: 'thumbs/lecture.jpg',
+            }),
+        );
+
+        expect(wrapper.findComponent(MediaPlayer).props('poster')).toBe('/stream/image/covers/lecture%20one.jpg');
+        expect(wrapper.find('video').attributes('poster')).toBe('/stream/image/covers/lecture%20one.jpg');
+    });
+
+    it('falls back to the thumbnail poster when the cover is missing', () => {
+        const wrapper = mountPage(
+            makeVideo({
+                stream_url: 'https://cdn.example.test/lecture.mp4',
+                cover_path: null,
+                thumbnail_path: 'thumbs/lecture one.jpg',
+            }),
+        );
+
+        expect(wrapper.findComponent(MediaPlayer).props('poster')).toBe('/stream/image/thumbs/lecture%20one.jpg');
+    });
+
+    it('passes a null poster when the video has neither cover nor thumbnail', () => {
+        const wrapper = mountPage(
+            makeVideo({
+                stream_url: 'https://cdn.example.test/lecture.mp4',
+                cover_path: null,
+                thumbnail_path: null,
+            }),
+        );
+
+        expect(wrapper.findComponent(MediaPlayer).props('poster')).toBeNull();
+        expect(wrapper.find('video').attributes('poster')).toBeUndefined();
+    });
+
+    it('shows the Studio link only when the user can access the Studio', () => {
+        const wrapper = mountPage();
+        const studioLabel = 'تحرير في الأستوديو';
+
+        expect(wrapper.findAll('a').some((link) => link.text() === studioLabel)).toBe(false);
+
+        page.props.auth = { user: { can: { access_studio: true } } };
+        const permitted = mountPage();
+
+        expect(permitted.text()).toContain(studioLabel);
+        const studioLink = permitted.findAll('a').find((link) => link.text() === studioLabel);
+        expect(studioLink?.attributes('href')).toBe('/studio/video/lecture-one');
+        expect(permitted.findAll('a').some((link) => link.text() === 'قراءة')).toBe(true);
+        expect(permitted.findAll('a').some((link) => link.text() === 'تعديل')).toBe(true);
+    });
+
+    it('hides the Studio link for guests and users without Studio access', () => {
+        page.props.auth = { user: null };
+        expect(mountPage().text()).not.toContain('تحرير في الأستوديو');
+
+        page.props.auth = { user: { can: { access_studio: false } } };
+        expect(mountPage().text()).not.toContain('تحرير في الأستوديو');
     });
 
     it('deletes the video only after confirmation', async () => {
