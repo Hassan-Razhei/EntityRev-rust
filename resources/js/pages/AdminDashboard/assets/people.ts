@@ -39,7 +39,6 @@ const authors: AssetTableConfig<AuthorRow> = {
     ],
     cards: {
         titleField: 'name',
-        badgeField: 'tag',
         meta: [
             { field: 'lifespan', label: 'العصر', icon: '⏳' },
             { field: 'books_count', label: 'الكتب', icon: '📚' },
@@ -79,16 +78,18 @@ const publishers: AssetTableConfig<PublisherRow> = {
         },
         { key: 'country', label: 'الدولة', field: 'country' },
         { key: 'established', label: 'التأسيس', field: 'established_year' },
-        { key: 'publications', label: 'المنشورات', field: 'publications_count', align: 'end' },
-        { key: 'status', label: 'الحالة', field: 'status' },
+        { key: 'academic', label: 'النوع', field: 'is_academic' },
+        { key: 'versions', label: 'الإصدارات', field: 'versions_count', align: 'end' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
     cards: {
         titleField: 'name',
-        statusField: 'status',
+        badgeField: 'is_academic',
+        badgeFormat: (value) => (value === true ? 'أكاديمي' : 'غير أكاديمي'),
         meta: [
             { field: 'country', label: 'الدولة', icon: '📍' },
-            { field: 'publications_count', label: 'المنشورات', icon: '📖' },
+            { field: 'established_year', label: 'التأسيس', icon: '📅' },
+            { field: 'versions_count', label: 'الإصدارات', icon: '🗂️' },
         ],
     },
     sortOptions: [newestFirst, oldestFirst, alphabetical],

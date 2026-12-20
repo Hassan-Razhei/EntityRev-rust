@@ -11,12 +11,6 @@ import type { StudioRow, StudioType } from '../../../composables/useAdminCockpit
 const titleAscending: SortOption = { label: 'أبجدياً (أ-ي)', sort: 'أبجدياً', direction: 'asc', field: 'title' };
 const titleDescending: SortOption = { label: 'أبجدياً (ي-أ)', sort: 'أبجدياً', direction: 'desc', field: 'title' };
 const authorAscending: SortOption = { label: 'المؤلف (أ-ي)', sort: 'المؤلف', direction: 'asc', field: 'author' };
-const progressDescending: SortOption = {
-    label: 'نسبة الإنجاز (الأعلى أولاً)',
-    sort: 'الإنجاز',
-    direction: 'desc',
-    field: 'progress_percent',
-};
 const editionDescending: SortOption = {
     label: 'الإصدار (الأعلى أولاً)',
     sort: 'الإصدار',
@@ -33,21 +27,13 @@ const publisherAscending: SortOption = {
 const studioBooks: AssetTableConfig<StudioRow> = {
     key: 'studio-books',
     title: 'الكتب',
-    subtitle: 'متابعة مسار التحرير والمقابلة ونسبة الإنجاز في المصنفات النشطة.',
+    subtitle: 'متابعة مسار التحرير والمقابلة وآخر عقدة محررة في المصنفات النشطة.',
     icon: '✍️',
     static: true,
     clientSearch: true,
     searchPlaceholder: 'ابحث بالعنوان أو المؤلف أو المحرر…',
     emptyTitle: 'لا توجد كتب قيد التحرير حالياً',
-    clientFilters: [
-        {
-            key: 'status',
-            label: 'الحالة',
-            field: 'status',
-            placeholder: 'كل الحالات',
-        },
-    ],
-    sortOptions: [titleAscending, titleDescending, authorAscending, progressDescending],
+    sortOptions: [titleAscending, titleDescending, authorAscending],
     columns: [
         {
             key: 'serial',
@@ -69,15 +55,7 @@ const studioBooks: AssetTableConfig<StudioRow> = {
         },
         { key: 'author', label: 'المؤلف', field: 'author', truncate: true, sortField: 'author' },
         { key: 'node', label: 'العقدة الحالية', field: 'current_node', truncate: true },
-        {
-            key: 'progress',
-            label: 'نسبة الإنجاز',
-            field: 'progress_percent',
-            align: 'end',
-            class: 'tabular-nums',
-            sortField: 'progress_percent',
-        },
-        { key: 'editor', label: 'المحرر', field: 'editor_name' },
+        { key: 'editor', label: 'آخر محرر', field: 'editor_name' },
         { key: 'updated', label: 'آخر تحديث', field: 'updated_at_human', cell: 'date' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
@@ -85,7 +63,7 @@ const studioBooks: AssetTableConfig<StudioRow> = {
         titleField: 'title',
         meta: [
             { field: 'current_node', label: 'العقدة الحالية', icon: '📍' },
-            { field: 'progress_percent', label: 'نسبة الإنجاز', icon: '✍️', format: (value) => `${String(value)}%` },
+            { field: 'editor_name', label: 'آخر محرر', icon: '✍️' },
         ],
     },
 };

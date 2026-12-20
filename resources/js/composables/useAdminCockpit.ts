@@ -23,11 +23,10 @@ export interface BookRow {
     serial: string;
     title: string;
     slug: string;
-    author: string;
-    author_slug: string;
-    isbn: string;
+    author: string | null;
+    isbn: string | null;
     status: string;
-    description: string;
+    description: string | null;
     has_cover: boolean;
     has_file: boolean;
     created_at_human: string;
@@ -39,26 +38,24 @@ export interface BookRow {
 export interface ManuscriptRow {
     id: string;
     serial: string;
-    code: string;
+    code: string | null;
     title: string;
-    original_title: string;
+    original_title: string | null;
     slug: string;
-    author: string;
-    scribe: string;
-    copyist: string;
-    copy_date: string;
-    century: string;
-    parts_count: string;
-    dimensions: string;
-    lines_count: string;
-    script_type: string;
-    source_library: string;
-    shelf_number: string;
-    condition: string;
+    author: string | null;
+    scribe: string | null;
+    copy_date: string | null;
+    century: string | null;
+    parts_count: string | null;
+    dimensions: string | null;
+    lines_count: string | null;
+    script_type: string | null;
+    source_library: string | null;
+    shelf_number: string | null;
+    condition: string | null;
     status: string;
-    notes: string;
-    description: string;
-    files: string;
+    notes: string | null;
+    description: string | null;
     has_cover: boolean;
     has_file: boolean;
     created_at_human: string;
@@ -70,18 +67,17 @@ export interface ManuscriptRow {
 export interface AudioRow {
     id: string;
     serial: string;
-    code: string;
+    code: string | null;
     title: string;
     slug: string;
-    author: string;
-    duration: string;
-    format: string;
-    bitrate: string;
-    sample_rate: string;
-    file_size: string;
+    author: string | null;
+    duration: string | null;
+    format: string | null;
+    bitrate: string | null;
+    sample_rate: string | null;
+    file_size: string | null;
     status: string;
-    description: string;
-    files: string;
+    description: string | null;
     created_at_human: string;
     player_url: string;
     studio_url: string;
@@ -91,16 +87,15 @@ export interface AudioRow {
 export interface VideoRow {
     id: string;
     serial: string;
-    code: string;
+    code: string | null;
     title: string;
     slug: string;
-    author: string;
-    duration: string;
-    format: string;
-    file_size: string;
+    author: string | null;
+    duration: string | null;
+    format: string | null;
+    file_size: string | null;
     status: string;
-    description: string;
-    files: string;
+    description: string | null;
     created_at_human: string;
     player_url: string;
     studio_url: string;
@@ -112,14 +107,12 @@ export interface AuthorRow {
     serial: string;
     name: string;
     slug: string;
-    century_lived: string;
-    lifespan: string;
-    original_region: string;
-    madhab: string;
-    works_count: string;
+    century_lived: string | null;
+    lifespan: string | null;
+    original_region: string | null;
+    madhab: string | null;
     books_count: number;
-    bio: string;
-    tag: string;
+    bio: string | null;
     profile_url: string;
     edit_url: string;
 }
@@ -129,11 +122,10 @@ export interface PublisherRow {
     serial: string;
     name: string;
     slug: string;
-    country: string;
-    established_year: string;
-    publications_count: string;
-    status: string;
-    description: string;
+    country: string | null;
+    established_year: number | null;
+    is_academic: boolean;
+    versions_count: number;
     profile_url: string;
     edit_url: string;
 }
@@ -142,7 +134,6 @@ export interface DeletedRow {
     id: string;
     title: string;
     type_label: string;
-    type_chip: string;
     deleted_at_human: string;
     days_remaining: string;
     restore_url: string;
@@ -166,14 +157,14 @@ export interface TagRow {
 
 export interface VersionRow {
     id: string;
-    title: string;
+    title: string | null;
     edition_number: number;
-    versionable_title: string;
+    versionable_title: string | null;
     versionable_type: string;
-    versionable_slug: string;
-    publisher_name: string;
+    versionable_slug: string | null;
+    publisher_name: string | null;
     format: string;
-    file_size_human: string;
+    file_size_human: string | null;
     created_at_human: string;
 }
 
@@ -182,10 +173,9 @@ export interface StudioBookRow {
     serial_number: string;
     title: string;
     slug: string;
-    author: string;
-    current_node: string;
-    progress_percent: number;
-    editor_name: string;
+    author: string | null;
+    current_node: string | null;
+    editor_name: string | null;
     updated_at_human: string;
     studio_url: string;
 }
@@ -193,9 +183,9 @@ export interface StudioBookRow {
 export interface CollectionRow {
     id: string;
     name: string;
-    description: string;
+    description: string | null;
     is_public: boolean;
-    user_name: string;
+    user_name: string | null;
     entities_count: number;
     show_url: string;
     edit_url: string;
@@ -205,7 +195,7 @@ export interface CollectionRow {
 export interface SeriesRow {
     id: string;
     title: string;
-    description: string;
+    description: string | null;
     order_column: number;
     books_count: number;
     show_url: string;
@@ -225,9 +215,9 @@ export interface RecentActivity {
     type: string;
     activity_type: string;
     description: string | null;
-    entity_title: string;
-    user_name: string;
-    user_avatar_char: string;
+    entity_title: string | null;
+    user_name: string | null;
+    user_avatar_char: string | null;
     created_at: string;
 }
 
@@ -236,7 +226,7 @@ export interface RecentUser {
     name: string;
     email: string;
     role: string;
-    created_at: string;
+    created_at: string | null;
 }
 
 export interface StatusMetaEntry {

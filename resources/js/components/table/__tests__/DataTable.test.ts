@@ -129,3 +129,31 @@ describe('DataTable header sorting', () => {
         expect(wrapper.emitted('sort')).toBeUndefined();
     });
 });
+
+describe('DataTable default cell rendering', () => {
+    it('renders an em dash for null, empty and missing fields and localizes booleans', () => {
+        const rows = [
+            { id: 'row-1', title: null, active: null },
+            { id: 'row-2', title: '   ', active: true },
+            { id: 'row-3', title: 'قيمة حقيقية', active: false },
+        ];
+        const columns = [
+            { key: 'title', label: 'العنوان', field: 'title' },
+            { key: 'active', label: 'النشط', field: 'active' },
+            { key: 'missing', label: 'غير موجود' },
+        ];
+
+        const wrapper = mount(DataTable, {
+            props: { rows, columns } as never,
+        });
+        wrappers.push(wrapper);
+
+        const cells = wrapper.findAll('tbody tr').map((row) => row.findAll('td').map((cell) => cell.text()));
+
+        expect(cells).toEqual([
+            ['—', '—', '—'],
+            ['—', 'نعم', '—'],
+            ['قيمة حقيقية', 'لا', '—'],
+        ]);
+    });
+});

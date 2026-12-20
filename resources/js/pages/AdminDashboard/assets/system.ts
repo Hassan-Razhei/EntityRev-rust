@@ -119,7 +119,6 @@ const deletions: AssetTableConfig<DeletedRow> = {
             placeholder: 'كل الأنواع',
         },
     ],
-    // `type_chip` is a styling token, not searchable text.
     searchText: (row) => [row.title, row.type_label, row.deleted_at_human, row.days_remaining].join(' '),
     searchPlaceholder: 'ابحث في سلة المحذوفات…',
     emptyTitle: 'سلة المحذوفات فارغة',
@@ -158,7 +157,8 @@ const activities: AssetTableConfig<RecentActivity> = {
         },
     ],
     // The avatar glyph and the entity type token are not meaningful search text.
-    searchText: (row) => [row.user_name, row.activity_type, row.entity_title, row.description ?? ''].join(' '),
+    searchText: (row) =>
+        [row.user_name ?? '', row.activity_type, row.entity_title ?? '', row.description ?? ''].join(' '),
     searchPlaceholder: 'ابحث بالمستخدم أو النشاط أو العنصر…',
     emptyTitle: 'لا توجد نشاطات مسجلة',
     emptyDescription: 'ستظهر العمليات هنا فور تنفيذها في المنظومة.',

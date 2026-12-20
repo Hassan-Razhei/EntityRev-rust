@@ -1,9 +1,5 @@
 <template>
-    <AssetTable :config="config" :asset="asset" :filters="filters" :stats="stats" :status-meta="statusMeta">
-        <template #cell-progress="{ value }">
-            <span class="tabular-nums text-emerald-300">{{ Number(value ?? 0) }}%</span>
-        </template>
-    </AssetTable>
+    <AssetTable :config="config" :asset="asset" :filters="filters" :stats="stats" :status-meta="statusMeta" />
 </template>
 
 <script setup lang="ts">

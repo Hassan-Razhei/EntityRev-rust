@@ -90,8 +90,12 @@ function valueOf(row: T, column: ColumnDef<T>): unknown {
 }
 
 function textOf(value: unknown): string {
-    if (value === null || value === undefined) return '';
-    return String(value);
+    if (value === null || value === undefined) return '—';
+    if (typeof value === 'boolean') return value ? 'نعم' : 'لا';
+
+    const text = String(value).trim();
+
+    return text.length > 0 ? text : '—';
 }
 
 function slotNameOf(column: ColumnDef<T>): string {

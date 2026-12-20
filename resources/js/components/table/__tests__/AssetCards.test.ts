@@ -45,8 +45,10 @@ interface CardRow {
     player_url?: string | null;
     show_url?: string | null;
     restore_url?: string | null;
-    tag?: string | null;
-    progress?: number | null;
+    is_academic?: boolean | null;
+    versions_count?: number | null;
+    current_node?: string | null;
+    editor_name?: string | null;
 }
 
 const publishedMeta = {
@@ -230,23 +232,81 @@ describe('AssetCards', () => {
     it('renders configured badges and formatted meta values while keeping zero', () => {
         const custom: CardConfig<CardRow> = {
             titleField: 'title',
-            badgeField: 'tag',
-            meta: [{ field: 'progress', label: 'نسبة الإنجاز', format: (value) => `${String(value)}%` }],
+            badgeField: 'is_academic',
+            badgeFormat: (value) => (value === true ? 'أكاديمي' : 'غير أكاديمي'),
+            meta: [{ field: 'versions_count', label: 'الإصدارات', format: (value) => `${String(value)} إصداراً` }],
         };
         const row = makeRow({
-            id: 'studio-1',
-            title: 'مخطوطة',
+            id: 'publisher-1',
+            title: 'دار النشر',
             status: null,
             description: null,
-            tag: 'وسم',
-            progress: 0,
+            is_academic: true,
+            versions_count: 0,
         });
         const wrapper = mountCards([row], { card: custom });
+        const card = wrapper.find('[data-card-id="publisher-1"]');
+
+        expect(card.text()).toContain('أكاديمي');
+        expect(card.find('dt').text()).toBe('الإصدارات');
+        expect(card.find('dd').text()).toBe('0 إصداراً');
+    });
+
+    it('renders studio book fields from real values and omits null ones', () => {
+        const studioCard: CardConfig<CardRow> = {
+            titleField: 'title',
+            meta: [
+                { field: 'current_node', label: 'العقدة الحالية', icon: '📍' },
+                { field: 'editor_name', label: 'آخر محرر', icon: '✍️' },
+            ],
+        };
+        const full = makeRow({
+            id: 'studio-1',
+            title: 'كتاب قيد التحرير',
+            status: null,
+            description: null,
+            current_node: 'باب الإيمان',
+            editor_name: 'محرر الاستوديو',
+        });
+        const wrapper = mountCards([full], { card: studioCard });
         const card = wrapper.find('[data-card-id="studio-1"]');
 
-        expect(card.text()).toContain('وسم');
-        expect(card.find('dt').text()).toBe('نسبة الإنجاز');
-        expect(card.find('dd').text()).toBe('0%');
+        expect(card.findAll('dd').map((node) => node.text())).toEqual(['باب الإيمان', 'محرر الاستوديو']);
+
+        const empty = makeRow({
+            id: 'studio-2',
+            title: 'كتاب بلا عقد',
+            status: null,
+            description: null,
+            current_node: null,
+            editor_name: null,
+        });
+        const emptyWrapper = mountCards([empty], { card: studioCard });
+        const emptyCard = emptyWrapper.find('[data-card-id="studio-2"]');
+        expect(emptyCard.find('dl').exists()).toBe(false);
+        expect(emptyCard.find('dd').exists()).toBe(false);
+    });
+
+    it('handles a null title without rendering fallback text', () => {
+        const row = makeRow({
+            id: 'null-title-1',
+            title: null,
+            status: null,
+            description: null,
+            author: null,
+            isbn: null,
+            has_cover: false,
+            reader_url: null,
+            edit_url: null,
+            studio_url: null,
+        });
+        const wrapper = mountCards([row]);
+        const card = wrapper.find('[data-card-id="null-title-1"]');
+
+        expect(card.exists()).toBe(true);
+        expect(card.find('h3').exists()).toBe(false);
+        expect(card.find('[role="img"]').exists()).toBe(false);
+        expect(card.text().trim()).toBe('');
     });
 
     it('toggles row selection through selectedIds and supports select-all', async () => {

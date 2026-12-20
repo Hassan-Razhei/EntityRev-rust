@@ -524,16 +524,16 @@ describe('AssetTable static local pagination and sorting', () => {
 
         await sortSelect(wrapper).setValue('الاسم:asc');
         await nextTick();
-        expect(firstCellTexts(wrapper)).toEqual(['أحمد', 'بكر', '']);
+        expect(firstCellTexts(wrapper)).toEqual(['أحمد', 'بكر', '—']);
         expect((sortSelect(wrapper).element as HTMLSelectElement).value).toBe('الاسم:asc');
 
         await sortSelect(wrapper).setValue('الاسم:desc');
         await nextTick();
-        expect(firstCellTexts(wrapper)).toEqual(['بكر', 'أحمد', '']);
+        expect(firstCellTexts(wrapper)).toEqual(['بكر', 'أحمد', '—']);
 
         await sortSelect(wrapper).setValue('العدد:asc');
         await nextTick();
-        expect(firstCellTexts(wrapper)).toEqual(['', 'بكر', 'أحمد']);
+        expect(firstCellTexts(wrapper)).toEqual(['—', 'بكر', 'أحمد']);
         expect(mock.routerGet).not.toHaveBeenCalled();
     });
 
