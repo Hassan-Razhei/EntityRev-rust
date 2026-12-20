@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use laravel::db::{self, col};
+use laravel::numeric::Decimal;
 use laravel::pagination::Paginator;
 use laravel::prelude::*;
 use laravel::str::Uuid;
@@ -150,11 +151,10 @@ pub struct BookRow {
     pub serial: String,
     pub title: String,
     pub slug: String,
-    pub author: String,
-    pub author_slug: String,
-    pub isbn: String,
+    pub author: Option<String>,
+    pub isbn: Option<String>,
     pub status: String,
-    pub description: String,
+    pub description: Option<String>,
     pub has_cover: bool,
     pub has_file: bool,
     pub created_at_human: String,
@@ -167,26 +167,24 @@ pub struct BookRow {
 pub struct ManuscriptRow {
     pub id: Uuid,
     pub serial: String,
-    pub code: String,
+    pub code: Option<String>,
     pub title: String,
-    pub original_title: String,
+    pub original_title: Option<String>,
     pub slug: String,
-    pub author: String,
-    pub scribe: String,
-    pub copyist: String,
-    pub copy_date: String,
-    pub century: String,
-    pub parts_count: String,
-    pub dimensions: String,
-    pub lines_count: String,
-    pub script_type: String,
-    pub source_library: String,
-    pub shelf_number: String,
-    pub condition: String,
+    pub author: Option<String>,
+    pub scribe: Option<String>,
+    pub copy_date: Option<String>,
+    pub century: Option<String>,
+    pub parts_count: Option<String>,
+    pub dimensions: Option<String>,
+    pub lines_count: Option<String>,
+    pub script_type: Option<String>,
+    pub source_library: Option<String>,
+    pub shelf_number: Option<String>,
+    pub condition: Option<String>,
     pub status: String,
-    pub notes: String,
-    pub description: String,
-    pub files: String,
+    pub notes: Option<String>,
+    pub description: Option<String>,
     pub has_cover: bool,
     pub has_file: bool,
     pub created_at_human: String,
@@ -199,18 +197,17 @@ pub struct ManuscriptRow {
 pub struct AudioRow {
     pub id: Uuid,
     pub serial: String,
-    pub code: String,
+    pub code: Option<String>,
     pub title: String,
     pub slug: String,
-    pub author: String,
-    pub duration: String,
-    pub format: String,
-    pub bitrate: String,
-    pub sample_rate: String,
-    pub file_size: String,
+    pub author: Option<String>,
+    pub duration: Option<String>,
+    pub format: Option<String>,
+    pub bitrate: Option<String>,
+    pub sample_rate: Option<String>,
+    pub file_size: Option<String>,
     pub status: String,
-    pub description: String,
-    pub files: String,
+    pub description: Option<String>,
     pub created_at_human: String,
     pub player_url: String,
     pub studio_url: String,
@@ -221,16 +218,15 @@ pub struct AudioRow {
 pub struct VideoRow {
     pub id: Uuid,
     pub serial: String,
-    pub code: String,
+    pub code: Option<String>,
     pub title: String,
     pub slug: String,
-    pub author: String,
-    pub duration: String,
-    pub format: String,
-    pub file_size: String,
+    pub author: Option<String>,
+    pub duration: Option<String>,
+    pub format: Option<String>,
+    pub file_size: Option<String>,
     pub status: String,
-    pub description: String,
-    pub files: String,
+    pub description: Option<String>,
     pub created_at_human: String,
     pub player_url: String,
     pub studio_url: String,
@@ -243,14 +239,12 @@ pub struct AuthorRow {
     pub serial: String,
     pub name: String,
     pub slug: String,
-    pub century_lived: String,
-    pub lifespan: String,
-    pub original_region: String,
-    pub madhab: String,
-    pub works_count: String,
+    pub century_lived: Option<String>,
+    pub lifespan: Option<String>,
+    pub original_region: Option<String>,
+    pub madhab: Option<String>,
     pub books_count: i64,
-    pub bio: String,
-    pub tag: String,
+    pub bio: Option<String>,
     pub profile_url: String,
     pub edit_url: String,
 }
@@ -261,11 +255,10 @@ pub struct PublisherRow {
     pub serial: String,
     pub name: String,
     pub slug: String,
-    pub country: String,
-    pub established_year: String,
-    pub publications_count: String,
-    pub status: String,
-    pub description: String,
+    pub country: Option<String>,
+    pub established_year: Option<i32>,
+    pub is_academic: bool,
+    pub versions_count: i64,
     pub profile_url: String,
     pub edit_url: String,
 }
@@ -275,30 +268,19 @@ pub struct DeletedRow {
     pub id: Uuid,
     pub title: String,
     pub type_label: &'static str,
-    pub type_chip: &'static str,
     pub deleted_at_human: String,
     pub days_remaining: String,
     pub restore_url: String,
 }
 
 impl DeletedRow {
-    fn new(
-        id: Uuid,
-        title: String,
-        type_label: &'static str,
-        type_chip: &'static str,
-        deleted_at: Option<Timestamp>,
-        base_url: &str,
-    ) -> Self {
+    fn new(id: Uuid, title: String, type_label: &'static str, deleted_at: Timestamp, base_url: &str) -> Self {
         Self {
             id,
             title,
             type_label,
-            type_chip,
-            deleted_at_human: deleted_at.map(human_ago).unwrap_or_else(|| "مؤخراً".to_owned()),
-            days_remaining: deleted_at
-                .map(days_remaining)
-                .unwrap_or_else(|| "باقي 30 يوماً".to_owned()),
+            deleted_at_human: human_ago(deleted_at),
+            days_remaining: days_remaining(deleted_at),
             restore_url: format!("{base_url}/{id}/restore"),
         }
     }
@@ -325,14 +307,14 @@ pub struct TagRow {
 #[derive(Serialize)]
 pub struct VersionRow {
     pub id: Uuid,
-    pub title: String,
+    pub title: Option<String>,
     pub edition_number: i32,
-    pub versionable_title: String,
+    pub versionable_title: Option<String>,
     pub versionable_type: String,
-    pub versionable_slug: String,
-    pub publisher_name: String,
+    pub versionable_slug: Option<String>,
+    pub publisher_name: Option<String>,
     pub format: String,
-    pub file_size_human: String,
+    pub file_size_human: Option<String>,
     pub created_at_human: String,
 }
 
@@ -342,10 +324,9 @@ pub struct StudioBookRow {
     pub serial_number: String,
     pub title: String,
     pub slug: String,
-    pub author: String,
-    pub current_node: String,
-    pub progress_percent: i32,
-    pub editor_name: String,
+    pub author: Option<String>,
+    pub current_node: Option<String>,
+    pub editor_name: Option<String>,
     pub updated_at_human: String,
     pub studio_url: String,
 }
@@ -354,9 +335,9 @@ pub struct StudioBookRow {
 pub struct CollectionRow {
     pub id: Uuid,
     pub name: String,
-    pub description: String,
+    pub description: Option<String>,
     pub is_public: bool,
-    pub user_name: String,
+    pub user_name: Option<String>,
     pub entities_count: i64,
     pub show_url: String,
     pub edit_url: String,
@@ -367,7 +348,7 @@ pub struct CollectionRow {
 pub struct SeriesRow {
     pub id: Uuid,
     pub title: String,
-    pub description: String,
+    pub description: Option<String>,
     pub order_column: i32,
     pub books_count: i64,
     pub show_url: String,
@@ -390,9 +371,9 @@ pub struct RecentActivity {
     pub kind: String,
     pub activity_type: String,
     pub description: Option<String>,
-    pub entity_title: String,
-    pub user_name: String,
-    pub user_avatar_char: String,
+    pub entity_title: Option<String>,
+    pub user_name: Option<String>,
+    pub user_avatar_char: Option<String>,
     pub created_at: String,
 }
 
@@ -402,7 +383,7 @@ pub struct RecentUser {
     pub name: String,
     pub email: String,
     pub role: String,
-    pub created_at: String,
+    pub created_at: Option<String>,
 }
 
 /// Aggregate every cockpit prop in one pass.
@@ -630,17 +611,7 @@ async fn books_page(filters: &CockpitFilters) -> laravel::Result<AssetPage<BookR
     };
 
     Ok(AssetPage::from_paginator(page.map(|book| {
-        let author = book
-            .author
-            .clone()
-            .filter(|author| !author.trim().is_empty())
-            .or_else(|| book.authors.first().map(|author| author.full_name.clone()))
-            .unwrap_or_else(|| "غير محدد".to_owned());
-        let author_slug = book
-            .authors
-            .first()
-            .map(|author| author.slug.clone())
-            .unwrap_or_else(|| "authors".to_owned());
+        let author = author_name(book.author.clone(), &book.authors);
         let reader_url = format!("/books/{}/reader", book.slug);
         let studio_url = format!("/studio/book/{}", book.slug);
         let edit_url = format!("/books/{}/edit", book.id);
@@ -651,12 +622,9 @@ async fn books_page(filters: &CockpitFilters) -> laravel::Result<AssetPage<BookR
             title: book.title,
             slug: book.slug,
             author,
-            author_slug,
-            isbn: book.isbn.unwrap_or_else(|| "—".to_owned()),
+            isbn: optional_text(book.isbn),
             status: stats::status_value(&book.status),
-            description: book
-                .description
-                .unwrap_or_else(|| "لا يوجد وصف متاح للمصنف حالياً.".to_owned()),
+            description: optional_text(book.description),
             has_cover: book.cover_path.is_some(),
             has_file: book.file_path.is_some() || with_versions.contains(&book.id),
             created_at_human: human_ago(book.created_at),
@@ -767,63 +735,48 @@ async fn publishers_page(filters: &CockpitFilters) -> laravel::Result<AssetPage<
         .page(filters.page_number())
         .await?;
 
-    Ok(AssetPage::from_paginator(page.map(publisher_row)))
+    let ids: Vec<Uuid> = page.items().iter().map(|publisher| publisher.id).collect();
+    let versions_count: HashMap<Uuid, i64> = if ids.is_empty() {
+        HashMap::new()
+    } else {
+        db::table("versions")
+            .filter(col("deleted_at").is_null() & col("publisher_id").is_in(&ids))
+            .select(("publisher_id", col("*").count().alias("count")))
+            .group_by(["publisher_id"])
+            .get::<(Uuid, i64)>()
+            .await?
+            .into_iter()
+            .collect()
+    };
+
+    Ok(AssetPage::from_paginator(page.map(|publisher| {
+        let count = versions_count.get(&publisher.id).copied().unwrap_or(0);
+
+        publisher_row(publisher, count)
+    })))
 }
 
 fn manuscript_row(manuscript: Manuscript) -> ManuscriptRow {
-    let author = manuscript.authors.first().map(|author| author.full_name.clone());
-    let scribe = manuscript
-        .scribe
-        .clone()
-        .filter(|scribe| !scribe.is_empty())
-        .or_else(|| author.clone())
-        .unwrap_or_else(|| "غير محدد".to_owned());
-    let original_title = manuscript
-        .original_title
-        .clone()
-        .unwrap_or_else(|| manuscript.title.clone());
-    let copy_date = manuscript.copy_date.clone().unwrap_or_else(|| "—".to_owned());
-    let century = manuscript
-        .century
-        .map_or_else(|| "القرن 7هـ".to_owned(), |century| format!("القرن {century}هـ"));
-    let parts_count = manuscript
-        .parts
+    let author = author_name(None, &manuscript.authors);
+    let original_title = optional_text(manuscript.original_title.clone());
+    let copy_date = optional_text(manuscript.copy_date.clone());
+    let century = manuscript.century.map(|century| format!("القرن {century}هـ"));
+    let parts_count = optional_text(manuscript.parts.clone()).map(|parts| format!("{parts} أجزاء"));
+    let dimensions = manuscript
+        .width_cm
         .as_ref()
-        .map_or_else(|| "كامل".to_owned(), |parts| format!("{parts} أجزاء"));
-    let dimensions = match (manuscript.width_cm, manuscript.height_cm) {
-        (Some(width), Some(height)) => format!("{width} × {height} سم"),
-        _ => "28 × 20 سم".to_owned(),
-    };
-    let lines_count = manuscript
-        .lines_per_page
-        .map_or_else(|| "22 سطر".to_owned(), |lines| format!("{lines} سطر"));
-    let script_type = manuscript
-        .script_type
-        .clone()
-        .unwrap_or_else(|| "نسخ أندلسي".to_owned());
-    let source_library = manuscript
-        .repository
-        .clone()
-        .or_else(|| manuscript.collection_name.clone())
-        .unwrap_or_else(|| "مكتبة كوبريلي - إسطنبول".to_owned());
-    let shelf_number = manuscript
-        .catalog_number
-        .clone()
-        .or_else(|| manuscript.shelf_mark.clone())
-        .unwrap_or_else(|| format!("MS-{:03}", manuscript.serial_number % 1000));
-    let condition = manuscript
-        .physical_condition
-        .clone()
-        .unwrap_or_else(|| "ممتازة 95%".to_owned());
+        .zip(manuscript.height_cm.as_ref())
+        .map(|(width, height)| format!("{} × {} سم", decimal_text(width), decimal_text(height)));
+    let lines_count = manuscript.lines_per_page.map(|lines| format!("{lines} سطر"));
+    let script_type = optional_text(manuscript.script_type.clone());
+    let source_library =
+        optional_text(manuscript.repository.clone()).or_else(|| optional_text(manuscript.collection_name.clone()));
+    let shelf_number =
+        optional_text(manuscript.catalog_number.clone()).or_else(|| optional_text(manuscript.shelf_mark.clone()));
+    let condition = optional_text(manuscript.physical_condition.clone());
     let status = stats::status_value(&manuscript.status);
-    let notes = manuscript
-        .notes
-        .clone()
-        .unwrap_or_else(|| "نسخة خزائنية متقنة ومحققة.".to_owned());
-    let description = manuscript
-        .description
-        .clone()
-        .unwrap_or_else(|| "مخطوط نفيس من ذخائر المجموعات التراثية.".to_owned());
+    let notes = optional_text(manuscript.notes.clone());
+    let description = optional_text(manuscript.description.clone());
     let reader_url = format!("/reader/manuscript/{}", manuscript.slug);
     let studio_url = format!("/studio/manuscript/{}", manuscript.slug);
     let edit_url = format!("/manuscripts/{}/edit", manuscript.id);
@@ -831,13 +784,12 @@ fn manuscript_row(manuscript: Manuscript) -> ManuscriptRow {
     ManuscriptRow {
         id: manuscript.id,
         serial: serial(manuscript.serial_number),
-        code: asset_code("MS", manuscript.code.as_deref(), manuscript.id),
+        code: optional_text(manuscript.code),
         title: manuscript.title,
         original_title,
         slug: manuscript.slug,
-        author: author.unwrap_or_else(|| scribe.clone()),
-        scribe: scribe.clone(),
-        copyist: scribe,
+        author,
+        scribe: optional_text(manuscript.scribe),
         copy_date,
         century,
         parts_count,
@@ -850,7 +802,6 @@ fn manuscript_row(manuscript: Manuscript) -> ManuscriptRow {
         status,
         notes,
         description,
-        files: "🖼️ غلاف + 📜 لوحات".to_owned(),
         has_cover: manuscript.cover_path.is_some(),
         has_file: manuscript.file_path.is_some(),
         created_at_human: human_ago(manuscript.created_at),
@@ -861,29 +812,12 @@ fn manuscript_row(manuscript: Manuscript) -> ManuscriptRow {
 }
 
 fn audio_row(audio: Audio) -> AudioRow {
-    let author = audio
-        .authors
-        .first()
-        .map(|author| author.full_name.clone())
-        .unwrap_or_else(|| "غير محدد".to_owned());
-    let duration = duration_hms(if audio.duration_ms > 0 {
-        audio.duration_ms
-    } else {
-        3_600_000
-    });
-    let format = audio.format.to_uppercase();
-    let format = if format.is_empty() { "MP3".to_owned() } else { format };
-    let bitrate = audio
-        .bitrate
-        .map_or_else(|| "320 kbps".to_owned(), |bitrate| format!("{bitrate} kbps"));
-    let sample_rate = audio
-        .sample_rate
-        .map_or_else(|| "44.1 kHz".to_owned(), |rate| format!("{rate} kHz"));
-    let file_size = if audio.file_size_bytes > 0 {
-        file_size_human(audio.file_size_bytes)
-    } else {
-        "95 MB".to_owned()
-    };
+    let author = author_name(audio.speaker.clone(), &audio.authors);
+    let duration = (audio.duration_ms > 0).then(|| duration_hms(audio.duration_ms));
+    let format = optional_text(Some(audio.format.clone())).map(|format| format.to_uppercase());
+    let bitrate = audio.bitrate.map(|bitrate| format!("{bitrate} kbps"));
+    let sample_rate = audio.sample_rate.map(|rate| format!("{rate} Hz"));
+    let file_size = (audio.file_size_bytes > 0).then(|| file_size_human(audio.file_size_bytes));
     let player_url = format!("/audios/{}/player", audio.slug);
     let studio_url = format!("/studio/audio/{}", audio.slug);
     let edit_url = format!("/audios/{}/edit", audio.id);
@@ -891,7 +825,7 @@ fn audio_row(audio: Audio) -> AudioRow {
     AudioRow {
         id: audio.id,
         serial: serial(audio.serial_number),
-        code: asset_code("AUD", audio.code.as_deref(), audio.id),
+        code: optional_text(audio.code),
         title: audio.title,
         slug: audio.slug,
         author,
@@ -901,10 +835,7 @@ fn audio_row(audio: Audio) -> AudioRow {
         sample_rate,
         file_size,
         status: stats::status_value(&audio.status),
-        description: audio
-            .description
-            .unwrap_or_else(|| "تسجيل صوتي عالي النقاء متزامن مع النص.".to_owned()),
-        files: "🎧 صوتي + 🖼️ غلاف".to_owned(),
+        description: optional_text(audio.description),
         created_at_human: human_ago(audio.created_at),
         player_url,
         studio_url,
@@ -913,23 +844,10 @@ fn audio_row(audio: Audio) -> AudioRow {
 }
 
 fn video_row(video: Video) -> VideoRow {
-    let author = video
-        .authors
-        .first()
-        .map(|author| author.full_name.clone())
-        .unwrap_or_else(|| "غير محدد".to_owned());
-    let duration = duration_hms(if video.duration_ms > 0 {
-        video.duration_ms
-    } else {
-        5_400_000
-    });
-    let format = video.format.to_uppercase();
-    let format = if format.is_empty() { "MP4".to_owned() } else { format };
-    let file_size = if video.file_size_bytes > 0 {
-        file_size_human(video.file_size_bytes)
-    } else {
-        "1.4 GB".to_owned()
-    };
+    let author = author_name(video.speaker.clone(), &video.authors);
+    let duration = (video.duration_ms > 0).then(|| duration_hms(video.duration_ms));
+    let format = optional_text(Some(video.format.clone())).map(|format| format.to_uppercase());
+    let file_size = (video.file_size_bytes > 0).then(|| file_size_human(video.file_size_bytes));
     let player_url = format!("/videos/{}/player", video.slug);
     let studio_url = format!("/studio/video/{}", video.slug);
     let edit_url = format!("/videos/{}/edit", video.id);
@@ -937,7 +855,7 @@ fn video_row(video: Video) -> VideoRow {
     VideoRow {
         id: video.id,
         serial: serial(video.serial_number),
-        code: asset_code("VID", video.code.as_deref(), video.id),
+        code: optional_text(video.code),
         title: video.title,
         slug: video.slug,
         author,
@@ -945,10 +863,7 @@ fn video_row(video: Video) -> VideoRow {
         format,
         file_size,
         status: stats::status_value(&video.status),
-        description: video
-            .description
-            .unwrap_or_else(|| "تسجيل مرئي فائق الدقة مع ترجمة وشروحات.".to_owned()),
-        files: "▶️ مرئي + 🖼️ غلاف".to_owned(),
+        description: optional_text(video.description),
         created_at_human: human_ago(video.created_at),
         player_url,
         studio_url,
@@ -957,23 +872,15 @@ fn video_row(video: Video) -> VideoRow {
 }
 
 fn author_row(author: Author, books_count: i64) -> AuthorRow {
-    let century_lived = author
-        .century_hijri
-        .map_or_else(|| "القرن 8 هـ".to_owned(), |century| format!("القرن {century} هـ"));
+    let century_lived = author.century_hijri.map(|century| format!("القرن {century} هـ"));
     let lifespan = match (author.birth_hijri_year, author.death_hijri_year) {
-        (Some(birth), Some(death)) => format!("{birth} - {death} هـ"),
-        (_, Some(death)) => format!("توفي {death} هـ"),
-        _ => "عصر متقدم".to_owned(),
+        (Some(birth), Some(death)) => Some(format!("{birth} - {death} هـ")),
+        (_, Some(death)) => Some(format!("توفي {death} هـ")),
+        _ => None,
     };
-    let original_region = author
-        .original_region
-        .clone()
-        .unwrap_or_else(|| "الجزيرة العربية".to_owned());
-    let madhab = author.madhab.clone().unwrap_or_else(|| "مجتهد".to_owned());
-    let bio = author
-        .bio
-        .clone()
-        .unwrap_or_else(|| "عَلَم من أئمة الإسلام ومصنف بارز في العلوم الشرعية والتاريخية.".to_owned());
+    let original_region = optional_text(author.original_region.clone());
+    let madhab = optional_text(author.madhab.clone());
+    let bio = optional_text(author.bio.clone());
     let profile_url = format!("/authors/{}", author.id);
     let edit_url = format!("/authors/{}/edit", author.id);
 
@@ -986,16 +893,14 @@ fn author_row(author: Author, books_count: i64) -> AuthorRow {
         lifespan,
         original_region,
         madhab,
-        works_count: format!("{} مصنفاً بالأرشيف", books_count.max(1)),
         books_count,
         bio,
-        tag: "عَلَم محقق 🏛️".to_owned(),
         profile_url,
         edit_url,
     }
 }
 
-fn publisher_row(publisher: Publisher) -> PublisherRow {
+fn publisher_row(publisher: Publisher, versions_count: i64) -> PublisherRow {
     let profile_url = format!("/publishers/{}", publisher.id);
     let edit_url = format!("/publishers/{}/edit", publisher.id);
 
@@ -1004,13 +909,10 @@ fn publisher_row(publisher: Publisher) -> PublisherRow {
         serial: serial(publisher.serial_number),
         name: publisher.name,
         slug: publisher.slug,
-        country: publisher.country_code.unwrap_or_else(|| "بيروت - لبنان".to_owned()),
-        established_year: publisher
-            .establishment_year
-            .map_or_else(|| "1985".to_owned(), |year| year.to_string()),
-        publications_count: "150 مطبوعة مؤرشفة".to_owned(),
-        status: "ناشر معتمد 🏢".to_owned(),
-        description: "مؤسسة ودور نشر تراثية متخصصة في طباعة وتحقيق التراث الإسلامي بأعلى معايير الإخراج.".to_owned(),
+        country: optional_text(publisher.country_code),
+        established_year: publisher.establishment_year,
+        is_academic: publisher.is_academic,
+        versions_count,
         profile_url,
         edit_url,
     }
@@ -1030,22 +932,21 @@ async fn recent_activities() -> laravel::Result<Vec<RecentActivity>> {
         .into_iter()
         .map(|activity| {
             let kind = activity.entity_type.name().to_lowercase();
-            let entity_title = titles
-                .get(&(kind.clone(), activity.entity_id))
-                .cloned()
-                .unwrap_or_else(|| "النظام".to_owned());
+            let entity_title = titles.get(&(kind.clone(), activity.entity_id)).cloned();
             let user_name = activity
                 .user
                 .as_ref()
-                .map(|user| user.name.clone())
-                .unwrap_or_else(|| "مدير النظام".to_owned());
-            let user_avatar_char = user_name.chars().next().map_or_else(|| "م".to_owned(), String::from);
+                .and_then(|user| optional_text(Some(user.name.clone())));
+            let user_avatar_char = user_name
+                .as_ref()
+                .and_then(|name| name.chars().next())
+                .map(String::from);
 
             RecentActivity {
                 id: activity.id,
                 kind,
                 activity_type: activity.activity_type,
-                description: activity.description,
+                description: optional_text(activity.description),
                 entity_title,
                 user_name,
                 user_avatar_char,
@@ -1128,11 +1029,13 @@ async fn recent_users() -> laravel::Result<Vec<RecentUser>> {
             name: user.name,
             email: user.email,
             role: user.role.value().to_owned(),
-            created_at: user.created_at.map(human_ago).unwrap_or_else(|| "الآن".to_owned()),
+            created_at: user.created_at.map(human_ago),
         })
         .collect())
 }
 
+/// The trash lists soft-deleted rows from the entity tables themselves; the
+/// separate `deletions` audit table is not used by this cockpit.
 async fn deletions() -> laravel::Result<Vec<DeletedRow>> {
     let mut rows = Vec::new();
 
@@ -1143,14 +1046,15 @@ async fn deletions() -> laravel::Result<Vec<DeletedRow>> {
         .get()
         .await?
     {
-        rows.push(DeletedRow::new(
-            book.id,
-            book.title,
-            "كتاب / Book",
-            "chip-studio",
-            book.deleted_at,
-            "/books",
-        ));
+        if let Some(deleted_at) = book.deleted_at {
+            rows.push(DeletedRow::new(
+                book.id,
+                book.title,
+                "كتاب / Book",
+                deleted_at,
+                "/books",
+            ));
+        }
     }
     for manuscript in Manuscript::query()
         .filter(Manuscript::deleted_at.is_not_null())
@@ -1159,14 +1063,15 @@ async fn deletions() -> laravel::Result<Vec<DeletedRow>> {
         .get()
         .await?
     {
-        rows.push(DeletedRow::new(
-            manuscript.id,
-            manuscript.title,
-            "مخطوط / Manuscript",
-            "chip-academic",
-            manuscript.deleted_at,
-            "/manuscripts",
-        ));
+        if let Some(deleted_at) = manuscript.deleted_at {
+            rows.push(DeletedRow::new(
+                manuscript.id,
+                manuscript.title,
+                "مخطوط / Manuscript",
+                deleted_at,
+                "/manuscripts",
+            ));
+        }
     }
     for audio in Audio::query()
         .filter(Audio::deleted_at.is_not_null())
@@ -1175,14 +1080,15 @@ async fn deletions() -> laravel::Result<Vec<DeletedRow>> {
         .get()
         .await?
     {
-        rows.push(DeletedRow::new(
-            audio.id,
-            audio.title,
-            "صوتي / Audio",
-            "chip-editor",
-            audio.deleted_at,
-            "/audios",
-        ));
+        if let Some(deleted_at) = audio.deleted_at {
+            rows.push(DeletedRow::new(
+                audio.id,
+                audio.title,
+                "صوتي / Audio",
+                deleted_at,
+                "/audios",
+            ));
+        }
     }
     for video in Video::query()
         .filter(Video::deleted_at.is_not_null())
@@ -1191,14 +1097,15 @@ async fn deletions() -> laravel::Result<Vec<DeletedRow>> {
         .get()
         .await?
     {
-        rows.push(DeletedRow::new(
-            video.id,
-            video.title,
-            "مرئي / Video",
-            "chip-public",
-            video.deleted_at,
-            "/videos",
-        ));
+        if let Some(deleted_at) = video.deleted_at {
+            rows.push(DeletedRow::new(
+                video.id,
+                video.title,
+                "مرئي / Video",
+                deleted_at,
+                "/videos",
+            ));
+        }
     }
     for author in Author::query()
         .filter(Author::deleted_at.is_not_null())
@@ -1207,14 +1114,15 @@ async fn deletions() -> laravel::Result<Vec<DeletedRow>> {
         .get()
         .await?
     {
-        rows.push(DeletedRow::new(
-            author.id,
-            author.full_name,
-            "مؤلف / Author",
-            "chip-admin",
-            author.deleted_at,
-            "/authors",
-        ));
+        if let Some(deleted_at) = author.deleted_at {
+            rows.push(DeletedRow::new(
+                author.id,
+                author.full_name,
+                "مؤلف / Author",
+                deleted_at,
+                "/authors",
+            ));
+        }
     }
 
     Ok(rows)
@@ -1294,6 +1202,7 @@ async fn versions() -> laravel::Result<Vec<VersionRow>> {
             "created_at",
         ])
         .order_by(col("created_at").desc())
+        .order_by(col("id").desc())
         .limit(50)
         .get()
         .await?;
@@ -1363,57 +1272,88 @@ async fn versions() -> laravel::Result<Vec<VersionRow>> {
         .into_iter()
         .map(|record| {
             let target = targets.get(&(record.versionable_type.clone(), record.versionable_id));
-            let versionable_title = target.map(|target| target.0.clone()).unwrap_or_default();
-            let versionable_slug = target.map(|target| target.1.clone()).unwrap_or_default();
-            let title = record
-                .title
-                .clone()
-                .filter(|title| !title.is_empty())
-                .unwrap_or_else(|| {
-                    if versionable_title.is_empty() {
-                        format!("إصدار #{}", record.edition_number)
-                    } else {
-                        format!("طبعة {versionable_title}")
-                    }
-                });
+            let versionable_title = target.and_then(|target| optional_text(Some(target.0.clone())));
+            let versionable_slug = target.and_then(|target| optional_text(Some(target.1.clone())));
+            let publisher_name = record
+                .publisher_id
+                .and_then(|publisher| publishers.get(&publisher).cloned())
+                .and_then(|name| optional_text(Some(name)));
 
             VersionRow {
                 id: record.id,
-                title,
+                title: optional_text(record.title),
                 edition_number: record.edition_number,
-                versionable_title: if versionable_title.is_empty() {
-                    "—".to_owned()
-                } else {
-                    versionable_title
-                },
+                versionable_title,
                 versionable_type: record.versionable_type,
                 versionable_slug,
-                publisher_name: record
-                    .publisher_id
-                    .and_then(|publisher| publishers.get(&publisher).cloned())
-                    .unwrap_or_else(|| "الأرشيف الموحد".to_owned()),
+                publisher_name,
                 format: record.format.to_uppercase(),
-                file_size_human: if record.file_size_bytes > 0 {
-                    megabytes(record.file_size_bytes)
-                } else {
-                    "—".to_owned()
-                },
+                file_size_human: (record.file_size_bytes > 0).then(|| file_size_human(record.file_size_bytes)),
                 created_at_human: human_ago(record.created_at),
             }
         })
         .collect())
 }
 
+#[derive(db::FromRow)]
+struct LatestContentNode {
+    entity_id: Uuid,
+    title: String,
+    last_editor_id: Option<Uuid>,
+}
+
 /// The studio's book queue: the shared book list pipeline narrowed to the
 /// statuses its counter counts.
 async fn studio_books(filters: &CockpitFilters) -> laravel::Result<Vec<StudioBookRow>> {
-    Ok(books(filters)
+    let books: Vec<Book> = books(filters)
         .filter(Book::status.is_in(stats::STUDIO_BOOK_STATUSES))
+        .with(Book::authors)
         .limit(20)
         .get()
-        .await?
+        .await?;
+
+    let ids: Vec<Uuid> = books.iter().map(|book| book.id).collect();
+    let nodes: HashMap<Uuid, LatestContentNode> = if ids.is_empty() {
+        HashMap::new()
+    } else {
+        let records: Vec<LatestContentNode> = db::table("content_nodes")
+            .filter(col("deleted_at").is_null() & col("entity_type").eq("book") & col("entity_id").is_in(&ids))
+            .select(["entity_id", "title", "last_editor_id"])
+            .order_by(col("updated_at").desc())
+            .order_by(col("id").desc())
+            .get()
+            .await?;
+
+        let mut latest = HashMap::new();
+        for record in records {
+            latest.entry(record.entity_id).or_insert(record);
+        }
+        latest
+    };
+
+    let editor_ids: Vec<Uuid> = nodes.values().filter_map(|node| node.last_editor_id).collect();
+    let editors: HashMap<Uuid, String> = if editor_ids.is_empty() {
+        HashMap::new()
+    } else {
+        User::query()
+            .filter(User::id.is_in(&editor_ids))
+            .get()
+            .await?
+            .into_iter()
+            .map(|user| (user.id, user.name))
+            .collect()
+    };
+
+    Ok(books
         .into_iter()
         .map(|book| {
+            let author = author_name(book.author.clone(), &book.authors);
+            let latest = nodes.get(&book.id);
+            let current_node = latest.and_then(|node| optional_text(Some(node.title.clone())));
+            let editor_name = latest
+                .and_then(|node| node.last_editor_id)
+                .and_then(|editor_id| editors.get(&editor_id).cloned())
+                .and_then(|name| optional_text(Some(name)));
             let studio_url = format!("/studio/book/{}", book.slug);
 
             StudioBookRow {
@@ -1421,13 +1361,9 @@ async fn studio_books(filters: &CockpitFilters) -> laravel::Result<Vec<StudioBoo
                 serial_number: serial(book.serial_number),
                 title: book.title,
                 slug: book.slug,
-                author: book
-                    .author
-                    .filter(|author| !author.trim().is_empty())
-                    .unwrap_or_else(|| "مؤلف تراثي".to_owned()),
-                current_node: "الباب الأول: المقدمة التمهيدية".to_owned(),
-                progress_percent: 75,
-                editor_name: "فريق التحقيق الأكاديمي".to_owned(),
+                author,
+                current_node,
+                editor_name,
                 updated_at_human: human_ago(book.updated_at),
                 studio_url,
             }
@@ -1460,15 +1396,12 @@ async fn collections() -> laravel::Result<Vec<CollectionRow>> {
             CollectionRow {
                 id: collection.id,
                 name: collection.name,
-                description: collection
-                    .description
-                    .unwrap_or_else(|| "مجموعة مختارة لتنظيم الأصول التراثية والمعرفية.".to_owned()),
+                description: optional_text(collection.description),
                 is_public: collection.is_public,
                 user_name: collection
                     .user
                     .as_ref()
-                    .map(|user| user.name.clone())
-                    .unwrap_or_else(|| "المشرف العام".to_owned()),
+                    .and_then(|user| optional_text(Some(user.name.clone()))),
                 entities_count: entities_count.get(&collection.id).copied().unwrap_or(0),
                 show_url,
                 edit_url,
@@ -1497,9 +1430,7 @@ async fn series() -> laravel::Result<Vec<SeriesRow>> {
             SeriesRow {
                 id: series.id,
                 title: series.title,
-                description: series
-                    .description
-                    .unwrap_or_else(|| "سلسلة علمية متسلسلة لجمع الأجزاء والمصنفات التخصصية.".to_owned()),
+                description: optional_text(series.description),
                 order_column: series.order_column,
                 books_count: books_count.get(&series.id).copied().unwrap_or(0),
                 show_url,
@@ -1547,24 +1478,24 @@ async fn grouped_counts(
     Ok(rows.into_iter().collect())
 }
 
-fn serial(number: i64) -> String {
-    format!("#{number:05}")
+fn optional_text(value: Option<String>) -> Option<String> {
+    value.filter(|text| !text.trim().is_empty())
 }
 
-fn asset_code(prefix: &str, code: Option<&str>, id: Uuid) -> String {
-    match code.filter(|code| !code.is_empty()) {
-        Some(code) => code.to_owned(),
-        None => {
-            let hex: String = id
-                .to_string()
-                .chars()
-                .filter(|character| *character != '-')
-                .take(4)
-                .collect();
+fn author_name(primary: Option<String>, authors: &[Author]) -> Option<String> {
+    optional_text(primary).or_else(|| {
+        authors
+            .first()
+            .and_then(|author| optional_text(Some(author.full_name.clone())))
+    })
+}
 
-            format!("{prefix}-{}-01", hex.to_uppercase())
-        }
-    }
+fn decimal_text(value: &Decimal) -> String {
+    value.normalized().to_string()
+}
+
+fn serial(number: i64) -> String {
+    format!("#{number:05}")
 }
 
 fn duration_hms(milliseconds: i64) -> String {
@@ -1589,10 +1520,6 @@ fn file_size_human(bytes: i64) -> String {
     }
 }
 
-fn megabytes(bytes: i64) -> String {
-    format!("{:.1} MB", bytes.max(0) as f64 / 1_048_576.0)
-}
-
 /// A relative time in Arabic, mirroring `diffForHumans` for past timestamps.
 fn human_ago(timestamp: Timestamp) -> String {
     let seconds = -laravel::now().timestamp().diff_in_seconds(&timestamp);
@@ -1614,9 +1541,11 @@ fn human_ago(timestamp: Timestamp) -> String {
     }
 }
 
-/// Days left before a soft-deleted row leaves the 30-day trash bin.
+/// Days left before a soft-deleted row leaves the trash bin.
 fn days_remaining(deleted_at: Timestamp) -> String {
+    const RETENTION_DAYS: i64 = 30;
+
     let elapsed = -laravel::now().timestamp().diff_in_days(&deleted_at);
 
-    format!("باقي {} يوماً", (30 - elapsed).max(0))
+    format!("باقي {} يوماً", (RETENTION_DAYS - elapsed).max(0))
 }

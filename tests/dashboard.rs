@@ -1,6 +1,11 @@
 use app::models::{Author, Book, Manuscript, User, UserRole};
+use laravel::db;
 use laravel::model::update;
+use laravel::numeric::Decimal;
+use laravel::str::Uuid;
 use laravel::testing::prelude::*;
+use laravel::time::Timestamp;
+use serde_json::json;
 
 #[laravel::test]
 async fn dashboard_shows_every_prop_to_the_super_admin(app: Application) -> laravel::Result<()> {
@@ -160,10 +165,11 @@ async fn dashboard_aggregates_every_cockpit_section(app: Application) -> laravel
         .equals("collections.0.name", "Al-Maktaba")
         .equals("series.0.title", "Silsila")
         .equals("topics.0.name", "Aqida")
-        .equals("versions.0.title", "طبعة Al-Shifa")
+        .equals("versions.0.title", json!(null))
         .equals("versions.0.versionable_title", "Al-Shifa")
         .equals("versions.0.versionable_type", "book")
-        .equals("versions.0.publisher_name", "الأرشيف الموحد")
+        .equals("versions.0.publisher_name", json!(null))
+        .equals("versions.0.file_size_human", json!(null))
         .equals("deletions.0.title", "Old edition")
         .equals("stats.deletions", 1)
         .has_count("studioBooks", 1);
@@ -745,6 +751,604 @@ async fn dashboard_asset_urls_stay_relative_and_never_leak_paths(app: Applicatio
             "`{key}` leaks a Windows-style path separator: {text}"
         );
     }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn dashboard_returns_null_for_every_missing_optional_value(app: Application) -> laravel::Result<()> {
+    use app::models::{Audio, Collection, Publisher, Series, Video};
+
+    let mut admin = User::factory().super_admin().create().await?;
+    update!(admin {
+        created_at: None::<Timestamp>
+    })
+    .await?;
+    let _book = Book::factory().titled("Minimal book").create().await?;
+
+    let mut manuscript = Manuscript::factory().titled("Minimal manuscript").create().await?;
+    update!(manuscript {
+        code: None::<String>,
+        original_title: None::<String>,
+        scribe: None::<String>,
+        copy_date: None::<String>,
+        century: None::<i32>,
+        parts: None::<String>,
+        width_cm: None::<Decimal>,
+        height_cm: None::<Decimal>,
+        lines_per_page: None::<i32>,
+        script_type: None::<String>,
+        repository: None::<String>,
+        shelf_mark: None::<String>,
+        collection_name: None::<String>,
+        catalog_number: None::<String>,
+        physical_condition: None::<String>,
+        notes: None::<String>,
+        description: None::<String>,
+    })
+    .await?;
+
+    let mut audio = Audio::factory().titled("Minimal audio").create().await?;
+    update!(audio {
+        code: None::<String>,
+        speaker: None::<String>,
+        duration_ms: 0,
+        format: "".to_owned(),
+        bitrate: None::<i32>,
+        sample_rate: None::<i32>,
+        file_size_bytes: 0,
+        description: None::<String>,
+    })
+    .await?;
+
+    let mut video = Video::factory().titled("Minimal video").create().await?;
+    update!(video {
+        code: None::<String>,
+        speaker: None::<String>,
+        duration_ms: 0,
+        format: "".to_owned(),
+        bitrate: None::<i32>,
+        file_size_bytes: 0,
+        description: None::<String>,
+    })
+    .await?;
+
+    let mut author = Author::factory().named("Minimal author").create().await?;
+    update!(author {
+        century_hijri: None::<i16>,
+        birth_hijri_year: None::<i32>,
+        death_hijri_year: None::<i32>,
+        madhab: None::<String>,
+        original_region: None::<String>,
+        bio: None::<String>,
+    })
+    .await?;
+
+    let mut publisher = Publisher::factory().named("Minimal publisher").create().await?;
+    update!(publisher {
+        country_code: None::<String>,
+        city: None::<String>,
+        establishment_year: None::<i32>,
+        is_academic: false,
+    })
+    .await?;
+
+    let mut collection = Collection::factory().named("Minimal collection").create().await?;
+    update!(collection {
+        description: None::<String>,
+        user_id: None::<Uuid>,
+    })
+    .await?;
+
+    let mut series = Series::factory().titled("Minimal series").create().await?;
+    update!(series {
+        description: None::<String>,
+    })
+    .await?;
+
+    db::table("versions")
+        .insert(db::values! {
+            id: Uuid::from_u128(101),
+            versionable_type: "book",
+            versionable_id: Uuid::from_u128(102),
+        })
+        .await?;
+
+    db::table("activities")
+        .insert(db::values! {
+            id: Uuid::from_u128(103),
+            entity_type: "book",
+            entity_id: Uuid::from_u128(104),
+            activity_type: "created",
+        })
+        .await?;
+
+    let mut removed = Book::factory().titled("Removed minimal").create().await?;
+    update!(removed {
+        deleted_at: laravel::now()
+    })
+    .await?;
+
+    let response = app.get("/superadmin/dashboard").acting_as(&admin).await;
+    let page = response.assert_ok().assert_inertia();
+    page.component("AdminDashboard/Index");
+
+    for (path, _) in [
+        ("books.data.0.author", "author"),
+        ("books.data.0.isbn", "isbn"),
+        ("books.data.0.description", "description"),
+        ("manuscripts.data.0.code", "code"),
+        ("manuscripts.data.0.original_title", "original_title"),
+        ("manuscripts.data.0.author", "author"),
+        ("manuscripts.data.0.scribe", "scribe"),
+        ("manuscripts.data.0.copy_date", "copy_date"),
+        ("manuscripts.data.0.century", "century"),
+        ("manuscripts.data.0.parts_count", "parts_count"),
+        ("manuscripts.data.0.dimensions", "dimensions"),
+        ("manuscripts.data.0.lines_count", "lines_count"),
+        ("manuscripts.data.0.script_type", "script_type"),
+        ("manuscripts.data.0.source_library", "source_library"),
+        ("manuscripts.data.0.shelf_number", "shelf_number"),
+        ("manuscripts.data.0.condition", "condition"),
+        ("manuscripts.data.0.notes", "notes"),
+        ("manuscripts.data.0.description", "description"),
+        ("audios.data.0.code", "code"),
+        ("audios.data.0.author", "author"),
+        ("audios.data.0.duration", "duration"),
+        ("audios.data.0.format", "format"),
+        ("audios.data.0.bitrate", "bitrate"),
+        ("audios.data.0.sample_rate", "sample_rate"),
+        ("audios.data.0.file_size", "file_size"),
+        ("audios.data.0.description", "description"),
+        ("videos.data.0.code", "code"),
+        ("videos.data.0.author", "author"),
+        ("videos.data.0.duration", "duration"),
+        ("videos.data.0.format", "format"),
+        ("videos.data.0.file_size", "file_size"),
+        ("videos.data.0.description", "description"),
+        ("authors.data.0.century_lived", "century_lived"),
+        ("authors.data.0.lifespan", "lifespan"),
+        ("authors.data.0.original_region", "original_region"),
+        ("authors.data.0.madhab", "madhab"),
+        ("authors.data.0.bio", "bio"),
+        ("publishers.data.0.country", "country"),
+        ("publishers.data.0.established_year", "established_year"),
+        ("versions.0.title", "title"),
+        ("versions.0.versionable_title", "versionable_title"),
+        ("versions.0.versionable_slug", "versionable_slug"),
+        ("versions.0.publisher_name", "publisher_name"),
+        ("versions.0.file_size_human", "file_size_human"),
+        ("studioBooks.0.author", "author"),
+        ("studioBooks.0.current_node", "current_node"),
+        ("studioBooks.0.editor_name", "editor_name"),
+        ("collections.0.description", "description"),
+        ("collections.0.user_name", "user_name"),
+        ("series.0.description", "description"),
+        ("recentActivities.0.description", "description"),
+        ("recentActivities.0.entity_title", "entity_title"),
+        ("recentActivities.0.user_name", "user_name"),
+        ("recentActivities.0.user_avatar_char", "user_avatar_char"),
+        ("recentUsers.0.created_at", "created_at"),
+    ] {
+        page.equals(path, json!(null));
+    }
+
+    page.equals("publishers.data.0.is_academic", false)
+        .equals("publishers.data.0.versions_count", 0)
+        .equals("versions.0.format", "PDF")
+        .equals("versions.0.edition_number", 1)
+        .equals("versions.0.versionable_type", "book")
+        .equals("authors.data.0.books_count", 0)
+        .equals("collections.0.is_public", false)
+        .equals("collections.0.entities_count", 0)
+        .equals("series.0.books_count", 0)
+        .equals("deletions.0.title", "Removed minimal")
+        .equals("deletions.0.deleted_at_human", "منذ لحظات")
+        .equals("deletions.0.days_remaining", "باقي 30 يوماً");
+
+    for path in [
+        "books.data.0.author_slug",
+        "manuscripts.data.0.copyist",
+        "manuscripts.data.0.files",
+        "audios.data.0.files",
+        "videos.data.0.files",
+        "authors.data.0.works_count",
+        "authors.data.0.tag",
+        "publishers.data.0.status",
+        "publishers.data.0.publications_count",
+        "publishers.data.0.description",
+        "studioBooks.0.progress_percent",
+        "deletions.0.type_chip",
+    ] {
+        page.missing(path);
+    }
+
+    let mut rows = String::new();
+    for path in [
+        "books.data.0",
+        "manuscripts.data.0",
+        "audios.data.0",
+        "videos.data.0",
+        "authors.data.0",
+        "publishers.data.0",
+        "versions.0",
+        "studioBooks.0",
+        "collections.0",
+        "series.0",
+        "recentActivities.0",
+        "recentUsers.0",
+    ] {
+        let row = page
+            .prop(path)
+            .unwrap_or_else(|| panic!("`{path}` is missing from the page"));
+        rows.push_str(&row.to_string());
+    }
+
+    for fabricated in [
+        "28 × 20 سم",
+        "95 MB",
+        "ممتازة 95%",
+        "1.4 GB",
+        "150 مطبوعة",
+        "ناشر معتمد",
+        "فريق التحقيق",
+        "الباب الأول: المقدمة",
+        "القرن 8 هـ",
+        "عصر متقدم",
+        "مجتهد",
+        "بيروت - لبنان",
+        "الأرشيف الموحد",
+        "غير محدد",
+        "مؤلف تراثي",
+        "مدير النظام",
+        "الآن",
+        "مؤخراً",
+        "المشرف العام",
+        "MS-",
+        "AUD-",
+        "VID-",
+    ] {
+        assert!(
+            !rows.contains(fabricated),
+            "fabricated fallback `{fabricated}` leaked into the payload: {rows}"
+        );
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn dashboard_maps_real_asset_columns_and_derived_values(app: Application) -> laravel::Result<()> {
+    use app::models::{Activity, Audio, Collection, ContentNode, Publisher, Series, StudioEntityType, Video};
+    use laravel::time::ToSpan;
+
+    let mut admin = User::factory().super_admin().create().await?;
+    update!(admin {
+        created_at: Some(laravel::now())
+    })
+    .await?;
+
+    let book = Book::factory().titled("Real book").create().await?;
+    let mut book = book;
+    update!(book {
+        author: Some("Avicenna".to_owned()),
+        isbn: Some("978-1-4028-9462-6".to_owned()),
+        description: Some("A real description".to_owned()),
+        cover_path: Some("covers/real.jpg".to_owned()),
+        file_path: None::<String>,
+    })
+    .await?;
+
+    let mut manuscript = Manuscript::factory().titled("Real manuscript").create().await?;
+    update!(manuscript {
+        code: Some("MS-REAL".to_owned()),
+        original_title: Some("Original title".to_owned()),
+        scribe: Some("Real scribe".to_owned()),
+        copy_date: Some("812 هـ".to_owned()),
+        century: Some(9),
+        parts: Some("3".to_owned()),
+        width_cm: Some("24.50".parse::<Decimal>().expect("decimal")),
+        height_cm: Some("32".parse::<Decimal>().expect("decimal")),
+        lines_per_page: Some(25),
+        script_type: Some("نسخ".to_owned()),
+        repository: Some("المكتبة الوطنية".to_owned()),
+        catalog_number: Some("CAT-4".to_owned()),
+        shelf_mark: Some("SHELF-9".to_owned()),
+        collection_name: Some("مجموعة".to_owned()),
+        physical_condition: Some("جيدة".to_owned()),
+        notes: Some("ملاحظة".to_owned()),
+        description: Some("وصف".to_owned()),
+    })
+    .await?;
+
+    let mut audio = Audio::factory().titled("Real audio").create().await?;
+    update!(audio {
+        code: Some("AUD-REAL".to_owned()),
+        speaker: Some("Speaker A".to_owned()),
+        duration_ms: 3_723_000,
+        format: "wav".to_owned(),
+        bitrate: Some(192),
+        sample_rate: Some(48_000),
+        file_size_bytes: 2_097_152,
+        description: Some("Audio description".to_owned()),
+    })
+    .await?;
+
+    let mut video = Video::factory().titled("Real video").create().await?;
+    update!(video {
+        code: Some("VID-REAL".to_owned()),
+        speaker: None::<String>,
+        duration_ms: 4_500_000,
+        format: "mkv".to_owned(),
+        bitrate: Some(3_000),
+        file_size_bytes: 10_485_760,
+        description: Some("Video description".to_owned()),
+    })
+    .await?;
+
+    let mut author = Author::factory().named("Real author").create().await?;
+    update!(author {
+        century_hijri: Some(8),
+        birth_hijri_year: Some(150),
+        death_hijri_year: Some(250),
+        madhab: Some("حنفي".to_owned()),
+        original_region: Some("بخارى".to_owned()),
+        bio: Some("Real biography".to_owned()),
+    })
+    .await?;
+
+    book.authors().attach(&author).await?;
+    manuscript.authors().attach(&author).await?;
+    video.authors().attach(&author).await?;
+
+    let mut publisher = Publisher::factory().named("Real publisher").create().await?;
+    update!(publisher {
+        country_code: Some("SA".to_owned()),
+        city: Some("الرياض".to_owned()),
+        establishment_year: Some(1984),
+        is_academic: true,
+    })
+    .await?;
+
+    db::table("versions")
+        .insert(db::values! {
+            id: Uuid::from_u128(7_001),
+            versionable_type: "book",
+            versionable_id: book.id,
+            title: Some("طبعة الكتاب".to_owned()),
+            edition_number: 2,
+            publisher_id: Some(publisher.id),
+            format: "pdf",
+            file_size_bytes: 5_242_880_i64,
+        })
+        .await?;
+    db::table("versions")
+        .insert(db::values! {
+            id: Uuid::from_u128(7_002),
+            versionable_type: "manuscript",
+            versionable_id: manuscript.id,
+            title: Some("طبعة المخطوط".to_owned()),
+            edition_number: 3,
+            publisher_id: Some(publisher.id),
+            format: "pdf",
+            file_size_bytes: 1_048_576_i64,
+        })
+        .await?;
+    db::table("versions")
+        .insert(db::values! {
+            id: Uuid::from_u128(7_003),
+            versionable_type: "book",
+            versionable_id: book.id,
+            title: Some("محذوفة".to_owned()),
+            publisher_id: Some(publisher.id),
+            deleted_at: Some(laravel::now()),
+        })
+        .await?;
+
+    let mut collection = Collection::factory().named("Real collection").create().await?;
+    update!(collection {
+        description: Some("Collection description".to_owned()),
+        user_id: Some(admin.id),
+        is_public: true,
+    })
+    .await?;
+
+    let mut series = Series::factory().titled("Real series").create().await?;
+    update!(series {
+        description: Some("Series description".to_owned()),
+    })
+    .await?;
+
+    Activity::factory()
+        .by(&admin)
+        .on_book(&book)
+        .of_type("created")
+        .described("Added a real book")
+        .create()
+        .await?;
+
+    let old_node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .titled("عقدة قديمة")
+        .create()
+        .await?;
+    let _ = old_node;
+    app.travel(2.seconds());
+    let mut newer_node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .titled("العقدة الحقيقية")
+        .create()
+        .await?;
+    update!(newer_node {
+        last_editor_id: Some(admin.id)
+    })
+    .await?;
+    app.travel(2.seconds());
+    let mut deleted_node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .titled("عقدة محذوفة")
+        .create()
+        .await?;
+    update!(deleted_node {
+        last_editor_id: Some(admin.id),
+        deleted_at: Some(laravel::now()),
+    })
+    .await?;
+
+    let response = app.get("/superadmin/dashboard").acting_as(&admin).await;
+    let page = response.assert_ok().assert_inertia();
+
+    page.equals("books.data.0.title", "Real book")
+        .equals("books.data.0.author", "Avicenna")
+        .equals("books.data.0.isbn", "978-1-4028-9462-6")
+        .equals("books.data.0.description", "A real description")
+        .equals("books.data.0.has_cover", true)
+        .equals("books.data.0.has_file", true)
+        .equals("books.data.0.reader_url", format!("/books/{}/reader", book.slug));
+
+    page.equals("manuscripts.data.0.title", "Real manuscript")
+        .equals("manuscripts.data.0.code", "MS-REAL")
+        .equals("manuscripts.data.0.original_title", "Original title")
+        .equals("manuscripts.data.0.author", "Real author")
+        .equals("manuscripts.data.0.scribe", "Real scribe")
+        .equals("manuscripts.data.0.copy_date", "812 هـ")
+        .equals("manuscripts.data.0.century", "القرن 9هـ")
+        .equals("manuscripts.data.0.parts_count", "3 أجزاء")
+        .equals("manuscripts.data.0.dimensions", "24.5 × 32 سم")
+        .equals("manuscripts.data.0.lines_count", "25 سطر")
+        .equals("manuscripts.data.0.script_type", "نسخ")
+        .equals("manuscripts.data.0.source_library", "المكتبة الوطنية")
+        .equals("manuscripts.data.0.shelf_number", "CAT-4")
+        .equals("manuscripts.data.0.condition", "جيدة")
+        .equals("manuscripts.data.0.notes", "ملاحظة")
+        .equals("manuscripts.data.0.description", "وصف");
+
+    page.equals("audios.data.0.title", "Real audio")
+        .equals("audios.data.0.code", "AUD-REAL")
+        .equals("audios.data.0.author", "Speaker A")
+        .equals("audios.data.0.duration", "01:02:03")
+        .equals("audios.data.0.format", "WAV")
+        .equals("audios.data.0.bitrate", "192 kbps")
+        .equals("audios.data.0.sample_rate", "48000 Hz")
+        .equals("audios.data.0.file_size", "2.0 MB")
+        .equals("audios.data.0.description", "Audio description");
+
+    page.equals("videos.data.0.title", "Real video")
+        .equals("videos.data.0.code", "VID-REAL")
+        .equals("videos.data.0.author", "Real author")
+        .equals("videos.data.0.duration", "01:15:00")
+        .equals("videos.data.0.format", "MKV")
+        .equals("videos.data.0.file_size", "10.0 MB")
+        .equals("videos.data.0.description", "Video description");
+
+    page.equals("authors.data.0.name", "Real author")
+        .equals("authors.data.0.century_lived", "القرن 8 هـ")
+        .equals("authors.data.0.lifespan", "150 - 250 هـ")
+        .equals("authors.data.0.madhab", "حنفي")
+        .equals("authors.data.0.original_region", "بخارى")
+        .equals("authors.data.0.bio", "Real biography")
+        .equals("authors.data.0.books_count", 1);
+
+    page.equals("publishers.data.0.name", "Real publisher")
+        .equals("publishers.data.0.country", "SA")
+        .equals("publishers.data.0.established_year", 1984)
+        .equals("publishers.data.0.is_academic", true)
+        .equals("publishers.data.0.versions_count", 2);
+
+    page.equals("versions.0.title", "طبعة المخطوط")
+        .equals("versions.0.edition_number", 3)
+        .equals("versions.0.versionable_title", "Real manuscript")
+        .equals("versions.0.versionable_slug", manuscript.slug.as_str())
+        .equals("versions.0.versionable_type", "manuscript")
+        .equals("versions.0.publisher_name", "Real publisher")
+        .equals("versions.0.format", "PDF")
+        .equals("versions.0.file_size_human", "1.0 MB")
+        .has_count("versions", 2);
+
+    page.equals("studioBooks.0.title", "Real book")
+        .equals("studioBooks.0.author", "Avicenna")
+        .equals("studioBooks.0.current_node", "العقدة الحقيقية")
+        .equals("studioBooks.0.editor_name", admin.name.as_str())
+        .missing("studioBooks.0.progress_percent");
+
+    page.equals("collections.0.name", "Real collection")
+        .equals("collections.0.description", "Collection description")
+        .equals("collections.0.user_name", admin.name.as_str())
+        .equals("collections.0.is_public", true);
+
+    page.equals("series.0.title", "Real series")
+        .equals("series.0.description", "Series description");
+
+    page.equals("recentActivities.0.entity_title", "Real book")
+        .equals("recentActivities.0.user_name", admin.name.as_str())
+        .equals(
+            "recentActivities.0.user_avatar_char",
+            admin.name.chars().next().expect("admin name").to_string(),
+        )
+        .equals("recentActivities.0.description", "Added a real book")
+        .equals("recentActivities.0.activity_type", "created");
+
+    page.equals("recentUsers.0.email", admin.email.as_str())
+        .equals("recentUsers.0.created_at", "منذ لحظات");
+
+    update!(author {
+        birth_hijri_year: None::<i32>
+    })
+    .await?;
+    let response = app.get("/superadmin/dashboard").acting_as(&admin).await;
+    let page = response.assert_ok().assert_inertia();
+    page.equals("authors.data.0.lifespan", "توفي 250 هـ");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn dashboard_manuscript_falls_back_to_collection_and_shelf_mark(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().super_admin().create().await?;
+    let mut manuscript = Manuscript::factory().titled("Fallback manuscript").create().await?;
+    update!(manuscript {
+        width_cm: Some("24".parse::<Decimal>().expect("decimal")),
+        height_cm: None::<Decimal>,
+        repository: None::<String>,
+        collection_name: Some("Fallback collection".to_owned()),
+        catalog_number: None::<String>,
+        shelf_mark: Some("FALLBACK-SHELF".to_owned()),
+    })
+    .await?;
+
+    app.get("/superadmin/dashboard")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("manuscripts.data.0.dimensions", json!(null))
+        .equals("manuscripts.data.0.source_library", "Fallback collection")
+        .equals("manuscripts.data.0.shelf_number", "FALLBACK-SHELF");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn dashboard_deletions_derive_remaining_days_from_the_retention_window(app: Application) -> laravel::Result<()> {
+    use laravel::time::ToSpan;
+
+    let admin = User::factory().super_admin().create().await?;
+    let mut book = Book::factory().titled("Deleted book").create().await?;
+    update!(book {
+        deleted_at: laravel::now()
+    })
+    .await?;
+
+    app.travel(5.days());
+
+    app.get("/superadmin/dashboard")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("deletions.0.title", "Deleted book")
+        .equals("deletions.0.deleted_at_human", "منذ 5 أيام")
+        .equals("deletions.0.days_remaining", "باقي 25 يوماً");
 
     Ok(())
 }
