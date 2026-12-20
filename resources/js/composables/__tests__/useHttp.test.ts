@@ -68,7 +68,11 @@ describe('useHttp', () => {
 
     it('throws the JSON error payload when the response is not ok', async () => {
         fetchMock.mockResolvedValueOnce(
-            jsonResponse({ message: 'الكيان المحدد غير موجود.', errors: { entity_id: ['الكيان المحدد غير موجود.'] } }, false, 422),
+            jsonResponse(
+                { message: 'الكيان المحدد غير موجود.', errors: { entity_id: ['الكيان المحدد غير موجود.'] } },
+                false,
+                422,
+            ),
         );
 
         await expect(request('/series/series-1/entities', 'POST', {})).rejects.toEqual({

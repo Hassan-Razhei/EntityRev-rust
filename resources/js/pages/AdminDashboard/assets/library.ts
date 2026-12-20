@@ -23,7 +23,10 @@ const books: AssetTableConfig<BookRow> = {
     title: 'الكتب',
     subtitle: 'إدارة الأوعية الببليوغرافية وبياناتها الوصفية',
     createLabel: 'إضافة كتاب',
-    columns: [...dbColumns<BookRow>(bookColumnSpecs), { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true }],
+    columns: [
+        ...dbColumns<BookRow>(bookColumnSpecs),
+        { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
+    ],
     cards: {
         titleField: 'title',
         statusField: 'status',
@@ -70,7 +73,10 @@ const audios: AssetTableConfig<AudioRow> = {
     title: 'الصوتيات',
     subtitle: 'التسجيلات الصوتية وبيانات جودتها',
     createLabel: 'إضافة تسجيل صوتي',
-    columns: [...dbColumns<AudioRow>(audioColumnSpecs), { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true }],
+    columns: [
+        ...dbColumns<AudioRow>(audioColumnSpecs),
+        { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
+    ],
     cards: {
         titleField: 'title',
         statusField: 'status',
@@ -92,7 +98,10 @@ const videos: AssetTableConfig<VideoRow> = {
     title: 'المرئيات',
     subtitle: 'المرئيات والندوات المصورة',
     createLabel: 'إضافة تسجيل مرئي',
-    columns: [...dbColumns<VideoRow>(videoColumnSpecs), { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true }],
+    columns: [
+        ...dbColumns<VideoRow>(videoColumnSpecs),
+        { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
+    ],
     cards: {
         titleField: 'title',
         statusField: 'status',

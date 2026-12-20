@@ -158,8 +158,7 @@ async function submit(): Promise<void> {
 
     try {
         const data = await request<AttachResponse | null>(endpoint, 'POST', payload);
-        const message =
-            typeof data?.message === 'string' && data.message.trim() ? data.message : 'تم ضم العنصر بنجاح.';
+        const message = typeof data?.message === 'string' && data.message.trim() ? data.message : 'تم ضم العنصر بنجاح.';
 
         if (data?.success === false) {
             errorMessage.value = message;
@@ -194,7 +193,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
         data-test="attach-taxonomy-modal"
         @click.self="close"
     >
-        <div class="w-full max-w-lg rounded-2xl border border-white/10 bg-[var(--cockpit-surface,#0d0d10)] p-6 shadow-2xl">
+        <div
+            class="w-full max-w-lg rounded-2xl border border-white/10 bg-[var(--cockpit-surface,#0d0d10)] p-6 shadow-2xl"
+        >
             <header class="flex items-start justify-between gap-3">
                 <div class="flex items-center gap-2">
                     <span class="text-lg" aria-hidden="true">📦</span>

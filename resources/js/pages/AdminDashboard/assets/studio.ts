@@ -82,7 +82,10 @@ const studioAudios: AssetTableConfig<StudioRow> = {
     icon: '🎙️',
     searchPlaceholder: 'ابحث بالعنوان أو المؤلف أو الرمز…',
     emptyTitle: 'لا توجد جلسات صوتية قيد التقطيع حالياً',
-    columns: [...dbColumns<StudioRow>(audioColumnSpecs), { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true }],
+    columns: [
+        ...dbColumns<StudioRow>(audioColumnSpecs),
+        { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
+    ],
     cards: {
         titleField: 'title',
         statusField: 'status',
@@ -100,7 +103,10 @@ const studioVideos: AssetTableConfig<StudioRow> = {
     icon: '🎬',
     searchPlaceholder: 'ابحث بالعنوان أو المؤلف أو الرمز…',
     emptyTitle: 'لا توجد تسجيلات مرئية قيد التقطيع حالياً',
-    columns: [...dbColumns<StudioRow>(videoColumnSpecs), { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true }],
+    columns: [
+        ...dbColumns<StudioRow>(videoColumnSpecs),
+        { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
+    ],
     cards: {
         titleField: 'title',
         statusField: 'status',

@@ -650,11 +650,7 @@ function reloadAfterAttach(): void {
                 @update:sort="onSort"
             />
 
-            <ColumnPicker
-                :columns="config.columns"
-                :visible-keys="visibleKeys"
-                @update:visible="onVisibleColumns"
-            />
+            <ColumnPicker :columns="config.columns" :visible-keys="visibleKeys" @update:visible="onVisibleColumns" />
         </TableToolbar>
 
         <BulkActions

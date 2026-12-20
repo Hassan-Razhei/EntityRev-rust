@@ -49,7 +49,9 @@ function mountModal(overrides: Record<string, unknown> = {}) {
 }
 
 const submitButton = (wrapper: ReturnType<typeof mountModal>) =>
-    wrapper.findAll('button').find((button) => button.text().includes('تأكيد الضم') || button.text().includes('جارٍ الضم'));
+    wrapper
+        .findAll('button')
+        .find((button) => button.text().includes('تأكيد الضم') || button.text().includes('جارٍ الضم'));
 
 describe('AttachTaxonomyModal', () => {
     it('renders an accessible dialog with the row label and real destination options', () => {
@@ -65,7 +67,9 @@ describe('AttachTaxonomyModal', () => {
         expect(dialog.text()).toContain('كتاب البداية');
 
         const select = wrapper.find('#attach-target-id');
-        const options = select.findAll('option').map((option) => ({ value: option.attributes('value'), text: option.text() }));
+        const options = select
+            .findAll('option')
+            .map((option) => ({ value: option.attributes('value'), text: option.text() }));
         expect(options).toEqual([
             { value: '', text: 'اختر المجموعة…' },
             { value: 'collection-1', text: 'المجموعة الأولى' },
