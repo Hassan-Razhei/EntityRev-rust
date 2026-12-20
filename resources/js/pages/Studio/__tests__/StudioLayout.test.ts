@@ -21,6 +21,8 @@ const h = vi.hoisted(() => ({
     save: vi.fn(async () => true),
     confirm: vi.fn(async () => true),
     reloadAfterDeletion: vi.fn(),
+    documentLocked: null as unknown as { value: boolean },
+    documentToken: null as unknown as { value: string | null },
 }));
 
 vi.mock('../../../composables/studioLock', async (importOriginal) => {
@@ -45,14 +47,19 @@ vi.mock('../../../composables/studioLock', async (importOriginal) => {
 vi.mock('../../../composables/documentLock', async (importOriginal) => {
     const actual = await importOriginal<typeof import('../../../composables/documentLock')>();
     const { computed, ref } = await import('vue');
+    const isLocked = ref(false);
+    const token = ref<string | null>(null);
+
+    h.documentLocked = isLocked;
+    h.documentToken = token;
 
     return {
         ...actual,
         useDocumentLock: () => ({
             entityId: ref<string | null>(null),
             entityType: ref<string | null>(null),
-            isLocked: computed(() => false),
-            lockToken: ref<string | null>(null),
+            isLocked: computed(() => isLocked.value),
+            lockToken: token,
             acquire: h.acquireDocument,
             release: h.releaseDocument,
             stopHeartbeat: h.stopDocument,
@@ -102,6 +109,7 @@ vi.mock('@inertiajs/vue3', async (importOriginal) => {
 });
 
 const NODE_ID = '11111111-1111-4111-8111-111111111111';
+const OTHER_NODE = '22222222-2222-4222-8222-222222222222';
 
 const ENTITY: StudioEntity = {
     id: 'entity-1',
@@ -131,6 +139,7 @@ const baseProps = (overrides: Record<string, unknown> = {}) => ({
     content_versions: [],
     content_versions_count: 0,
     node_types: [{ value: 'segment', label: 'مقطع' }],
+    visual_map: { segment: { tag: 'h4', behavior: 'marker', label: 'مقطع' } },
     title: 'Audio One',
     ...overrides,
 });
@@ -148,6 +157,7 @@ const EditorPaneStub = defineComponent({
             <button data-test="editor-add" @click="$emit('add-node', { type: 'segment', title: 'New', time: 5 })">add</button>
             <button data-test="editor-deleted" @click="$emit('deleted')">deleted</button>
             <button data-test="editor-deleted-active" @click="$emit('deleted', { id: '${NODE_ID}', slug: 'node-one', title: 'One' })">deleted-active</button>
+            <button data-test="editor-navigate" @click="$emit('navigate', '${OTHER_NODE}')">navigate</button>
             <button data-test="editor-navigate-full" @click="$emit('navigate-full')">navigate-full</button>
         </div>
     `,
@@ -210,14 +220,18 @@ beforeEach(() => {
     h.confirm.mockReset();
     h.confirm.mockResolvedValue(true);
     h.reloadAfterDeletion.mockClear();
+    h.documentLocked.value = false;
+    h.documentToken.value = null;
 
     vi.mocked(router.get).mockClear();
     vi.mocked(router.reload).mockClear();
 
     const store = useEditorStore();
-    store.savedContentSnapshot = '';
-    store.updateContent('');
+    store.loadDocument(null, null, [], {});
     store.setEditor(null);
+    store.setDocumentLockToken(null);
+    store.setResourceData(null);
+    store.lastSaved = null;
 
     useMediaStore().setOpen(false);
 
@@ -494,5 +508,178 @@ describe('StudioLayout', () => {
             {},
             { preserveState: true, preserveScroll: true },
         );
+    });
+
+    it('disables the full-view save button until the document lock is held', async () => {
+        const wrapper = mountLayout({ is_full_view: true, content_node: null });
+        wrappers.push(wrapper);
+        await flushPromises();
+
+        const saveButton = () => wrapper.findAll('button').find((button) => button.text().trim() === 'حفظ')!;
+
+        expect(h.acquireDocument).toHaveBeenCalledWith('audio', 'entity-1');
+        expect(saveButton().attributes('disabled')).toBeDefined();
+        expect(saveButton().attributes('title')).toBe('قفل المستند غير نشط');
+
+        h.documentLocked.value = true;
+        await nextTick();
+
+        expect(saveButton().attributes('disabled')).toBeUndefined();
+        expect(saveButton().attributes('title')).toBe('حفظ');
+
+        await saveButton().trigger('click');
+        await flushPromises();
+
+        expect(h.save).toHaveBeenCalledWith({ mode: 'autosave', summary: undefined });
+    });
+
+    it('disables saving and shows the status for ephemeral nodes and refuses the save handler', async () => {
+        const wrapper = mountLayout({
+            content_node: { id: 'local-segment', slug: 'local-segment', title: 'Local', content: '<p>local</p>' },
+            active_child_id: 'local-segment',
+        });
+        wrappers.push(wrapper);
+        await flushPromises();
+
+        const saveButton = wrapper.findAll('button').find((button) => button.text().trim() === 'حفظ')!;
+
+        expect(saveButton.attributes('disabled')).toBeDefined();
+        expect(saveButton.attributes('title')).toBe('لا يمكن حفظ عقدة مؤقتة');
+        expect(wrapper.find('[role="status"]').text()).toContain('عقدة مؤقتة');
+
+        await saveButton.trigger('click');
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true }));
+        await flushPromises();
+
+        expect(h.save).not.toHaveBeenCalled();
+    });
+
+    it('disables version history in full view and for the full node or no current node', async () => {
+        const fullView = mountLayout({ is_full_view: true, content_node: null });
+        wrappers.push(fullView);
+        await flushPromises();
+
+        const fullViewHistory = fullView.find('button[aria-label="سجل النسخ"]');
+
+        expect(fullViewHistory.attributes('disabled')).toBeDefined();
+        expect(fullViewHistory.attributes('title')).toBe('سجل النسخ متاح للعقدة المفردة فقط');
+        await fullViewHistory.trigger('click');
+        await flushPromises();
+
+        expect(h.loadHistory).not.toHaveBeenCalled();
+        expect(fullView.find('[data-test="history-panel"]').exists()).toBe(false);
+
+        useEditorStore().loadDocument(null, null, [], {});
+
+        const noNode = mountLayout({ content_node: null, active_child_id: null });
+        wrappers.push(noNode);
+        await flushPromises();
+
+        const noNodeHistory = noNode.find('button[aria-label="سجل النسخ"]');
+
+        expect(noNodeHistory.attributes('disabled')).toBeDefined();
+        await noNodeHistory.trigger('click');
+        await flushPromises();
+        expect(h.loadHistory).not.toHaveBeenCalled();
+
+        const store = useEditorStore();
+        store.loadDocument(ENTITY, { id: 'full', title: 'Full', content: '<p>full</p>' });
+        await nextTick();
+
+        expect(noNodeHistory.attributes('disabled')).toBeDefined();
+        await noNodeHistory.trigger('click');
+        await flushPromises();
+        expect(h.loadHistory).not.toHaveBeenCalled();
+    });
+
+    it('reloads the active node on active_child_id change only without unsaved changes', async () => {
+        const wrapper = mountLayout();
+        wrappers.push(wrapper);
+        await flushPromises();
+
+        const store = useEditorStore();
+
+        expect(store.currentContentNode?.id).toBe(NODE_ID);
+
+        await wrapper.setProps({
+            active_child_id: OTHER_NODE,
+            content_node: { id: OTHER_NODE, slug: 'node-two', title: 'Two', content: '<p>two</p>' },
+        } as never);
+        await flushPromises();
+
+        expect(store.currentContentNode?.id).toBe(OTHER_NODE);
+        expect(store.content).toBe('<p>two</p>');
+        expect(store.hasUnsavedChanges).toBe(false);
+        expect(h.acquireStudio).toHaveBeenCalledWith(OTHER_NODE);
+
+        store.updateContent('<p>dirty</p>');
+
+        await wrapper.setProps({
+            active_child_id: NODE_ID,
+            content_node: baseProps().content_node,
+        } as never);
+        await flushPromises();
+
+        expect(store.currentContentNode?.id).toBe(OTHER_NODE);
+        expect(store.content).toBe('<p>dirty</p>');
+        expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Ignoring server node sync'));
+    });
+
+    it('navigates to a child after a successful flush', async () => {
+        const nodes = [
+            {
+                id: OTHER_NODE,
+                parent_id: null,
+                title: 'Two',
+                slug: 'node-two',
+                node_type: 'segment',
+                node_type_label: 'مقطع',
+                order: 1,
+                depth: 0,
+                is_leaf: true,
+                start_ms: null,
+                end_ms: null,
+                content_hash: null,
+            },
+        ];
+        const wrapper = mountLayout({ nodes });
+        wrappers.push(wrapper);
+        await flushPromises();
+
+        const store = useEditorStore();
+        const save = vi.spyOn(store, 'save').mockResolvedValue(true);
+
+        store.updateContent('<p>dirty</p>');
+        await wrapper.find('[data-test="editor-navigate"]').trigger('click');
+        await flushPromises();
+
+        expect(save).toHaveBeenCalledWith({ mode: 'autosave', silent: true });
+        expect(h.confirm).not.toHaveBeenCalled();
+        expect(router.get).toHaveBeenCalledWith(
+            `/studio/audio/audio-one/${OTHER_NODE}`,
+            {},
+            { preserveState: true, preserveScroll: true },
+        );
+    });
+
+    it('stores the visual map in resource data and refreshes it when the prop changes', async () => {
+        const initialMap = { segment: { tag: 'h4', behavior: 'marker' as const, label: 'مقطع' } };
+        const wrapper = mountLayout({ visual_map: initialMap });
+        wrappers.push(wrapper);
+        await flushPromises();
+
+        const store = useEditorStore();
+
+        expect(store.resourceData?.visual_map).toEqual(initialMap);
+
+        const updatedMap = {
+            segment: { tag: 'h4', behavior: 'marker' as const, label: 'مقطع' },
+            scene: { tag: 'h4', behavior: 'marker' as const, label: 'مشهد' },
+        };
+
+        await wrapper.setProps({ visual_map: updatedMap } as never);
+        await flushPromises();
+
+        expect(store.resourceData?.visual_map).toEqual(updatedMap);
     });
 });

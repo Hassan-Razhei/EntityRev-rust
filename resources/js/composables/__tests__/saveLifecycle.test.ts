@@ -68,6 +68,7 @@ beforeEach(() => {
     store().setEditor(null);
     store().setDocumentLockToken(null);
     store().setEditorMode('book');
+    store().lastSaved = null;
     loadNode(NODE_A);
     grantLock(NODE_A);
 });
@@ -295,5 +296,361 @@ describe('editor store save lifecycle', () => {
         expect(store().lastSaveMessage).toBe('تم الحفظ — 2 مراجعات');
         expect(store().lastRevisions).toHaveLength(2);
         expect(store().lastRevision).toEqual({ version_number: 3 });
+    });
+
+    it('resets the previous save status and bumps the generation when loading a node', async () => {
+        store().updateContent('<p>new</p>');
+        fetchMock.mockResolvedValueOnce(
+            jsonResponse({ message: 'ok', last_saved: SAVED_AT, revision: { version_number: 4 } }),
+        );
+
+        await expect(store().save({ mode: 'milestone' })).resolves.toBe(true);
+
+        expect(store().lastSaveMessage).toBe('تم الحفظ — مراجعة #4');
+
+        const generation = store().saveGeneration;
+
+        loadNode(NODE_B, '<p>node-b</p>');
+
+        expect(store().saveGeneration).toBe(generation + 1);
+        expect(store().currentContentNode?.id).toBe(NODE_B);
+        expect(store().content).toBe('<p>node-b</p>');
+        expect(store().hasUnsavedChanges).toBe(false);
+        expect(store().lastSaveMessage).toBeNull();
+        expect(store().lastSaveIsError).toBe(false);
+        expect(store().lastRevision).toBeNull();
+        expect(store().lastRevisions).toEqual([]);
+
+        store().updateContent('<p>broken</p>');
+        fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'خطأ في الخادم' }, false, 500));
+
+        await expect(store().save()).resolves.toBe(false);
+
+        expect(store().lastSaveIsError).toBe(true);
+
+        const failedGeneration = store().saveGeneration;
+
+        loadNode(NODE_A, '<p>node-a</p>');
+
+        expect(store().saveGeneration).toBe(failedGeneration + 1);
+        expect(store().lastSaveIsError).toBe(false);
+        expect(store().lastSaveMessage).toBeNull();
+    });
+
+    it('refuses an ephemeral-flagged node and a slug identifier without a request', async () => {
+        loadNode(NODE_A);
+        store().currentContentNode = { ...store().currentContentNode!, isEphemeral: true };
+        store().updateContent('<p>local</p>');
+
+        await expect(store().save({ mode: 'milestone' })).resolves.toBe(false);
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(store().lastSaveMessage).toBe('لا يمكن حفظ عقدة مؤقتة — افتح العقدة المحفوظة أولاً.');
+        expect(store().lastSaveIsError).toBe(true);
+
+        loadNode('chapter-one', '<p>slug</p>');
+        store().updateContent('<p>slug edit</p>');
+
+        await expect(store().save()).resolves.toBe(false);
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(store().lastSaveMessage).toBe('لا يمكن حفظ عقدة مؤقتة — افتح العقدة المحفوظة أولاً.');
+        expect(store().lastSaveIsError).toBe(true);
+    });
+
+    it('keeps the ephemeral refusal silent for silent saves', async () => {
+        loadNode(NODE_A);
+        store().currentContentNode = { ...store().currentContentNode!, isEphemeral: true };
+
+        await expect(store().save({ mode: 'autosave', silent: true })).resolves.toBe(false);
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(store().lastSaveMessage).toBeNull();
+        expect(store().lastSaveIsError).toBe(true);
+    });
+
+    it('refuses a node whose active lock belongs to another node', async () => {
+        grantLock(NODE_B);
+
+        await expect(store().save({ mode: 'milestone' })).resolves.toBe(false);
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(store().lastSaveMessage).toBe('لا يمكن الحفظ: لا يوجد قفل نشط لهذه العقدة.');
+        expect(store().lastSaveIsError).toBe(true);
+    });
+
+    it('stays silent when an autosave is blocked without a lock', async () => {
+        useStudioLock().reset();
+
+        await expect(store().save({ mode: 'autosave', silent: true })).resolves.toBe(false);
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(store().lastSaveMessage).toBeNull();
+    });
+
+    it('sends title, summary, default autosave mode and the matching node lock', async () => {
+        store().updateContent('<p>new</p>');
+        fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'ok', last_saved: SAVED_AT }));
+
+        await expect(store().save({ summary: 'ملخص الحفظ' })).resolves.toBe(true);
+
+        const [url] = fetchMock.mock.calls[0];
+        const sent = sentBody();
+
+        expect(url).toBe(`/studio/book/book-one/${NODE_A}/save`);
+        expect(sent.title).toBe('فصل');
+        expect(sent.summary).toBe('ملخص الحفظ');
+        expect(sent.save_mode).toBe('autosave');
+        expect(sent.lock_token).toBe('token-a');
+        expect(sent.content).toEqual({ html: '<p>new</p>' });
+        expect(sent).not.toHaveProperty('document_lock_token');
+        expect(sent).not.toHaveProperty('lock_node_id');
+        expect(sent).not.toHaveProperty('footnotes');
+    });
+
+    it('omits node lock fields from a full-view save without a node lock', async () => {
+        useStudioLock().reset();
+        const html = `<h4 class="structure-marker" data-id="${NODE_A}" data-content-hash="hash-a">A</h4>`;
+        store().loadDocument({ id: 'entity-1', slug: 'book-one' }, { id: 'full', title: 'Full', content: html });
+        store().setDocumentLockToken('doc-token');
+        fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'ok', last_saved: SAVED_AT }));
+
+        await expect(store().save()).resolves.toBe(true);
+
+        const sent = sentBody();
+
+        expect(sent.save_mode).toBe('autosave');
+        expect(sent.document_lock_token).toBe('doc-token');
+        expect(sent).not.toHaveProperty('lock_token');
+        expect(sent).not.toHaveProperty('lock_node_id');
+    });
+
+    it('sends full-view segments with footnotes, filters non-UUID ids and resets base hashes', async () => {
+        const SEGMENT_B = '33333333-3333-4333-8333-333333333333';
+        const html = `<h4 class="structure-marker" data-id="${NODE_A}" data-content-hash="hash-a">A</h4><p>x</p>`;
+        const updatedHtml = `<h4 class="structure-marker" data-id="${NODE_A}" data-content-hash="hash-new">A</h4><p>y</p>`;
+        const segmentFootnote = { type: 'doc', content: [{ type: 'paragraph' }] };
+        const topFootnote = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'top' }] }] };
+        const paragraphJson = {
+            type: 'paragraph',
+            content: [
+                {
+                    type: 'text',
+                    text: '[1]',
+                    marks: [
+                        {
+                            type: 'scientificFootnote',
+                            attrs: { id: 'f-seg', content_json: segmentFootnote },
+                        },
+                    ],
+                },
+            ],
+        };
+        const topJson = {
+            type: 'doc',
+            content: [
+                {
+                    type: 'paragraph',
+                    content: [
+                        {
+                            type: 'text',
+                            text: '[2]',
+                            marks: [
+                                {
+                                    type: 'scientificFootnote',
+                                    attrs: { id: 'f-top', content_json: topFootnote },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        };
+
+        store().loadDocument({ id: 'entity-1', slug: 'book-one' }, { id: 'full', title: 'Full', content: html });
+        store().setDocumentLockToken('doc-token');
+
+        const markerA = {
+            ...pmNode('heading', { class: 'structure-marker', 'data-id': NODE_A }),
+            textContent: 'الفصل الأول:',
+        };
+        const body = { ...pmNode('paragraph'), toJSON: () => paragraphJson };
+        const localMarker = {
+            ...pmNode('heading', { class: 'structure-marker', 'data-id': 'local-segment' }),
+            textContent: 'محلي',
+        };
+        const localBody = {
+            ...pmNode('paragraph'),
+            toJSON: () => ({ type: 'paragraph', content: [{ type: 'text', text: 'local' }] }),
+        };
+        const markerB = {
+            ...pmNode('heading', { class: 'structure-marker', 'data-id': SEGMENT_B }),
+            textContent: 'الثاني',
+        };
+
+        const editor = {
+            getHTML: () => html,
+            getText: () => 'A x',
+            getJSON: () => topJson,
+            state: { doc: pmDoc([markerA, body, localMarker, localBody, markerB]) },
+            on: vi.fn(),
+            off: vi.fn(),
+        };
+
+        store().setEditor(editor as never);
+        fetchMock.mockResolvedValueOnce(
+            jsonResponse({ message: 'ok', last_saved: SAVED_AT, full_content: updatedHtml }),
+        );
+
+        await expect(store().save({ mode: 'milestone' })).resolves.toBe(true);
+
+        const sent = sentBody();
+
+        expect(sent.document_lock_token).toBe('doc-token');
+        expect(sent.lock_token).toBe('token-a');
+        expect(sent.lock_node_id).toBe(NODE_A);
+        expect(sent.base_content_hashes).toEqual({ [NODE_A]: 'hash-a' });
+        expect(sent.footnotes).toEqual({ 'f-top': topFootnote });
+        expect(sent.json_content.content[0].content[0].marks[0].attrs.content_json).toBeNull();
+        expect(sent.plain_text).toBe('A x');
+        expect(sent.segments).toEqual([
+            {
+                id: NODE_A,
+                title: 'الفصل الأول',
+                json: [
+                    {
+                        type: 'paragraph',
+                        content: [
+                            {
+                                type: 'text',
+                                text: '[1]',
+                                marks: [{ type: 'scientificFootnote', attrs: { id: 'f-seg', content_json: null } }],
+                            },
+                        ],
+                    },
+                ],
+                footnotes: { 'f-seg': segmentFootnote },
+            },
+            {
+                id: SEGMENT_B,
+                title: 'الثاني',
+                json: [],
+            },
+        ]);
+        expect(store().fullContent).toBe(updatedHtml);
+        expect(store().baseContentHashes).toEqual({ [NODE_A]: 'hash-new' });
+    });
+
+    it('ignores a stale save response after the same node is reloaded', async () => {
+        store().updateContent('<p>edited</p>');
+
+        const request = deferred();
+        fetchMock.mockReturnValueOnce(request.promise);
+
+        const savePromise = store().save({ mode: 'milestone' });
+
+        loadNode(NODE_A, '<p>reloaded</p>');
+        grantLock(NODE_A);
+
+        request.resolve(
+            jsonResponse({
+                message: 'ok',
+                last_saved: SAVED_AT,
+                revision: { version_number: 9 },
+            }),
+        );
+
+        await expect(savePromise).resolves.toBe(false);
+
+        expect(store().currentContentNode?.id).toBe(NODE_A);
+        expect(store().content).toBe('<p>reloaded</p>');
+        expect(store().lastRevision).toBeNull();
+        expect(store().lastRevisions).toEqual([]);
+        expect(store().lastSaved).toBeNull();
+        expect(store().lastSaveMessage).toBe('تم تجاهل استجابة حفظ قديمة بعد تغيير العقدة.');
+    });
+
+    it('records a single revision and syncs the saved node and entity child', async () => {
+        const revision = {
+            id: 'revision-uuid',
+            node_type: 'content_node',
+            node_id: NODE_A,
+            version_number: 7,
+            content_hash: 'hash',
+            title: 'فصل',
+            content_html: '<p>new</p>',
+            content_json: null,
+            plain_text: 'new',
+            word_count: 1,
+            char_count: 3,
+            change_summary: null,
+            created_by: null,
+            created_at: SAVED_AT,
+        };
+
+        store().loadDocument(
+            {
+                id: 'entity-1',
+                slug: 'book-one',
+                children: [
+                    {
+                        id: NODE_A,
+                        title: 'قديم',
+                        content: '<p>old</p>',
+                        content_html: '<p>old</p>',
+                        html_content: '<p>old</p>',
+                    },
+                ],
+            },
+            { id: NODE_A, title: 'فصل', content: '<p>old</p>' },
+        );
+        grantLock(NODE_A);
+        store().updateContent('<p>new</p>');
+        store().setTitle('عنوان جديد');
+
+        fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'ok', last_saved: SAVED_AT, revision }));
+
+        await expect(store().save({ mode: 'milestone' })).resolves.toBe(true);
+
+        expect(store().lastRevision).toEqual(revision);
+        expect(store().lastRevisions).toEqual([revision]);
+        expect(store().lastSaveMessage).toBe('تم الحفظ — مراجعة #7');
+        expect(store().lastSaved).toEqual(new Date(SAVED_AT));
+        expect(store().hasUnsavedChanges).toBe(false);
+        expect(store().currentContentNode?.content).toBe('<p>new</p>');
+        expect(store().currentContentNode?.content_html).toBe('<p>new</p>');
+        expect(store().currentContentNode?.html_content).toBe('<p>new</p>');
+        expect(store().currentContentNode?.title).toBe('عنوان جديد');
+
+        const child = store().currentEntity?.children?.[0];
+
+        expect(child).toMatchObject({
+            title: 'عنوان جديد',
+            content: '<p>new</p>',
+            content_html: '<p>new</p>',
+            html_content: '<p>new</p>',
+        });
+    });
+
+    it('surfaces validation and network failures with a readable message', async () => {
+        store().updateContent('<p>new</p>');
+        fetchMock.mockResolvedValueOnce(
+            jsonResponse({ message: 'البيانات غير صالحة.', errors: { title: ['العنوان مطلوب'] } }, false, 422),
+        );
+
+        await expect(store().save()).resolves.toBe(false);
+
+        expect(store().lastSaveMessage).toBe('فشل الحفظ: البيانات غير صالحة.');
+        expect(store().lastSaveIsError).toBe(true);
+        expect(store().isSaving).toBe(false);
+
+        fetchMock.mockRejectedValueOnce(new Error('تعذر الاتصال'));
+        store().lastSaveMessage = null;
+
+        await expect(store().save()).resolves.toBe(false);
+
+        expect(store().lastSaveMessage).toBe('فشل الحفظ: تعذر الاتصال');
+        expect(store().lastSaveIsError).toBe(true);
+        expect(store().isSaving).toBe(false);
     });
 });

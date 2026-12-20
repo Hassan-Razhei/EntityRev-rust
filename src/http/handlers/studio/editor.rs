@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page};
@@ -103,6 +103,14 @@ pub struct NodeTypeOption {
     pub label: &'static str,
 }
 
+/// One entry of the visual map the studio uses to render and validate node kinds.
+#[derive(Serialize)]
+pub struct VisualMapEntry {
+    pub tag: String,
+    pub behavior: &'static str,
+    pub label: &'static str,
+}
+
 /// The node kinds an entity may add, for the editor's type menu.
 pub fn node_type_options(entity_type: StudioEntityType) -> Vec<NodeTypeOption> {
     entity_type
@@ -111,6 +119,24 @@ pub fn node_type_options(entity_type: StudioEntityType) -> Vec<NodeTypeOption> {
         .map(|kind| NodeTypeOption {
             value: *kind,
             label: kind.label(),
+        })
+        .collect()
+}
+
+/// The visual map of every node kind the entity is allowed to add.
+pub fn visual_map(entity_type: StudioEntityType) -> BTreeMap<&'static str, VisualMapEntry> {
+    entity_type
+        .allowed_node_types()
+        .iter()
+        .map(|kind| {
+            (
+                kind.value(),
+                VisualMapEntry {
+                    tag: format!("h{}", kind.heading_level()),
+                    behavior: kind.visual_behavior(),
+                    label: kind.label(),
+                },
+            )
         })
         .collect()
 }
@@ -127,6 +153,7 @@ struct StudioPageProps {
     content_versions: Vec<VersionSummary>,
     content_versions_count: i64,
     node_types: Vec<NodeTypeOption>,
+    visual_map: BTreeMap<&'static str, VisualMapEntry>,
     manuscript: Option<ViewerManuscript>,
     siblings: Vec<ViewerManuscript>,
     title: String,
@@ -194,6 +221,7 @@ pub async fn show(
             content_versions,
             content_versions_count,
             node_types: node_type_options(entity_type),
+            visual_map: visual_map(entity_type),
             manuscript,
             siblings,
             title: format!("{} | استوديو الكيان", entity.title()),

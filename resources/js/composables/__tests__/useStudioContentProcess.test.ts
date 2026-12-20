@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { useEditorStore } from '../editorStore';
 import { useMediaStore } from '../mediaStore';
+import { CONTENT_NODE_TYPES } from '../studioContracts';
 import { STUDIO_NODE_INSERTED_PROPS, useStudioContentProcess } from '../useStudioContentProcess';
+
+const DEFAULT_VISUAL_MAP = Object.fromEntries(
+    CONTENT_NODE_TYPES.map((type) => [type, { tag: 'h4', behavior: 'marker', label: type }]),
+);
 
 const { reloadMock } = vi.hoisted(() => ({ reloadMock: vi.fn() }));
 
@@ -41,6 +46,7 @@ beforeEach(() => {
     editorStore().setEditorMode('audio');
     editorStore().currentEntity = { id: 'entity-1', slug: 'clip' };
     editorStore().currentContentNode = null;
+    editorStore().setResourceData({ visual_map: DEFAULT_VISUAL_MAP });
     editorStore().lastSaveMessage = null;
     editorStore().lastSaveIsError = false;
 
@@ -50,6 +56,7 @@ beforeEach(() => {
 afterEach(() => {
     clearSegments();
     editorStore().currentEntity = null;
+    editorStore().setResourceData(null);
     vi.unstubAllGlobals();
 });
 
@@ -109,6 +116,7 @@ describe('useStudioContentProcess insertNode', () => {
 
     it('sends the active UUID node as parent for non-media entities', async () => {
         editorStore().setEditorMode('book');
+        editorStore().setResourceData({ visual_map: DEFAULT_VISUAL_MAP });
         editorStore().currentContentNode = { id: NODE_ID } as never;
         fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'ok' }));
 
@@ -124,5 +132,42 @@ describe('useStudioContentProcess insertNode', () => {
         await useStudioContentProcess().insertNode('segment', 'مقطع', 5);
 
         expect(sentBody()).not.toHaveProperty('parent_id');
+    });
+
+    it('rejects a known node type that is missing from the visual map', async () => {
+        editorStore().setEditorMode('book');
+        editorStore().setResourceData({
+            visual_map: { chapter: { tag: 'h4', behavior: 'container', label: 'فصل' } },
+        });
+
+        const result = await useStudioContentProcess().insertNode('bab', 'باب');
+
+        expect(result).toEqual({ ok: false, message: 'نوع العنصر غير مدعوم.' });
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(reloadMock).not.toHaveBeenCalled();
+    });
+
+    it('rejects insertion when the visual map is empty or the resource data is missing', async () => {
+        for (const resourceData of [{ visual_map: {} }, null]) {
+            editorStore().setResourceData(resourceData);
+
+            const result = await useStudioContentProcess().insertNode('segment', 'مقطع', 5);
+
+            expect(result).toEqual({ ok: false, message: 'نوع العنصر غير مدعوم.' });
+        }
+
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('allows insertion when the node type is present in the visual map', async () => {
+        editorStore().setResourceData({
+            visual_map: { segment: { tag: 'h4', behavior: 'marker', label: 'مقطع' } },
+        });
+        fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'ok' }));
+
+        const result = await useStudioContentProcess().insertNode('segment', 'مقطع', 5);
+
+        expect(result.ok).toBe(true);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 });

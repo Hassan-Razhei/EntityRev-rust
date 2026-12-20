@@ -7,7 +7,7 @@ import { router } from '@inertiajs/vue3';
 import { useEditorStore } from './editorStore';
 import { useMediaStore, type MediaSegment } from './mediaStore';
 import { failureMessage, requestJson } from './studioApi';
-import { isAllowedContentNodeType, type ContentNode } from './studioContracts';
+import { allowedVisualMap, isAllowedContentNodeType, type ContentNode } from './studioContracts';
 import { isStudioLockableNodeId } from './studioLock';
 
 /** Page props refreshed after a node is inserted. */
@@ -50,7 +50,9 @@ export function useStudioContentProcess() {
             return { ok: false, message: 'تعذر تحديد الكيان.' };
         }
 
-        if (!isAllowedContentNodeType(type)) {
+        const visualMap = allowedVisualMap(editorStore.resourceData?.visual_map);
+
+        if (!isAllowedContentNodeType(type) || !visualMap[type]) {
             return { ok: false, message: 'نوع العنصر غير مدعوم.' };
         }
 

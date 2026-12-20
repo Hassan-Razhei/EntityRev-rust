@@ -128,6 +128,72 @@ async fn the_editor_renders_the_entity_and_its_tree(app: Application) -> laravel
 }
 
 #[laravel::test]
+async fn studio_props_include_the_visual_map_for_each_entity_type(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+
+    let book = Book::factory().create().await?;
+    app.get(studio_url("book", &book.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Studio/Show")
+        .equals(
+            "visual_map",
+            json!({
+                "sub-book": { "tag": "h1", "behavior": "container", "label": "كتاب فرعي" },
+                "volume": { "tag": "h2", "behavior": "container", "label": "مجلد" },
+                "part": { "tag": "h2", "behavior": "container", "label": "جزء" },
+                "bab": { "tag": "h3", "behavior": "container", "label": "باب" },
+                "chapter": { "tag": "h4", "behavior": "container", "label": "فصل" },
+            }),
+        );
+
+    let manuscript = Manuscript::factory().create().await?;
+    app.get(studio_url("manuscript", &manuscript.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals(
+            "visual_map",
+            json!({
+                "folio": { "tag": "h4", "behavior": "marker", "label": "ورقة" },
+                "page": { "tag": "h4", "behavior": "marker", "label": "صفحة" },
+            }),
+        );
+
+    let audio = Audio::factory().create().await?;
+    app.get(studio_url("audio", &audio.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals(
+            "visual_map",
+            json!({
+                "segment": { "tag": "h4", "behavior": "marker", "label": "مقطع" },
+            }),
+        );
+
+    let video = Video::factory().create().await?;
+    app.get(studio_url("video", &video.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals(
+            "visual_map",
+            json!({
+                "segment": { "tag": "h4", "behavior": "marker", "label": "مقطع" },
+                "scene": { "tag": "h4", "behavior": "marker", "label": "مشهد" },
+            }),
+        );
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_manuscript_studio_embeds_the_manuscripter_payload(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Editor).create().await?;
     let mut manuscript = Manuscript::factory().titled("Al-Shifa").create().await?;

@@ -10,6 +10,7 @@ import type {
     NodeTypeOption,
     StudioEntity,
     VersionSummary,
+    VisualMap,
 } from '../../composables/studioContracts';
 
 import StudioLayout from './StudioLayout.vue';
@@ -25,6 +26,7 @@ defineProps<{
     content_versions: VersionSummary[];
     content_versions_count: number;
     node_types: NodeTypeOption[];
+    visual_map: VisualMap;
     manuscript: ManuscriptVersionData | null;
     siblings: ManuscriptVersionData[];
     title: string;
@@ -43,6 +45,7 @@ defineProps<{
         :content_versions="content_versions"
         :content_versions_count="content_versions_count"
         :node_types="node_types"
+        :visual_map="visual_map"
         :manuscript="manuscript"
         :siblings="siblings"
         :title="title"

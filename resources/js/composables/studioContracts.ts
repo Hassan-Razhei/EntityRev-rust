@@ -148,6 +148,16 @@ export interface NodeTypeOption {
     label: string;
 }
 
+/** One entry of the backend `visual_map` describing how a node kind renders. */
+export interface VisualMapEntry {
+    tag: string;
+    behavior: 'container' | 'marker';
+    label: string;
+}
+
+/** The visual map of node kinds an entity may add, keyed by content node type. */
+export type VisualMap = Record<string, VisualMapEntry | undefined>;
+
 /** The lease returned after acquiring or renewing a node lock. */
 export interface StudioLockPayload {
     lock_token: string;

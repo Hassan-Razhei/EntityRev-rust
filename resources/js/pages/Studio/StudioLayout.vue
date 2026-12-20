@@ -23,6 +23,7 @@ import {
     type StudioEntity,
     type StudioEntityType,
     type VersionSummary,
+    type VisualMap,
 } from '../../composables/studioContracts';
 import { useEditorSave } from '../../composables/useEditorSave';
 import { useStudioContentProcess } from '../../composables/useStudioContentProcess';
@@ -48,6 +49,7 @@ const props = defineProps<{
     content_versions: VersionSummary[];
     content_versions_count: number;
     node_types: NodeTypeOption[];
+    visual_map: VisualMap;
     manuscript?: ManuscriptVersionData | null;
     siblings?: ManuscriptVersionData[];
     title: string;
@@ -248,9 +250,18 @@ watch(documentLockToken, (token) => {
     store.setDocumentLockToken(token);
 });
 
+watch(
+    () => props.visual_map,
+    (visualMap) => {
+        store.setResourceData({ ...store.resourceData, visual_map: visualMap });
+    },
+);
+
 // ─── Page prop synchronization ──────────────────────────────────────────
 
 const loadStudioDocument = (): void => {
+    store.setResourceData({ visual_map: props.visual_map });
+
     if (props.is_full_view) {
         store.loadDocument(
             props.entity,
@@ -498,6 +509,8 @@ const saveStatusColor = computed(() => {
     return 'text-green-500';
 });
 
+const isSaveDisabled = computed(() => isEphemeralDocument.value || (localFullView.value && !isDocumentLockHeld.value));
+
 const saveStatusText = computed(() => {
     if (isEphemeralDocument.value) {
         return 'عقدة مؤقتة — غير قابلة للحفظ';
@@ -511,6 +524,10 @@ const saveStatusText = computed(() => {
 });
 
 const saveDocument = async (mode: SaveMode = saveMode.value): Promise<void> => {
+    if (isSaveDisabled.value) {
+        return;
+    }
+
     const saved = await saveEditor({ mode, summary: changeSummary.value.trim() || undefined });
 
     if (!saved) {
@@ -816,7 +833,7 @@ onUnmounted(() => {
         </div>
 
         <header
-            class="z-[90] flex h-12 shrink-0 items-center justify-between gap-3 border-b border-gray-800 bg-[#1e1e1e] px-4"
+            class="z-[95] flex h-12 shrink-0 items-center justify-between gap-3 border-b border-gray-800 bg-[#1e1e1e] px-4"
         >
             <div class="flex min-w-0 items-center gap-3">
                 <a
@@ -1073,7 +1090,7 @@ onUnmounted(() => {
                 <button
                     type="button"
                     class="rounded bg-blue-600 px-4 py-1.5 text-xs font-bold text-white shadow-lg shadow-blue-900/20 transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
-                    :disabled="isEphemeralDocument || (localFullView && !isDocumentLockHeld)"
+                    :disabled="isSaveDisabled"
                     :title="
                         isEphemeralDocument
                             ? 'لا يمكن حفظ عقدة مؤقتة'

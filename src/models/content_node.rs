@@ -134,6 +134,14 @@ impl ContentNodeKind {
             Self::Chapter | Self::Folio | Self::Page | Self::Segment | Self::Scene => 4,
         }
     }
+
+    /// How the kind behaves inside the full-view visual map.
+    pub const fn visual_behavior(self) -> &'static str {
+        match self {
+            Self::SubBook | Self::Volume | Self::Part | Self::Bab | Self::Chapter => "container",
+            Self::Folio | Self::Page | Self::Segment | Self::Scene => "marker",
+        }
+    }
 }
 
 /// Where a content node stands in the transcription pipeline, matching its check constraint.
