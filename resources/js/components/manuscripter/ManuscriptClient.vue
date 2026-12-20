@@ -30,7 +30,15 @@ const setResource = (): void => {
     store.setResource(props.manuscript, props.siblings, props.activeChildId);
 };
 
-onMounted(setResource);
+const updateWindowWidth = (): void => {
+    store.windowWidth = window.innerWidth;
+};
+
+onMounted(() => {
+    setResource();
+    updateWindowWidth();
+    window.addEventListener('resize', updateWindowWidth);
+});
 
 // Re-initialize when the parent switches entity: state never leaks between manuscripts.
 watch(
@@ -92,6 +100,8 @@ watch(
 );
 
 onUnmounted(() => {
+    window.removeEventListener('resize', updateWindowWidth);
+
     if (scrollTimer) {
         clearTimeout(scrollTimer);
         scrollTimer = null;

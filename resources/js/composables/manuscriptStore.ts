@@ -111,7 +111,8 @@ function createManuscriptStore() {
             rawUrl.startsWith('http://') ||
             rawUrl.startsWith('https://') ||
             rawUrl.startsWith('/') ||
-            rawUrl.startsWith('blob:')
+            rawUrl.startsWith('blob:') ||
+            rawUrl.startsWith('data:')
         ) {
             return rawUrl;
         }

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
-import { beforeEach, describe, expect, it } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import {
     useManuscriptStore,
@@ -110,5 +110,81 @@ describe('ManuscriptClient entity switching', () => {
         expect(store.activeSlug).toBe(ENTITY_A.children?.[1]?.slug);
 
         wrapper.unmount();
+    });
+});
+
+describe('ManuscriptClient window width tracking', () => {
+    let store: ManuscriptStore;
+    const wrappers: Array<ReturnType<typeof mountClient>> = [];
+
+    beforeEach(() => {
+        store = useManuscriptStore();
+        store.reset();
+        store.windowWidth = 1024;
+        window.innerWidth = 1024;
+    });
+
+    afterEach(() => {
+        while (wrappers.length > 0) {
+            wrappers.pop()?.unmount();
+        }
+
+        window.innerWidth = 1024;
+        vi.restoreAllMocks();
+    });
+
+    const mountTrackedClient = () => {
+        const wrapper = mountClient();
+
+        wrappers.push(wrapper);
+
+        return wrapper;
+    };
+
+    it('sets windowWidth from window.innerWidth on mount', () => {
+        window.innerWidth = 1280;
+
+        mountTrackedClient();
+
+        expect(store.windowWidth).toBe(1280);
+    });
+
+    it('updates windowWidth when the window resizes', () => {
+        window.innerWidth = 1280;
+        mountTrackedClient();
+
+        expect(store.windowWidth).toBe(1280);
+
+        window.innerWidth = 900;
+        window.dispatchEvent(new Event('resize'));
+
+        expect(store.windowWidth).toBe(900);
+    });
+
+    it('removes the resize listener on unmount', () => {
+        const addListener = vi.spyOn(window, 'addEventListener');
+        const removeListener = vi.spyOn(window, 'removeEventListener');
+
+        window.innerWidth = 1280;
+        const wrapper = mountTrackedClient();
+        const resizeListener = addListener.mock.calls.find(([event]) => event === 'resize')?.[1];
+
+        expect(resizeListener).toEqual(expect.any(Function));
+        expect(store.windowWidth).toBe(1280);
+
+        const index = wrappers.indexOf(wrapper);
+
+        if (index >= 0) {
+            wrappers.splice(index, 1);
+        }
+
+        wrapper.unmount();
+
+        expect(removeListener).toHaveBeenCalledWith('resize', resizeListener);
+
+        window.innerWidth = 700;
+        window.dispatchEvent(new Event('resize'));
+
+        expect(store.windowWidth).toBe(1280);
     });
 });
