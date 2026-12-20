@@ -1,5 +1,14 @@
 <script setup lang="ts">
-defineProps<{ progress: number }>();
+import { computed } from 'vue';
+
+import { useTheme } from '../../composables/readerTheme';
+
+const props = defineProps<{ progress: number }>();
+
+const { currentThemeClasses } = useTheme();
+
+const accentClass = computed(() => currentThemeClasses.value.accent.replace('text-', 'bg-'));
+const width = computed(() => `${props.progress}%`);
 </script>
 
 <template>
@@ -11,6 +20,6 @@ defineProps<{ progress: number }>();
         aria-valuemax="100"
         :aria-valuenow="Math.round(progress)"
     >
-        <div class="h-full bg-blue-500 transition-all duration-300" :style="{ width: `${progress}%` }" />
+        <div :class="['h-full transition-all duration-300', accentClass]" :style="{ width }" />
     </div>
 </template>

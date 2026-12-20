@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import MediaPlayer from '../../components/player/MediaPlayer.vue';
 import ContentView from '../../components/reader/ContentView.vue';
@@ -12,6 +12,7 @@ import TableOfContents from '../../components/reader/TableOfContents.vue';
 import type { MediaSegment } from '../../composables/mediaStore';
 import { buildPlayerSource } from '../../composables/playerSource';
 import { createRafCoalescer } from '../../composables/rafCoalesce';
+import { normalizeTimeUpdate, type TimeUpdatePayload } from '../../composables/readerContract';
 import { useReaderStore, type ReaderPageProps, type ReaderSearchResult } from '../../composables/readerStore';
 import { getReaderShortcut } from '../../composables/readerShortcuts';
 import { useTheme } from '../../composables/readerTheme';
@@ -26,6 +27,7 @@ const isAuthenticated = computed(() => Boolean(page.props.auth?.user));
 const isSettingsOpen = ref(false);
 const currentTime = ref(0);
 const playerRef = ref<InstanceType<typeof MediaPlayer> | null>(null);
+const pendingSeek = ref<number | null>(null);
 const showScrollTop = ref(false);
 
 const isMedia = computed(() => props.entity.is_media);
@@ -47,17 +49,64 @@ const mediaSegments = computed<MediaSegment[]>(() =>
     })),
 );
 
-const handleTimeUpdate = (data: { currentTime: number; duration: number }): void => {
-    currentTime.value = Number(data?.currentTime) || 0;
+const handleTimeUpdate = (payload: TimeUpdatePayload): void => {
+    currentTime.value = normalizeTimeUpdate(payload);
+};
+
+const flushPendingSeek = (): void => {
+    const player = playerRef.value;
+
+    if (!player || pendingSeek.value === null || typeof player.seek !== 'function') {
+        return;
+    }
+
+    player.seek(pendingSeek.value);
+    pendingSeek.value = null;
 };
 
 const handleSeek = (time: number): void => {
     const numericTime = Number(time);
 
-    if (Number.isFinite(numericTime)) {
-        playerRef.value?.seek(numericTime);
+    if (!Number.isFinite(numericTime)) {
+        return;
+    }
+
+    if (playerRef.value && typeof playerRef.value.seek === 'function') {
+        playerRef.value.seek(numericTime);
+    } else {
+        pendingSeek.value = numericTime;
     }
 };
+
+watch(playerRef, flushPendingSeek, { flush: 'post' });
+
+const handleSegmentNavigate = (segment: MediaSegment): void => {
+    if (segment.id) {
+        store.navigate(String(segment.id));
+    }
+};
+
+const seekToActiveSlug = (slug: string | null): void => {
+    if (!slug || !isMedia.value) {
+        return;
+    }
+
+    const node = props.hierarchy.find((entry) => entry.slug === slug);
+
+    if (!node || node.start_ms === null || !Number.isFinite(node.start_ms)) {
+        return;
+    }
+
+    const start = node.start_ms / 1000;
+    const end = node.end_ms !== null && Number.isFinite(node.end_ms) ? node.end_ms / 1000 : start + 1;
+    const isAlreadyInSegment = currentTime.value >= start && currentTime.value <= end;
+
+    if (!isAlreadyInSegment) {
+        handleSeek(start);
+    }
+};
+
+watch(() => props.active_slug, seekToActiveSlug, { immediate: true });
 
 const handleSearchResult = (result: ReaderSearchResult): void => {
     if (result.id !== props.active_child_id) {
@@ -112,7 +161,13 @@ const handleScroll = (event: Event): void => {
 };
 
 const scrollToTop = (): void => {
-    document.getElementById('reader-viewport')?.scrollTo({ top: 0, behavior: 'smooth' });
+    const mediaViewport = document.getElementById('media-sync-viewport');
+
+    if (mediaViewport) {
+        mediaViewport.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+        document.getElementById('reader-viewport')?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 };
 
 // ─── Keyboard shortcuts ──────────────────────────────────────────────────
@@ -157,7 +212,7 @@ const handleKeydown = (event: KeyboardEvent): void => {
     }
 };
 
-onMounted(() => {
+onMounted(async () => {
     store.init(props);
     window.addEventListener('keydown', handleKeydown);
 
@@ -166,6 +221,10 @@ onMounted(() => {
     if (isAuthenticated.value && Number.isFinite(offset) && offset > 0) {
         document.getElementById('reader-viewport')?.scrollTo({ top: offset });
     }
+
+    await nextTick();
+    await nextTick();
+    flushPendingSeek();
 });
 
 onUnmounted(() => {
@@ -416,6 +475,8 @@ watch(
                         :can-manage-segments="false"
                         :duration-hint="entity.duration_ms !== null ? entity.duration_ms / 1000 : null"
                         @timeupdate="handleTimeUpdate"
+                        @segment-change="handleSegmentNavigate"
+                        @ready="flushPendingSeek"
                     />
                 </div>
 

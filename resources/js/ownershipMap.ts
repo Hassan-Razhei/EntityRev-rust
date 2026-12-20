@@ -149,6 +149,7 @@ export const MODULE_OWNERSHIP: Readonly<Record<string, ModuleOwner>> = {
     'components/reader/SearchPanel.vue': 'reader',
     'components/reader/TableOfContents.vue': 'reader',
     'composables/mediaSyncBounds.ts': 'reader',
+    'composables/readerContract.ts': 'reader',
     'composables/readerSearch.ts': 'reader',
     'composables/readerShortcuts.ts': 'reader',
     'composables/readerStore.ts': 'reader',
