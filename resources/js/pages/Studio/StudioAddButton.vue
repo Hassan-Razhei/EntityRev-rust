@@ -49,17 +49,27 @@ const maxDuration = computed(() => {
     return props.durationMs ? props.durationMs / 1000 : 0;
 });
 
-const isTimeInvalid = computed(() => {
+const timeError = computed<string | null>(() => {
     if (!props.isMedia || !selectedType.value) {
-        return false;
+        return null;
     }
 
-    if (maxDuration.value <= 0) {
-        return false;
+    if (!Number.isFinite(parsedTime.value)) {
+        return '⚠️ صيغة الوقت غير صالحة — استخدم MM:SS أو HH:MM:SS';
     }
 
-    return parsedTime.value > maxDuration.value;
+    if (parsedTime.value < 0) {
+        return '⚠️ لا يمكن أن يكون الوقت سالباً';
+    }
+
+    if (maxDuration.value > 0 && parsedTime.value > maxDuration.value) {
+        return `⚠️ الوقت يتجاوز مدة الملف (الحد الأقصى: ${mediaStore.formatTime(maxDuration.value)})`;
+    }
+
+    return null;
 });
+
+const isTimeInvalid = computed(() => timeError.value !== null);
 
 const toggleDropdown = (): void => {
     isOpen.value = !isOpen.value;
@@ -96,7 +106,17 @@ onMounted(() => document.addEventListener('click', handleClickOutside));
 onUnmounted(() => document.removeEventListener('click', handleClickOutside));
 
 const handleSubmit = async (): Promise<void> => {
-    if (isSubmitting.value || !selectedType.value || !nodeTitle.value || isTimeInvalid.value) {
+    if (isSubmitting.value || !selectedType.value || !nodeTitle.value) {
+        return;
+    }
+
+    if (isTimeInvalid.value) {
+        insertError.value = timeError.value;
+
+        if (timeError.value) {
+            emit('error', timeError.value);
+        }
+
         return;
     }
 
@@ -229,10 +249,10 @@ const handleSubmit = async (): Promise<void> => {
                 </div>
 
                 <div
-                    v-if="isTimeInvalid"
+                    v-if="timeError"
                     class="mb-2 rounded-md border border-red-500/30 bg-red-950/20 px-1 py-1 text-center text-[9px] font-bold text-red-400"
                 >
-                    ⚠️ الوقت يتجاوز مدة الملف (الحد الأقصى: {{ mediaStore.formatTime(maxDuration) }})
+                    {{ timeError }}
                 </div>
 
                 <div

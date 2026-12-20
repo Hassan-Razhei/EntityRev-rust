@@ -424,10 +424,10 @@ export type StudioRow = StudioBookRow | BookRow | ManuscriptRow | AudioRow | Vid
 export function resolveViewKey(hash: string): ViewKey {
     const raw = hash.replace(/^#/, '').trim();
     if (!raw) return 'stats';
-    if (raw in viewCatalog) return raw as ViewKey;
+    if (Object.prototype.hasOwnProperty.call(viewCatalog, raw)) return raw as ViewKey;
 
     const segment = raw.split('/').filter(Boolean).pop() ?? '';
-    if (segment in viewCatalog) return segment as ViewKey;
+    if (Object.prototype.hasOwnProperty.call(viewCatalog, segment)) return segment as ViewKey;
 
     return 'stats';
 }
@@ -452,12 +452,14 @@ export function parseCockpitQuery(url: string): CockpitFilters {
     const page = Number.parseInt(params.get('page') ?? '', 10);
     const perPage = Number.parseInt(params.get('per_page') ?? '', 10);
     const direction = params.get('direction');
+    const rawSearch = params.get('search');
+    const trimmedSearch = rawSearch?.trim() ?? '';
 
     return {
         page: Number.isFinite(page) && page > 0 ? page : 1,
-        per_page: Number.isFinite(perPage) && perPage > 0 ? perPage : 25,
+        per_page: Number.isFinite(perPage) && perPage > 0 ? Math.min(100, Math.max(1, perPage)) : 25,
         status: params.get('status'),
-        search: params.get('search'),
+        search: trimmedSearch || null,
         sort: params.get('sort'),
         direction: direction === 'asc' || direction === 'desc' ? direction : null,
         category: params.get('category'),
@@ -486,9 +488,7 @@ export interface AdminCockpit {
     expandAllGroups: () => void;
     collapseAllGroups: () => void;
     getLibraryAsset: (key: LibraryType) => AssetPage<LibraryRow> | null;
-    getLibraryItems: (key: LibraryType) => LibraryRow[];
     getPeopleAsset: (key: PeopleType) => AssetPage<PersonRow> | null;
-    getPeopleItems: (key: PeopleType) => PersonRow[];
     getStudioItems: (key: StudioType) => StudioRow[];
     getStudioAsset: (key: StudioType) => AssetPage<StudioRow> | null;
     getTaxonomyItems: (key: TaxonomyType) => TaxonomyRow[];
@@ -574,18 +574,8 @@ export function useAdminCockpit(data: CockpitData = {}): AdminCockpit {
         return data[key] ?? null;
     }
 
-    function getLibraryItems(key: LibraryType): LibraryRow[] {
-        const asset = getLibraryAsset(key);
-        return asset ? asset.data : [];
-    }
-
     function getPeopleAsset(key: PeopleType): AssetPage<PersonRow> | null {
         return data[key] ?? null;
-    }
-
-    function getPeopleItems(key: PeopleType): PersonRow[] {
-        const asset = getPeopleAsset(key);
-        return asset ? asset.data : [];
     }
 
     function getStudioItems(key: StudioType): StudioRow[] {
@@ -600,6 +590,8 @@ export function useAdminCockpit(data: CockpitData = {}): AdminCockpit {
                 return rowsOf(data.studioVideos);
             case 'versions':
                 return data.versions ?? [];
+            default:
+                return [];
         }
     }
 
@@ -628,6 +620,8 @@ export function useAdminCockpit(data: CockpitData = {}): AdminCockpit {
                 return data.tags ?? [];
             case 'categories':
                 return data.categories ?? [];
+            default:
+                return [];
         }
     }
 
@@ -670,9 +664,7 @@ export function useAdminCockpit(data: CockpitData = {}): AdminCockpit {
         expandAllGroups,
         collapseAllGroups,
         getLibraryAsset,
-        getLibraryItems,
         getPeopleAsset,
-        getPeopleItems,
         getStudioItems,
         getStudioAsset,
         getTaxonomyItems,

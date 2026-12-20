@@ -87,16 +87,56 @@ const hasConflict = computed(() => status.value === 'conflict');
 
 let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 let heartbeatInFlight = false;
+let heartbeatEpoch = 0;
 let requestGeneration = 0;
 let activeConsumers = 0;
 
 export function stopHeartbeat(): void {
+    heartbeatEpoch += 1;
+
     if (heartbeatTimer !== null) {
         clearInterval(heartbeatTimer);
         heartbeatTimer = null;
     }
 
     heartbeatInFlight = false;
+}
+
+async function withReleaseTimeout<T>(run: (signal?: AbortSignal) => Promise<T>): Promise<T> {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    try {
+        return await Promise.race([
+            run(controller?.signal),
+            new Promise<never>((_, reject) => {
+                timer = setTimeout(() => {
+                    controller?.abort();
+                    reject(new Error('تعذر تحرير قفل الاستوديو.'));
+                }, STUDIO_LOCK_RELEASE_TIMEOUT_MS);
+            }),
+        ]);
+    } finally {
+        if (timer !== null) {
+            clearTimeout(timer);
+        }
+    }
+}
+
+function releaseLateToken(targetNodeId: string, token: unknown): void {
+    if (typeof token !== 'string' || !token) {
+        return;
+    }
+
+    void withReleaseTimeout((signal) =>
+        requestJson(`/api/studio/locks/${encodeURIComponent(targetNodeId)}`, {
+            method: 'DELETE',
+            body: { lock_token: token },
+            signal,
+        }),
+    ).catch(() => {
+        // The lock expires on the server even if this best-effort release fails.
+    });
 }
 
 function clearLockState(): void {
@@ -175,8 +215,8 @@ export function setStudioLockConflict(payload: unknown): void {
     stopHeartbeat();
 }
 
-async function sendHeartbeat(generation: number): Promise<void> {
-    if (generation !== requestGeneration || status.value !== 'locked') {
+async function sendHeartbeat(generation: number, epoch: number): Promise<void> {
+    if (generation !== requestGeneration || epoch !== heartbeatEpoch || status.value !== 'locked') {
         return;
     }
 
@@ -194,7 +234,7 @@ async function sendHeartbeat(generation: number): Promise<void> {
             { method: 'POST', body: { lock_token: token } },
         );
 
-        if (generation !== requestGeneration) {
+        if (generation !== requestGeneration || epoch !== heartbeatEpoch) {
             return;
         }
 
@@ -207,7 +247,7 @@ async function sendHeartbeat(generation: number): Promise<void> {
             startHeartbeat(nextInterval);
         }
     } catch (error) {
-        if (generation !== requestGeneration) {
+        if (generation !== requestGeneration || epoch !== heartbeatEpoch) {
             return;
         }
 
@@ -223,7 +263,7 @@ async function sendHeartbeat(generation: number): Promise<void> {
 
         stopHeartbeat();
     } finally {
-        if (generation === requestGeneration) {
+        if (generation === requestGeneration && epoch === heartbeatEpoch) {
             heartbeatInFlight = false;
         }
     }
@@ -237,9 +277,10 @@ function startHeartbeat(intervalSeconds: number | string | null | undefined): vo
 
     heartbeatInterval.value = safeInterval;
     const generation = requestGeneration;
+    const epoch = heartbeatEpoch;
 
     heartbeatTimer = setInterval(() => {
-        void sendHeartbeat(generation);
+        void sendHeartbeat(generation, epoch);
     }, safeInterval * 1000);
 }
 
@@ -251,21 +292,24 @@ async function acquire(targetNodeId?: string | null): Promise<void> {
         return;
     }
 
+    const requestedNodeId = targetNodeId;
     const generation = ++requestGeneration;
 
     stopHeartbeat();
     clearLockState();
 
-    nodeId.value = targetNodeId;
+    nodeId.value = requestedNodeId;
     status.value = 'acquiring';
 
     try {
         const data = await requestJson<StudioLockPayload>('/api/studio/locks', {
             method: 'POST',
-            body: { node_id: targetNodeId },
+            body: { node_id: requestedNodeId },
         });
 
         if (generation !== requestGeneration) {
+            releaseLateToken(requestedNodeId, data?.lock_token);
+
             return;
         }
 
@@ -370,10 +414,13 @@ async function release({ keepalive = false }: { keepalive?: boolean } = {}): Pro
         if (keepalive) {
             await releaseWithKeepalive(targetNodeId, token);
         } else {
-            await requestJson(`/api/studio/locks/${encodeURIComponent(targetNodeId)}`, {
-                method: 'DELETE',
-                body: { lock_token: token },
-            });
+            await withReleaseTimeout((signal) =>
+                requestJson(`/api/studio/locks/${encodeURIComponent(targetNodeId)}`, {
+                    method: 'DELETE',
+                    body: { lock_token: token },
+                    signal,
+                }),
+            );
         }
 
         return true;
@@ -399,7 +446,14 @@ export function useStudioLock(): StudioLock {
             activeConsumers = Math.max(0, activeConsumers - 1);
 
             if (activeConsumers === 0) {
+                requestGeneration += 1;
                 stopHeartbeat();
+
+                if (status.value === 'acquiring') {
+                    clearLockState();
+                    nodeId.value = null;
+                    status.value = 'idle';
+                }
             }
         });
     }

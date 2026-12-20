@@ -31,6 +31,21 @@ describe('useHttp', () => {
         expect(csrfToken()).toBe('');
     });
 
+    it('returns an empty token for missing, malformed and SSR cookies', () => {
+        document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+        expect(csrfToken()).toBe('');
+
+        document.cookie = 'XSRF-TOKEN=a=b%20c';
+        expect(csrfToken()).toBe('a=b c');
+
+        document.cookie = 'XSRF-TOKEN=%E0%A4%A';
+        expect(csrfToken()).toBe('');
+
+        vi.stubGlobal('document', undefined);
+        expect(csrfToken()).toBe('');
+        vi.unstubAllGlobals();
+    });
+
     it('sends JSON with the CSRF header and returns the parsed body', async () => {
         fetchMock.mockResolvedValueOnce(jsonResponse({ success: true, message: 'تم' }));
 

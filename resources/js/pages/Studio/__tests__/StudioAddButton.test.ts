@@ -27,7 +27,10 @@ const mountButton = (props: Record<string, unknown> = {}) =>
 
 const openForm = async () => {
     await wrapper!.find('button[title="إضافة عنصر هيكلي"]').trigger('click');
-    await wrapper!.findAll('button').find((button) => button.text().includes('مقطع'))!.trigger('click');
+    await wrapper!
+        .findAll('button')
+        .find((button) => button.text().includes('مقطع'))!
+        .trigger('click');
     await wrapper!.find('input[placeholder="العنوان..."]').setValue('مقطع جديد');
 };
 
@@ -117,7 +120,10 @@ describe('StudioAddButton insert flow', () => {
 
         wrapper = mountButton({ isMedia: true, currentTime: 65 });
         await wrapper.find('button[title="إضافة عنصر هيكلي"]').trigger('click');
-        await wrapper.findAll('button').find((button) => button.text().includes('مقطع'))!.trigger('click');
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text().includes('مقطع'))!
+            .trigger('click');
 
         expect((wrapper.find('input[placeholder="العنوان..."]').element as HTMLInputElement).value).toBe(
             'مقطع عند 1:05',
@@ -126,5 +132,48 @@ describe('StudioAddButton insert flow', () => {
         await submit();
 
         expect(insertNodeMock).toHaveBeenCalledWith('segment', 'مقطع عند 1:05', 65);
+    });
+
+    it.each([
+        ['malformed', 'abc', 'صيغة الوقت غير صالحة'],
+        ['negative', '-5', 'صيغة الوقت غير صالحة'],
+        ['overflowing segment', '1:99', 'صيغة الوقت غير صالحة'],
+        ['beyond duration', '2:00', 'يتجاوز مدة الملف'],
+    ])('blocks a %s media time and shows a clear message', async (_label, value, expectedMessage) => {
+        wrapper = mountButton({ isMedia: true, durationMs: 60_000 });
+        await wrapper.find('button[title="إضافة عنصر هيكلي"]').trigger('click');
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text().includes('مقطع'))!
+            .trigger('click');
+        await wrapper.find('input[title="الوقت (00:00:00)"]').setValue(value);
+
+        const submitButton = wrapper.findAll('button').find((button) => button.text().includes('تأكيد الإضافة'))!;
+
+        expect(submitButton.attributes('disabled')).toBeDefined();
+        expect(wrapper.text()).toContain(expectedMessage);
+
+        await submitButton.trigger('click');
+        await flushPromises();
+
+        expect(insertNodeMock).not.toHaveBeenCalled();
+        expect(wrapper.emitted('insert-node')).toBeUndefined();
+    });
+
+    it('emits an error instead of inserting when submit is triggered with an invalid time', async () => {
+        wrapper = mountButton({ isMedia: true, durationMs: 60_000 });
+        await wrapper.find('button[title="إضافة عنصر هيكلي"]').trigger('click');
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text().includes('مقطع'))!
+            .trigger('click');
+        await wrapper.find('input[title="الوقت (00:00:00)"]').setValue('abc');
+
+        await wrapper.find('input[placeholder="العنوان..."]').trigger('keyup', { key: 'Enter' });
+        await flushPromises();
+
+        expect(insertNodeMock).not.toHaveBeenCalled();
+        expect(wrapper.emitted('error')?.[0]?.[0]).toContain('صيغة الوقت غير صالحة');
+        expect(wrapper.emitted('insert-node')).toBeUndefined();
     });
 });

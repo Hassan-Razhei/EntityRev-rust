@@ -7,6 +7,7 @@ export interface RequestJsonOptions {
     method?: string;
     body?: unknown;
     keepalive?: boolean;
+    signal?: AbortSignal | undefined;
 }
 
 /** The current XSRF token from the XSRF-TOKEN cookie, if any. */
@@ -74,13 +75,19 @@ export async function requestJson<T>(url: string, options: RequestJsonOptions = 
         headers['X-XSRF-TOKEN'] = token;
     }
 
-    const response = await fetch(url, {
+    const init: RequestInit = {
         method: options.method ?? 'GET',
         headers,
         credentials: 'same-origin',
         keepalive: options.keepalive === true,
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    });
+    };
+
+    if (options.signal) {
+        init.signal = options.signal;
+    }
+
+    const response = await fetch(url, init);
     const data = response.status === 204 ? null : await response.json().catch(() => null);
 
     if (!response.ok) {

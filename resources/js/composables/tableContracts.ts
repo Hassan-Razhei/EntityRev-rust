@@ -1,6 +1,6 @@
 import type { InjectionKey } from 'vue';
 
-import type { CockpitFilters, StatusMeta } from './useAdminCockpit';
+import type { StatusMeta } from './useAdminCockpit';
 
 // ─── Shared table contracts ─────────────────────────────────────────────────
 // One typed vocabulary for the whole table system: the generic DataTable, the
@@ -184,22 +184,6 @@ export interface ClientFilterConfig<T> {
 export const statusMetaKey: InjectionKey<StatusMeta> = Symbol('cockpit-status-meta');
 
 /**
- * The list state the toolbar edits.
- *
- * It is the parsed query string in input-friendly shape: `search` is always a
- * string (the input value) while the URL readers keep it nullable.
- */
-export interface FilterState {
-    page: number;
-    perPage: number;
-    search: string;
-    status: string | null;
-    category: string | null;
-    sort: string | null;
-    direction: 'asc' | 'desc' | null;
-}
-
-/**
  * Accept only root-relative, same-origin paths.
  *
  * Rejects `//host` and `/\host` (the browser normalizes the latter to
@@ -213,19 +197,6 @@ export function internalHref(value: unknown): string | null {
     if (!href.startsWith('/') || href.startsWith('//') || href.startsWith('/\\') || href.includes('\\')) return null;
 
     return href;
-}
-
-/** Normalize the parsed cockpit query into the toolbar's filter state. */
-export function filterStateFrom(filters: CockpitFilters): FilterState {
-    return {
-        page: filters.page,
-        perPage: filters.per_page,
-        search: filters.search ?? '',
-        status: filters.status,
-        category: filters.category,
-        sort: filters.sort,
-        direction: filters.direction,
-    };
 }
 
 /** The content-entity kinds the attach endpoints accept. */

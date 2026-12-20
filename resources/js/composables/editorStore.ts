@@ -185,6 +185,11 @@ function createEditorStore() {
     const baseContentHashes = ref<Record<string, string>>({});
     const saveGeneration = ref(0);
     const inFlightSave = ref<Promise<boolean> | null>(null);
+    let inFlightSaveMeta: {
+        request: Promise<boolean>;
+        generation: number;
+        node: ContentNode | null;
+    } | null = null;
 
     // Editor presence. shallowRef keeps Vue from proxying the Tiptap instance.
     const editor = shallowRef<Editor | null>(null);
@@ -235,6 +240,9 @@ function createEditorStore() {
         navigationData: EditorNavigation = {},
     ) => {
         saveGeneration.value++;
+        inFlightSave.value = null;
+        inFlightSaveMeta = null;
+        isSaving.value = false;
         currentEntity.value = entity;
         const nodeContent =
             contentNode?.content !== undefined
@@ -520,6 +528,10 @@ function createEditorStore() {
 
             return true;
         } catch (error) {
+            if (generation !== saveGeneration.value || currentContentNode.value !== nodeSnapshot) {
+                return false;
+            }
+
             if (errorStatus(error) === 423) {
                 lockState.setConflict(errorPayload(error));
 
@@ -539,21 +551,38 @@ function createEditorStore() {
 
             return false;
         } finally {
-            isSaving.value = false;
+            if (generation === saveGeneration.value) {
+                isSaving.value = false;
+            }
         }
     };
 
     const save = (options: EditorSaveOptions = {}): Promise<boolean> => {
-        if (inFlightSave.value) {
-            return inFlightSave.value;
+        const node = currentContentNode.value;
+        const generation = saveGeneration.value;
+        const existing = inFlightSave.value;
+
+        if (
+            existing &&
+            inFlightSaveMeta &&
+            inFlightSaveMeta.request === existing &&
+            inFlightSaveMeta.generation === generation &&
+            inFlightSaveMeta.node === node
+        ) {
+            return existing;
         }
 
         const request = performSave(options);
         inFlightSave.value = request;
+        inFlightSaveMeta = { request, generation, node };
 
         void request.finally(() => {
             if (inFlightSave.value === request) {
                 inFlightSave.value = null;
+            }
+
+            if (inFlightSaveMeta?.request === request) {
+                inFlightSaveMeta = null;
             }
         });
 

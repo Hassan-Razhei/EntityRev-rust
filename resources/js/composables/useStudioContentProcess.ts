@@ -64,6 +64,10 @@ export function useStudioContentProcess() {
         let optimisticSegment: MediaSegment | null = null;
 
         if (isMedia && time !== null) {
+            if (typeof time !== 'number' || !Number.isFinite(time) || time < 0) {
+                return { ok: false, message: 'وقت العنصر غير صالح: يجب أن يكون رقماً غير سالب.' };
+            }
+
             optimisticSegment = mediaStore.addSegment({ title, start: time }, { setActive: false });
         }
 

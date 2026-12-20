@@ -4,14 +4,21 @@
 
 /** The current CSRF token from the XSRF-TOKEN cookie. */
 export function csrfToken(): string {
-    return decodeURIComponent(
-        document.cookie
-            .split('; ')
-            .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
-            ?.split('=')
-            .slice(1)
-            .join('=') ?? '',
-    );
+    if (typeof document === 'undefined') {
+        return '';
+    }
+
+    const cookie = document.cookie.split('; ').find((row) => row.startsWith('XSRF-TOKEN='));
+
+    if (!cookie) {
+        return '';
+    }
+
+    try {
+        return decodeURIComponent(cookie.slice('XSRF-TOKEN='.length));
+    } catch {
+        return '';
+    }
 }
 
 /** Send a JSON request to the app and return its parsed body. */

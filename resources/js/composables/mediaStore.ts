@@ -384,32 +384,50 @@ function createMediaStore() {
 
     const formatTime = (seconds: number | string | null | undefined): string => {
         const value = Number(seconds);
-        if (!value || isNaN(value)) return '00:00';
-        const date = new Date(value * 1000);
-        const hh = date.getUTCHours();
-        const mm = date.getUTCMinutes();
-        const ss = date.getUTCSeconds().toString().padStart(2, '0');
+
+        if (!Number.isFinite(value) || value <= 0) return '00:00';
+
+        const total = Math.floor(value);
+        const hh = Math.floor(total / 3600);
+        const mm = Math.floor((total % 3600) / 60);
+        const ss = (total % 60).toString().padStart(2, '0');
+
         if (hh > 0) {
             return `${hh}:${mm.toString().padStart(2, '0')}:${ss}`;
         }
+
         return `${mm}:${ss}`;
     };
 
     const parseTime = (timeStr: string | null | undefined): number => {
         if (!timeStr || typeof timeStr !== 'string') return 0;
-        const parts = timeStr.split(':').map(Number);
+
+        const trimmed = timeStr.trim();
+
+        if (!trimmed) return 0;
+
+        if (!/^(\d+):(\d{1,2}):(\d{1,2})$|^(\d+):(\d{1,2})$|^(\d+)$/.test(trimmed)) return NaN;
+
+        const parts = trimmed.split(':').map(Number);
+        let total: number;
 
         if (parts.length === 3) {
-            // HH:MM:SS
-            return parts[0] * 3600 + parts[1] * 60 + parts[2];
+            const [hours, minutes, seconds] = parts;
+
+            if (minutes >= 60 || seconds >= 60) return NaN;
+
+            total = hours * 3600 + minutes * 60 + seconds;
         } else if (parts.length === 2) {
-            // MM:SS
-            return parts[0] * 60 + parts[1];
-        } else if (parts.length === 1) {
-            // Raw seconds as fallback
-            return parts[0];
+            const [minutes, seconds] = parts;
+
+            if (seconds >= 60) return NaN;
+
+            total = minutes * 60 + seconds;
+        } else {
+            total = parts[0] ?? NaN;
         }
-        return 0;
+
+        return Number.isSafeInteger(total) ? total : NaN;
     };
 
     const addSegment = (

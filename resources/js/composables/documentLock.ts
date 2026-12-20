@@ -7,6 +7,7 @@ import { computed, ref, type ComputedRef, type Ref } from 'vue';
 import { requestJson, StudioApiError, xsrfToken } from './studioApi';
 import { STUDIO_LOCK_HEARTBEAT_SECONDS } from './studioContracts';
 import type { DocumentLockPayload } from './studioContracts';
+import { STUDIO_LOCK_RELEASE_TIMEOUT_MS } from './studioLock';
 
 export type DocumentLockStatus = 'idle' | 'acquiring' | 'locked' | 'conflict' | 'error';
 
@@ -43,15 +44,39 @@ const hasConflict = computed(() => status.value === 'conflict');
 
 let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 let heartbeatInFlight = false;
+let heartbeatEpoch = 0;
 let generation = 0;
 
 export function stopHeartbeat(): void {
+    heartbeatEpoch += 1;
+
     if (heartbeatTimer !== null) {
         clearInterval(heartbeatTimer);
         heartbeatTimer = null;
     }
 
     heartbeatInFlight = false;
+}
+
+async function withReleaseTimeout<T>(run: (signal?: AbortSignal) => Promise<T>): Promise<T> {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    try {
+        return await Promise.race([
+            run(controller?.signal),
+            new Promise<never>((_, reject) => {
+                timer = setTimeout(() => {
+                    controller?.abort();
+                    reject(new Error('تعذر تحرير قفل المستند.'));
+                }, STUDIO_LOCK_RELEASE_TIMEOUT_MS);
+            }),
+        ]);
+    } finally {
+        if (timer !== null) {
+            clearTimeout(timer);
+        }
+    }
 }
 
 function clearState(): void {
@@ -108,9 +133,15 @@ function startHeartbeat(seconds: number | string | null | undefined, currentGene
         Number.isFinite(Number(seconds)) && Number(seconds) > 0 ? Number(seconds) : STUDIO_LOCK_HEARTBEAT_SECONDS;
 
     heartbeatInterval.value = safeSeconds;
+    const currentEpoch = heartbeatEpoch;
 
     heartbeatTimer = setInterval(async () => {
-        if (currentGeneration !== generation || status.value !== 'locked' || heartbeatInFlight) {
+        if (
+            currentGeneration !== generation ||
+            currentEpoch !== heartbeatEpoch ||
+            status.value !== 'locked' ||
+            heartbeatInFlight
+        ) {
             return;
         }
 
@@ -129,14 +160,19 @@ function startHeartbeat(seconds: number | string | null | undefined, currentGene
                 body: { lock_token: lockToken.value },
             });
 
-            if (currentGeneration !== generation) {
+            if (currentGeneration !== generation || currentEpoch !== heartbeatEpoch) {
                 return;
             }
 
             lockToken.value = data?.lock_token ?? lockToken.value;
             expiresAt.value = data?.expires_at ?? expiresAt.value;
+            const nextInterval = Number(data?.heartbeat_interval);
+
+            if (Number.isFinite(nextInterval) && nextInterval > 0 && nextInterval !== heartbeatInterval.value) {
+                startHeartbeat(nextInterval, currentGeneration);
+            }
         } catch (error) {
-            if (currentGeneration !== generation) {
+            if (currentGeneration !== generation || currentEpoch !== heartbeatEpoch) {
                 return;
             }
 
@@ -150,7 +186,7 @@ function startHeartbeat(seconds: number | string | null | undefined, currentGene
 
             stopHeartbeat();
         } finally {
-            if (currentGeneration === generation) {
+            if (currentGeneration === generation && currentEpoch === heartbeatEpoch) {
                 heartbeatInFlight = false;
             }
         }
@@ -180,10 +216,13 @@ function releaseToken(type: string, id: string, token: string | null | undefined
         return;
     }
 
-    void requestJson(documentLockUrl(type, id), {
-        method: 'DELETE',
-        body: { lock_token: token },
-    }).catch(() => {
+    void withReleaseTimeout((signal) =>
+        requestJson(documentLockUrl(type, id), {
+            method: 'DELETE',
+            body: { lock_token: token },
+            signal,
+        }),
+    ).catch(() => {
         // The lock expires on the server even if this best-effort release fails.
     });
 }
@@ -274,19 +313,35 @@ async function release({ keepalive = false }: { keepalive?: boolean } = {}): Pro
 
     try {
         if (keepalive && typeof fetch === 'function') {
-            await fetch(documentLockUrl(type, id), {
+            const response = await fetch(documentLockUrl(type, id), {
                 method: 'DELETE',
                 credentials: 'same-origin',
                 keepalive: true,
                 headers: keepaliveHeaders(),
                 body: JSON.stringify({ lock_token: token }),
             });
-        } else {
-            await requestJson(documentLockUrl(type, id), {
+
+            if (response.ok || response.status === 404) {
+                return true;
+            }
+
+            const payload = await response.json().catch(() => null);
+            const error = new Error(
+                (payload as { message?: string } | null)?.message ?? 'تعذر تحرير قفل المستند.',
+            ) as Error & { response?: ErrorResponse };
+
+            error.response = { status: response.status, data: payload ?? {} };
+
+            throw error;
+        }
+
+        await withReleaseTimeout((signal) =>
+            requestJson(documentLockUrl(type, id), {
                 method: 'DELETE',
                 body: { lock_token: token },
-            });
-        }
+                signal,
+            }),
+        );
 
         return true;
     } catch (error) {

@@ -351,6 +351,47 @@ describe('mediaStore media and segments', () => {
         expect(media.parseTime('')).toBe(0);
         expect(media.parseTime(null)).toBe(0);
     });
+
+    it('rejects malformed, negative and overflowing media times', () => {
+        const media = store();
+
+        expect(media.parseTime('   ')).toBe(0);
+        expect(media.parseTime(undefined)).toBe(0);
+        expect(media.parseTime(' 1:30 ')).toBe(90);
+        expect(media.parseTime('01:02')).toBe(62);
+
+        for (const value of [
+            'abc',
+            '-5',
+            '1:99',
+            '1:60',
+            '1:60:00',
+            '1:00:99',
+            '1::2',
+            '1:',
+            ':30',
+            '1.5',
+            '1:2:3:4',
+        ]) {
+            expect(media.parseTime(value), value).toBeNaN();
+        }
+
+        expect(media.parseTime('999999999999999999999999999999999999')).toBeNaN();
+        expect(media.parseTime(42 as unknown as string)).toBe(0);
+    });
+
+    it('guards non-finite and negative formatTime inputs without wrapping hours', () => {
+        const media = store();
+
+        expect(media.formatTime(Number.NaN)).toBe('00:00');
+        expect(media.formatTime(Number.POSITIVE_INFINITY)).toBe('00:00');
+        expect(media.formatTime(Number.NEGATIVE_INFINITY)).toBe('00:00');
+        expect(media.formatTime(-5)).toBe('00:00');
+        expect(media.formatTime(-0.5)).toBe('00:00');
+        expect(media.formatTime(90000)).toBe('25:00:00');
+        expect(media.formatTime(3600)).toBe('1:00:00');
+        expect(media.formatTime('65')).toBe('1:05');
+    });
 });
 
 describe('mediaStore drag and resize', () => {

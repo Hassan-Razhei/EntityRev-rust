@@ -1,7 +1,12 @@
 import { effectScope } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
-import { isStudioLockableNodeId, resolveStudioLockNodeId, useStudioLock } from '../studioLock';
+import {
+    isStudioLockableNodeId,
+    resolveStudioLockNodeId,
+    STUDIO_LOCK_RELEASE_TIMEOUT_MS,
+    useStudioLock,
+} from '../studioLock';
 
 const NODE_ID = '11111111-1111-4111-8111-111111111111';
 const EXPIRES_AT = '2026-12-07T12:00:45+00:00';
@@ -299,7 +304,7 @@ describe('useStudioLock', () => {
         expect(secondConsumer.nodeId.value).toBe(NODE_ID);
     });
 
-    it('ignores a late acquire response after a reset', async () => {
+    it('ignores a late acquire response after a reset and releases the granted lease', async () => {
         let resolveAcquire: (value: Response) => void = () => {};
         fetchMock.mockReturnValueOnce(
             new Promise<Response>((resolve) => {
@@ -311,12 +316,256 @@ describe('useStudioLock', () => {
         const acquirePromise = lock.acquire(NODE_ID);
 
         lock.reset();
+        fetchMock.mockResolvedValueOnce(jsonResponse(null, true, 204));
         resolveAcquire(jsonResponse(lockPayload()));
 
         await acquirePromise;
 
         expect(lock.status.value).toBe('idle');
         expect(lock.lockToken.value).toBeNull();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock).toHaveBeenLastCalledWith(
+            `/api/studio/locks/${NODE_ID}`,
+            expect.objectContaining({
+                method: 'DELETE',
+                body: JSON.stringify({ lock_token: 'token-1' }),
+            }),
+        );
+    });
+
+    it('releases the stale lease when a newer acquire wins the race', async () => {
+        const NODE_B = '22222222-2222-4222-8222-222222222222';
+        let resolveAcquireA: (value: Response) => void = () => {};
+        fetchMock.mockReturnValueOnce(
+            new Promise<Response>((resolve) => {
+                resolveAcquireA = resolve;
+            }),
+        );
+
+        const lock = useStudioLock();
+        const acquireA = lock.acquire(NODE_ID);
+
+        fetchMock.mockResolvedValueOnce(jsonResponse(lockPayload({ lock_token: 'token-b' })));
+        await lock.acquire(NODE_B);
+
+        fetchMock.mockResolvedValueOnce(jsonResponse(null, true, 204));
+        resolveAcquireA(jsonResponse(lockPayload({ lock_token: 'token-a' })));
+        await acquireA;
+
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+        expect(fetchMock).toHaveBeenNthCalledWith(
+            3,
+            `/api/studio/locks/${NODE_ID}`,
+            expect.objectContaining({
+                method: 'DELETE',
+                body: JSON.stringify({ lock_token: 'token-a' }),
+            }),
+        );
+        expect(lock.status.value).toBe('locked');
+        expect(lock.nodeId.value).toBe(NODE_B);
+        expect(lock.lockToken.value).toBe('token-b');
+    });
+
+    it('does not send a late release when the stale acquire response has no token', async () => {
+        let resolveAcquire: (value: Response) => void = () => {};
+        fetchMock.mockReturnValueOnce(
+            new Promise<Response>((resolve) => {
+                resolveAcquire = resolve;
+            }),
+        );
+
+        const lock = useStudioLock();
+        const acquirePromise = lock.acquire(NODE_ID);
+
+        lock.reset();
+        resolveAcquire(jsonResponse(lockPayload({ lock_token: null })));
+        await acquirePromise;
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(lock.status.value).toBe('idle');
+    });
+
+    it('releases a late acquire lease when the last consumer unmounts before it resolves', async () => {
+        const scope = effectScope();
+
+        scope.run(() => useStudioLock());
+
+        let resolveAcquire: (value: Response) => void = () => {};
+        fetchMock.mockReturnValueOnce(
+            new Promise<Response>((resolve) => {
+                resolveAcquire = resolve;
+            }),
+        );
+
+        const lock = useStudioLock();
+        const acquirePromise = lock.acquire(NODE_ID);
+
+        scope.stop();
+        fetchMock.mockResolvedValueOnce(jsonResponse(null, true, 204));
+        resolveAcquire(jsonResponse(lockPayload()));
+        await acquirePromise;
+
+        expect(lock.status.value).toBe('idle');
+        expect(lock.lockToken.value).toBeNull();
+        expect(lock.nodeId.value).toBeNull();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock).toHaveBeenLastCalledWith(
+            `/api/studio/locks/${NODE_ID}`,
+            expect.objectContaining({
+                method: 'DELETE',
+                body: JSON.stringify({ lock_token: 'token-1' }),
+            }),
+        );
+    });
+
+    it('releases the stale lease when acquire is superseded by release', async () => {
+        let resolveAcquire: (value: Response) => void = () => {};
+        fetchMock.mockReturnValueOnce(
+            new Promise<Response>((resolve) => {
+                resolveAcquire = resolve;
+            }),
+        );
+
+        const lock = useStudioLock();
+        const acquirePromise = lock.acquire(NODE_ID);
+
+        await expect(lock.release()).resolves.toBe(true);
+        fetchMock.mockResolvedValueOnce(jsonResponse(null, true, 204));
+        resolveAcquire(jsonResponse(lockPayload()));
+        await acquirePromise;
+
+        expect(lock.status.value).toBe('idle');
+        expect(lock.lockToken.value).toBeNull();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock).toHaveBeenLastCalledWith(
+            `/api/studio/locks/${NODE_ID}`,
+            expect.objectContaining({
+                method: 'DELETE',
+                body: JSON.stringify({ lock_token: 'token-1' }),
+            }),
+        );
+    });
+
+    it('times out a stuck release request and reports the failure', async () => {
+        fetchMock.mockResolvedValueOnce(jsonResponse(lockPayload()));
+        const lock = useStudioLock();
+
+        await lock.acquire(NODE_ID);
+
+        fetchMock.mockReturnValueOnce(new Promise<Response>(() => {}));
+        const releasePromise = lock.release();
+
+        await vi.advanceTimersByTimeAsync(STUDIO_LOCK_RELEASE_TIMEOUT_MS);
+
+        await expect(releasePromise).resolves.toBe(false);
+        expect(lock.status.value).toBe('idle');
+        expect(lock.errorMessage.value).toBe('تعذر تحرير قفل الاستوديو.');
+
+        const releaseInit = fetchMock.mock.calls[1][1] as RequestInit;
+
+        expect(releaseInit.signal?.aborted).toBe(true);
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('returns false and surfaces the server message when a keepalive release fails', async () => {
+        fetchMock.mockResolvedValueOnce(jsonResponse(lockPayload()));
+        const lock = useStudioLock();
+
+        await lock.acquire(NODE_ID);
+
+        fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'فشل التحرير' }, false, 500));
+
+        await expect(lock.release({ keepalive: true })).resolves.toBe(false);
+        expect(lock.status.value).toBe('idle');
+        expect(lock.lockToken.value).toBeNull();
+        expect(lock.errorMessage.value).toBe('فشل التحرير');
+    });
+
+    it('treats a missing lock on keepalive release as already released', async () => {
+        fetchMock.mockResolvedValueOnce(jsonResponse(lockPayload()));
+        const lock = useStudioLock();
+
+        await lock.acquire(NODE_ID);
+
+        fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'القفل غير موجود.' }, false, 404));
+
+        await expect(lock.release({ keepalive: true })).resolves.toBe(true);
+        expect(lock.errorMessage.value).toBeNull();
+    });
+
+    it('stops the heartbeat and reports an error on a non-OK heartbeat', async () => {
+        fetchMock.mockResolvedValueOnce(jsonResponse(lockPayload()));
+        const lock = useStudioLock();
+
+        await lock.acquire(NODE_ID);
+
+        fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'خطأ في التجديد' }, false, 500));
+        await vi.advanceTimersByTimeAsync(30_000);
+
+        expect(lock.status.value).toBe('error');
+        expect(lock.errorMessage.value).toBe('خطأ في التجديد');
+
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('ignores a late heartbeat response after reset', async () => {
+        fetchMock.mockResolvedValueOnce(jsonResponse(lockPayload()));
+        const lock = useStudioLock();
+
+        await lock.acquire(NODE_ID);
+
+        let resolveHeartbeat: (value: Response) => void = () => {};
+        fetchMock.mockReturnValueOnce(
+            new Promise<Response>((resolve) => {
+                resolveHeartbeat = resolve;
+            }),
+        );
+        await vi.advanceTimersByTimeAsync(30_000);
+
+        lock.reset();
+        resolveHeartbeat(jsonResponse(lockPayload({ heartbeat_interval: 5, expires_at: REFRESHED_EXPIRES_AT })));
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(lock.status.value).toBe('idle');
+        expect(lock.lockToken.value).toBeNull();
+        expect(lock.expiresAt.value).toBeNull();
+        expect(lock.heartbeatInterval.value).toBe(30);
+
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('ignores a late heartbeat response after the last consumer is disposed', async () => {
+        const scope = effectScope();
+
+        scope.run(() => useStudioLock());
+
+        fetchMock.mockResolvedValueOnce(jsonResponse(lockPayload()));
+        const lock = useStudioLock();
+
+        await lock.acquire(NODE_ID);
+
+        let resolveHeartbeat: (value: Response) => void = () => {};
+        fetchMock.mockReturnValueOnce(
+            new Promise<Response>((resolve) => {
+                resolveHeartbeat = resolve;
+            }),
+        );
+        await vi.advanceTimersByTimeAsync(30_000);
+
+        scope.stop();
+        resolveHeartbeat(jsonResponse(lockPayload({ heartbeat_interval: 5, expires_at: REFRESHED_EXPIRES_AT })));
+        await Promise.resolve();
+        await Promise.resolve();
+
+        expect(lock.expiresAt.value).toBe(EXPIRES_AT);
+        expect(lock.heartbeatInterval.value).toBe(30);
+
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 });
 

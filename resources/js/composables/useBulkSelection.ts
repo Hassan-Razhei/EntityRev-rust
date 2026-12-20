@@ -1,5 +1,7 @@
 import { router, usePage } from '@inertiajs/vue3';
-import { computed, ref, type Ref } from 'vue';
+import { computed, ref, watch, type Ref } from 'vue';
+
+import { confirmAction } from './confirmDialog';
 
 interface SelectableRow {
     id: string;
@@ -28,15 +30,47 @@ export function useBulkSelection(rows: Ref<SelectableRow[]>, endpoint: string) {
 
     const canBulkDelete = computed(() => page.props.auth?.user?.can?.soft_delete === true);
 
+    watch(
+        rows,
+        (nextRows) => {
+            const currentIds = new Set(nextRows.map((row) => row.id));
+            const nextSelected = selected.value.filter((id) => currentIds.has(id));
+
+            if (nextSelected.length !== selected.value.length) {
+                selected.value = nextSelected;
+            }
+        },
+        { immediate: true },
+    );
+
     const allSelected = computed({
-        get: () => rows.value.length > 0 && selected.value.length === rows.value.length,
+        get: () => {
+            if (rows.value.length === 0) {
+                return false;
+            }
+
+            const selectedIds = new Set(selected.value);
+
+            return rows.value.every((row) => selectedIds.has(row.id));
+        },
         set: (value: boolean) => {
             selected.value = value ? rows.value.map((row) => row.id) : [];
         },
     });
 
-    const bulkDestroy = (message: string) => {
-        if (selected.value.length === 0 || !confirm(message)) {
+    const bulkDestroy = async (message: string): Promise<void> => {
+        if (selected.value.length === 0) {
+            return;
+        }
+
+        const confirmed = await confirmAction({
+            title: 'تأكيد الحذف',
+            message,
+            confirmLabel: 'حذف',
+            cancelLabel: 'إلغاء',
+        });
+
+        if (!confirmed || selected.value.length === 0) {
             return;
         }
 

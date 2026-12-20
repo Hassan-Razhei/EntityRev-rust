@@ -170,4 +170,29 @@ describe('useStudioContentProcess insertNode', () => {
         expect(result.ok).toBe(true);
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
+
+    it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -1])(
+        'rejects an invalid media time (%s) before adding an optimistic segment',
+        async (time) => {
+            const result = await useStudioContentProcess().insertNode('segment', 'مقطع', time);
+
+            expect(result.ok).toBe(false);
+            expect(result.message).toContain('وقت العنصر غير صالح');
+            expect(mediaStore().segments).toHaveLength(0);
+            expect(fetchMock).not.toHaveBeenCalled();
+            expect(reloadMock).not.toHaveBeenCalled();
+        },
+    );
+
+    it('surfaces server validation errors and rolls back the optimistic segment', async () => {
+        fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'العقدة الأب لا تتبع هذا الكيان.' }, false, 422));
+
+        const result = await useStudioContentProcess().insertNode('segment', 'مقطع', 5);
+
+        expect(result.ok).toBe(false);
+        expect(result.message).toContain('العقدة الأب لا تتبع هذا الكيان.');
+        expect(mediaStore().segments).toHaveLength(0);
+        expect(editorStore().lastSaveMessage).toContain('العقدة الأب لا تتبع هذا الكيان.');
+        expect(editorStore().lastSaveIsError).toBe(true);
+    });
 });

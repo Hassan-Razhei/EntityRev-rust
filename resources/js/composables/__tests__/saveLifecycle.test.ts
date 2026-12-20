@@ -653,4 +653,124 @@ describe('editor store save lifecycle', () => {
         expect(store().lastSaveIsError).toBe(true);
         expect(store().isSaving).toBe(false);
     });
+
+    it('ignores a stale 423 error after switching nodes and keeps the new lock intact', async () => {
+        store().updateContent('<p>node-a-edited</p>');
+
+        const request = deferred();
+        fetchMock.mockReturnValueOnce(request.promise);
+
+        const savePromise = store().save({ mode: 'milestone' });
+
+        loadNode(NODE_B, '<p>node-b</p>');
+        grantLock(NODE_B);
+
+        request.resolve(jsonResponse(CONFLICT_PAYLOAD, false, 423));
+
+        await expect(savePromise).resolves.toBe(false);
+
+        const lock = useStudioLock();
+
+        expect(store().currentContentNode?.id).toBe(NODE_B);
+        expect(lock.status.value).toBe('locked');
+        expect(lock.lockToken.value).toBe('token-a');
+        expect(lock.nodeId.value).toBe(NODE_B);
+        expect(lock.conflict.value).toBeNull();
+        expect(store().lastSaveMessage).toBeNull();
+        expect(store().lastSaveIsError).toBe(false);
+    });
+
+    it('ignores a stale server error without overwriting the new node status', async () => {
+        store().updateContent('<p>node-a-edited</p>');
+
+        const request = deferred();
+        fetchMock.mockReturnValueOnce(request.promise);
+
+        const savePromise = store().save({ mode: 'milestone' });
+
+        loadNode(NODE_B, '<p>node-b</p>');
+        grantLock(NODE_B);
+        store().lastSaveMessage = 'رسالة العقدة الجديدة';
+        store().lastSaveIsError = false;
+
+        request.resolve(jsonResponse({ message: 'فشل قديم' }, false, 500));
+
+        await expect(savePromise).resolves.toBe(false);
+
+        expect(store().lastSaveMessage).toBe('رسالة العقدة الجديدة');
+        expect(store().lastSaveIsError).toBe(false);
+    });
+
+    it('sends a new save for node B while node A is pending and ignores the old response', async () => {
+        store().updateContent('<p>node-a-edited</p>');
+
+        const requestA = deferred();
+        fetchMock.mockReturnValueOnce(requestA.promise);
+
+        const saveA = store().save({ mode: 'milestone' });
+
+        loadNode(NODE_B, '<p>node-b</p>');
+        grantLock(NODE_B);
+        store().updateContent('<p>node-b-edited</p>');
+
+        const requestB = deferred();
+        fetchMock.mockReturnValueOnce(requestB.promise);
+
+        const saveB = store().save({ mode: 'milestone' });
+
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock.mock.calls[1][0]).toBe(`/studio/book/book-one/${NODE_B}/save`);
+        expect(store().isSaving).toBe(true);
+        expect(store().inFlightSave).toBe(saveB);
+
+        requestA.resolve(jsonResponse(CONFLICT_PAYLOAD, false, 423));
+
+        await expect(saveA).resolves.toBe(false);
+
+        expect(store().isSaving).toBe(true);
+        expect(store().inFlightSave).toBe(saveB);
+        expect(useStudioLock().status.value).toBe('locked');
+        expect(useStudioLock().conflict.value).toBeNull();
+        expect(store().currentContentNode?.id).toBe(NODE_B);
+
+        requestB.resolve(jsonResponse({ message: 'ok', last_saved: SAVED_AT }));
+
+        await expect(saveB).resolves.toBe(true);
+
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(store().isSaving).toBe(false);
+        expect(store().content).toBe('<p>node-b-edited</p>');
+        expect(store().hasUnsavedChanges).toBe(false);
+        expect(store().lastSaveMessage).toBe('تم الحفظ بنجاح');
+    });
+
+    it('starts a fresh save after reloading the same node while the old save is pending', async () => {
+        store().updateContent('<p>first edit</p>');
+
+        const oldRequest = deferred();
+        fetchMock.mockReturnValueOnce(oldRequest.promise);
+
+        const oldSave = store().save({ mode: 'milestone' });
+
+        loadNode(NODE_A, '<p>reloaded</p>');
+        grantLock(NODE_A);
+        store().updateContent('<p>second edit</p>');
+
+        fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'ok', last_saved: SAVED_AT }));
+
+        await expect(store().save({ mode: 'milestone' })).resolves.toBe(true);
+
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock.mock.calls[1][0]).toBe(`/studio/book/book-one/${NODE_A}/save`);
+        expect(store().content).toBe('<p>second edit</p>');
+        expect(store().lastSaveMessage).toBe('تم الحفظ بنجاح');
+
+        oldRequest.resolve(jsonResponse({ message: 'فشل قديم' }, false, 500));
+
+        await expect(oldSave).resolves.toBe(false);
+
+        expect(store().content).toBe('<p>second edit</p>');
+        expect(store().lastSaveMessage).toBe('تم الحفظ بنجاح');
+        expect(store().lastSaveIsError).toBe(false);
+    });
 });
