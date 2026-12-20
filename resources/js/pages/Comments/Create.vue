@@ -43,6 +43,22 @@
                 </div>
 
                 <div class="space-y-2">
+                    <label for="parent_id" class="text-sm font-medium text-gray-300">التعليق الأب (اختياري)</label>
+                    <select
+                        id="parent_id"
+                        v-model="form.parent_id"
+                        :disabled="!form.entity_type || !form.entity_id"
+                        class="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white focus:border-transparent focus:ring-2 focus:ring-emerald-500/50 focus:outline-none disabled:opacity-50"
+                    >
+                        <option value="">بدون تعليق أب</option>
+                        <option v-for="option in replyTargets" :key="option.id" :value="option.id">
+                            {{ option.label }}
+                        </option>
+                    </select>
+                    <p v-if="form.errors.parent_id" class="text-xs text-red-400">{{ form.errors.parent_id }}</p>
+                </div>
+
+                <div class="space-y-2">
                     <label for="content" class="text-sm font-medium text-gray-300">نص التعليق</label>
                     <textarea
                         id="content"
@@ -100,9 +116,22 @@ interface EntityOption {
     label: string;
 }
 
-const props = defineProps<{ entities: EntityOption[] }>();
+interface CommentOption {
+    id: string;
+    entity_type: string;
+    entity_id: string;
+    label: string;
+}
 
-const form = useForm({ entity_type: '', entity_id: '', content: '', anchor_id: '' });
+const props = defineProps<{ entities: EntityOption[]; comments: CommentOption[] }>();
+
+const form = useForm({
+    entity_type: '',
+    entity_id: '',
+    parent_id: '',
+    content: '',
+    anchor_id: '',
+});
 
 const typeOptions = computed(() => {
     const seen = new Map<string, string>();
@@ -114,12 +143,32 @@ const typeOptions = computed(() => {
 
 const filteredEntities = computed(() => props.entities.filter((entity) => entity.entity_type === form.entity_type));
 
+const replyTargets = computed(() =>
+    props.comments.filter(
+        (comment) => comment.entity_type === form.entity_type && comment.entity_id === form.entity_id,
+    ),
+);
+
 watch(
     () => form.entity_type,
     () => {
         form.entity_id = '';
+        form.parent_id = '';
     },
 );
 
-const submit = () => form.post('/comments');
+watch(
+    () => form.entity_id,
+    () => {
+        form.parent_id = '';
+    },
+);
+
+const submit = () =>
+    form
+        .transform((data) => ({
+            ...data,
+            parent_id: data.parent_id || null,
+        }))
+        .post('/comments');
 </script>

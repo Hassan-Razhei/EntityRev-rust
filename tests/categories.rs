@@ -1,4 +1,4 @@
-use app::models::{Category, User, UserRole};
+use app::models::{Audio, Book, Category, Manuscript, User, UserRole, Video};
 use laravel::model::update;
 use laravel::testing::prelude::*;
 
@@ -141,6 +141,47 @@ async fn the_show_page_lists_a_category_and_its_children(app: Application) -> la
         .component("Categories/Show")
         .equals("category.name", "Parent")
         .equals("children.0.name", "Child");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_show_page_lists_visible_linked_content_and_its_counts(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let category = Category::factory().named("History").create().await?;
+    let book = Book::factory().titled("Visible Book").create().await?;
+    let manuscript = Manuscript::factory().titled("Visible Manuscript").create().await?;
+    let audio = Audio::factory().titled("Visible Audio").create().await?;
+    let video = Video::factory().titled("Visible Video").create().await?;
+    let mut deleted = Book::factory().titled("Deleted Book").create().await?;
+    book.categories().attach(&category).await?;
+    manuscript.categories().attach(&category).await?;
+    audio.categories().attach(&category).await?;
+    video.categories().attach(&category).await?;
+    deleted.categories().attach(&category).await?;
+    update!(deleted {
+        deleted_at: laravel::now()
+    })
+    .await?;
+
+    app.get(format!("/categories/{}", category.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Categories/Show")
+        .equals("category.books_count", 1)
+        .equals("category.manuscripts_count", 1)
+        .equals("category.audios_count", 1)
+        .equals("category.videos_count", 1)
+        .equals("category.books.0.title", "Visible Book")
+        .equals("category.manuscripts.0.title", "Visible Manuscript")
+        .equals("category.audios.0.title", "Visible Audio")
+        .equals("category.videos.0.title", "Visible Video")
+        .has_count("category.books", 1)
+        .has_count("category.manuscripts", 1)
+        .has_count("category.audios", 1)
+        .has_count("category.videos", 1);
 
     Ok(())
 }

@@ -83,18 +83,16 @@
                         </p>
                     </div>
 
-                    <div class="space-y-2 sm:col-span-2">
-                        <label for="logo_path" class="text-sm font-medium text-gray-300">مسار الشعار</label>
-                        <input
-                            id="logo_path"
-                            v-model="form.logo_path"
-                            type="text"
-                            dir="ltr"
-                            class="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white placeholder-gray-500 focus:border-transparent focus:ring-2 focus:ring-emerald-500/50 focus:outline-none"
-                            placeholder="logos/publisher.png"
-                        />
-                        <p v-if="form.errors.logo_path" class="text-xs text-red-400">{{ form.errors.logo_path }}</p>
-                    </div>
+                    <FileUploadField
+                        id="logo_path"
+                        v-model="form.logo_path"
+                        label="مسار الشعار"
+                        upload-label="رفع الشعار"
+                        endpoint="/uploads/logos"
+                        v-bind="IMAGE_UPLOAD_RULES"
+                        :error="form.errors.logo_path"
+                        @update:busy="logoUploading = $event"
+                    />
                 </div>
 
                 <label class="flex items-center gap-3 text-sm text-gray-300">
@@ -115,7 +113,7 @@
                     </Link>
                     <button
                         type="submit"
-                        :disabled="form.processing"
+                        :disabled="form.processing || logoUploading"
                         class="rounded-xl bg-emerald-600 px-8 py-3 text-xs font-black text-white shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-500 active:scale-95 disabled:cursor-not-allowed disabled:opacity-70"
                     >
                         {{ form.processing ? 'جاري الحفظ...' : 'حفظ دار النشر' }}
@@ -128,7 +126,10 @@
 
 <script setup lang="ts">
 import { Link, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
 
+import FileUploadField from '../../components/shared/FileUploadField.vue';
+import { IMAGE_UPLOAD_RULES } from '../../composables/resourceUpload';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 const form = useForm({
@@ -142,6 +143,8 @@ const form = useForm({
 });
 
 const toNumber = (value: string | number) => (value === '' ? null : Number(value));
+
+const logoUploading = ref(false);
 
 const submit = () =>
     form

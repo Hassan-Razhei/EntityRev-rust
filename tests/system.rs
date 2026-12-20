@@ -4,6 +4,24 @@ use laravel::testing::prelude::*;
 use serde_json::json;
 
 #[laravel::test]
+async fn the_legacy_system_commands_route_redirects_super_admins_to_the_safe_commands_view(
+    app: Application,
+) -> laravel::Result<()> {
+    app.get("/system/commands").await.assert_redirect_to("/login");
+
+    let editor = User::factory().with_role(UserRole::Editor).create().await?;
+    app.get("/system/commands").acting_as(&editor).await.assert_status(403);
+
+    let admin = User::factory().super_admin().create().await?;
+    app.get("/system/commands")
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/superadmin/dashboard#commands");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn system_endpoints_are_forbidden_to_non_super_admins(app: Application) -> laravel::Result<()> {
     let editor = User::factory().with_role(UserRole::Editor).create().await?;
 

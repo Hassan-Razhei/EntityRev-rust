@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const mocks = vi.hoisted(() => ({
     post: vi.fn(),
     patch: vi.fn(),
+    uploadResourceFile: vi.fn(),
     forms: [] as Array<{ errors: Record<string, string>; processing: boolean }>,
 }));
 
@@ -55,6 +56,12 @@ vi.mock('@inertiajs/vue3', async () => {
     return { Link, useForm };
 });
 
+vi.mock('../../../composables/resourceUpload', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../../../composables/resourceUpload')>();
+
+    return { ...actual, uploadResourceFile: mocks.uploadResourceFile };
+});
+
 import BooksCreate from '../Create.vue';
 
 const AppLayoutStub = { name: 'AppLayout', props: ['title'], template: '<div><slot /></div>' };
@@ -88,6 +95,7 @@ afterEach(() => {
     while (wrappers.length > 0) wrappers.pop()?.unmount();
     mocks.post.mockReset();
     mocks.patch.mockReset();
+    mocks.uploadResourceFile.mockReset();
     mocks.forms.length = 0;
     document.body.innerHTML = '';
 });
@@ -141,6 +149,65 @@ describe('Books/Create form', () => {
                 author_ids: [],
                 category_ids: [],
             }),
+        );
+    });
+
+    it('uploads a selected cover and sends the stored path in the form payload', async () => {
+        mocks.uploadResourceFile.mockResolvedValueOnce({
+            url: '/storage/covers/uploaded.png',
+            path: 'covers/uploaded.png',
+            mime: 'image/png',
+            size: 123,
+            name: 'cover.png',
+        });
+        const wrapper = mountPage();
+        const coverInput = wrapper.find('#cover_path_file');
+
+        Object.defineProperty(coverInput.element, 'files', {
+            value: [new File(['x'], 'cover.png', { type: 'image/png' })],
+            configurable: true,
+        });
+        await coverInput.trigger('change');
+        await flushPromises();
+
+        expect(mocks.uploadResourceFile).toHaveBeenCalledWith(
+            '/uploads/covers',
+            expect.any(File),
+            expect.objectContaining({ onProgress: expect.any(Function) }),
+        );
+        expect((wrapper.find('#cover_path').element as HTMLInputElement).value).toBe('covers/uploaded.png');
+
+        await wrapper.find('#title').setValue('كتاب مغلّف');
+        await wrapper.find('form').trigger('submit');
+
+        expect(mocks.post).toHaveBeenCalledWith(
+            '/books',
+            expect.objectContaining({ title: 'كتاب مغلّف', cover_path: 'covers/uploaded.png' }),
+        );
+    });
+
+    it('keeps the current path, shows upload failures and still submits manual paths', async () => {
+        mocks.uploadResourceFile.mockRejectedValueOnce(new Error('تعذر رفع الملف.'));
+        const wrapper = mountPage();
+        const coverInput = wrapper.find('#cover_path_file');
+
+        Object.defineProperty(coverInput.element, 'files', {
+            value: [new File(['x'], 'cover.png', { type: 'image/png' })],
+            configurable: true,
+        });
+        await coverInput.trigger('change');
+        await flushPromises();
+
+        expect(wrapper.find('[data-test="upload-error"]').text()).toBe('تعذر رفع الملف.');
+        expect((wrapper.find('#cover_path').element as HTMLInputElement).value).toBe('');
+
+        await wrapper.find('#title').setValue('كتاب بمسار يدوي');
+        await wrapper.find('#cover_path').setValue('covers/manual.png');
+        await wrapper.find('form').trigger('submit');
+
+        expect(mocks.post).toHaveBeenCalledWith(
+            '/books',
+            expect.objectContaining({ cover_path: 'covers/manual.png' }),
         );
     });
 });

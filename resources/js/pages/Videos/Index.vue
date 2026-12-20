@@ -41,99 +41,85 @@
             </button>
         </form>
 
-        <div class="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-            <table class="w-full text-right text-sm">
-                <thead class="border-b border-white/10 bg-black/20 text-xs tracking-wider text-gray-500 uppercase">
-                    <tr>
-                        <th class="px-5 py-4">المسلسل</th>
-                        <th class="px-5 py-4">المرئية</th>
-                        <th class="px-5 py-4">المتحدث</th>
-                        <th class="px-5 py-4">المدة</th>
-                        <th class="px-5 py-4">الدقة</th>
-                        <th class="px-5 py-4">الحالة</th>
-                        <th class="px-5 py-4 text-left">الإجراءات</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-white/5">
-                    <tr v-for="video in videos.data" :key="video.id" class="transition hover:bg-white/5">
-                        <td class="px-5 py-4 font-mono text-xs font-bold text-gray-400">
-                            {{ formatSerial(video.serial_number) }}
-                        </td>
-                        <td class="px-5 py-4">
-                            <p class="font-bold text-white">{{ video.title }}</p>
-                            <p class="truncate text-xs text-gray-500">{{ video.subtitle ?? video.slug }}</p>
-                        </td>
-                        <td class="px-5 py-4 text-gray-400">{{ video.speaker ?? '—' }}</td>
-                        <td class="px-5 py-4 text-gray-400" dir="ltr">{{ formatDuration(video.duration_ms) }}</td>
-                        <td class="px-5 py-4 text-gray-400" dir="ltr">{{ video.resolution ?? '—' }}</td>
-                        <td class="px-5 py-4">
-                            <span
-                                class="rounded-full border px-3 py-1 text-xs font-bold"
-                                :class="statusClasses[video.status] ?? 'border-white/10 text-gray-500'"
-                            >
-                                {{ statusLabel(video.status) }}
-                            </span>
-                        </td>
-                        <td class="px-5 py-4">
-                            <div class="flex items-center justify-end gap-2 text-xs font-bold">
-                                <Link
-                                    :href="`/videos/${video.id}`"
-                                    class="rounded-lg border border-white/10 px-3 py-1.5 text-gray-300 transition hover:border-white/30"
-                                >
-                                    عرض
-                                </Link>
-                                <Link
-                                    :href="`/videos/${video.id}/edit`"
-                                    class="rounded-lg border border-emerald-500/20 px-3 py-1.5 text-emerald-400 transition hover:border-emerald-500/50"
-                                >
-                                    تعديل
-                                </Link>
-                                <button
-                                    type="button"
-                                    class="rounded-lg border border-red-500/20 px-3 py-1.5 text-red-400 transition hover:border-red-500/50"
-                                    @click="destroy(video.id)"
-                                >
-                                    حذف
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                    <tr v-if="videos.data.length === 0">
-                        <td colspan="7" class="px-5 py-12 text-center text-gray-500">لا توجد مرئيات مطابقة.</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <IndexTable :columns="columns" :rows="videos.data" empty="لا توجد مرئيات مطابقة.">
+            <template #cell-c0="{ row }">
+                {{ formatSerial(row.serial_number) }}
 
-        <nav class="mt-6 flex flex-wrap items-center justify-center gap-2">
-            <template v-for="(link, index) in videos.links" :key="index">
-                <Link
-                    v-if="link.url"
-                    :href="link.url"
-                    preserve-scroll
-                    class="rounded-lg border px-4 py-2 text-xs font-bold transition"
-                    :class="
-                        link.active
-                            ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-400'
-                            : 'border-white/10 text-gray-400 hover:border-white/30'
-                    "
-                    v-html="link.label"
-                />
-                <span
-                    v-else
-                    class="rounded-lg border border-white/5 px-4 py-2 text-xs font-bold text-gray-600"
-                    v-html="link.label"
-                />
             </template>
-        </nav>
+            <template #cell-c1="{ row }">
+                <p class="font-bold text-white">{{ row.title }}</p>
+                <p class="truncate text-xs text-gray-500">{{ row.subtitle ?? row.slug }}</p>
+
+            </template>
+            <template #cell-c2="{ row }">
+                {{ row.speaker ?? '—' }}
+            </template>
+            <template #cell-c3="{ row }">
+                {{ formatDuration(row.duration_ms) }}
+            </template>
+            <template #cell-c4="{ row }">
+                {{ row.resolution ?? '—' }}
+            </template>
+            <template #cell-c5="{ row }">
+                <span
+                    class="rounded-full border px-3 py-1 text-xs font-bold"
+                    :class="statusClasses[row.status] ?? 'border-white/10 text-gray-500'"
+                >
+                    {{ statusLabel(row.status) }}
+                </span>
+
+            </template>
+            <template #cell-c6="{ row }">
+                <div class="flex items-center justify-end gap-2 text-xs font-bold">
+                    <Link
+                        :href="`/reader/video/${row.slug}`"
+                        class="rounded-lg border border-sky-500/20 px-3 py-1.5 text-sky-400 transition hover:border-sky-500/50"
+                    >
+                        قراءة
+                    </Link>
+                    <Link
+                        v-if="canAccessStudio"
+                        :href="`/studio/video/${row.slug}`"
+                        class="rounded-lg border border-amber-500/20 px-3 py-1.5 text-amber-400 transition hover:border-amber-500/50"
+                    >
+                        الاستوديو
+                    </Link>
+                    <Link
+                        :href="`/videos/${row.id}`"
+                        class="rounded-lg border border-white/10 px-3 py-1.5 text-gray-300 transition hover:border-white/30"
+                    >
+                        عرض
+                    </Link>
+                    <Link
+                        :href="`/videos/${row.id}/edit`"
+                        class="rounded-lg border border-emerald-500/20 px-3 py-1.5 text-emerald-400 transition hover:border-emerald-500/50"
+                    >
+                        تعديل
+                    </Link>
+                    <button
+                        type="button"
+                        class="rounded-lg border border-red-500/20 px-3 py-1.5 text-red-400 transition hover:border-red-500/50"
+                        @click="destroy(row.id)"
+                    >
+                        حذف
+                    </button>
+                </div>
+
+            </template>
+        </IndexTable>
+
+        <IndexPagination :links="videos.links" />
     </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { Link, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Link, router, usePage } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
 import { confirmAction } from '../../composables/confirmDialog';
+import IndexTable from '../../components/shared/IndexTable.vue';
+import IndexPagination from '../../components/shared/IndexPagination.vue';
+import type { IndexColumn, Paginator } from '../../composables/resourceIndex';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface StatusOption {
@@ -153,23 +139,30 @@ interface VideoRow {
     status: string;
 }
 
-interface LinkEntry {
-    url: string | null;
-    label: string;
-    active: boolean;
+
+interface PageProps {
+    [key: string]: unknown;
+    auth?: { user?: { can?: { access_studio?: boolean } } | null };
 }
 
-interface Paginator<T> {
-    data: T[];
-    links: LinkEntry[];
-    total: number;
-}
+const page = usePage<PageProps>();
+const canAccessStudio = computed(() => Boolean(page.props.auth?.user?.can?.access_studio));
 
 const props = defineProps<{
     videos: Paginator<VideoRow>;
     filters: { q: string; status: string | null };
     statuses: StatusOption[];
 }>();
+
+const columns: IndexColumn[] = [
+    { key: "c0", label: "المسلسل", headerClass: "px-5 py-4", cellClass: "px-5 py-4 font-mono text-xs font-bold text-gray-400" },
+    { key: "c1", label: "المرئية", headerClass: "px-5 py-4", cellClass: "px-5 py-4" },
+    { key: "c2", label: "المتحدث", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c3", label: "المدة", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c4", label: "الدقة", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c5", label: "الحالة", headerClass: "px-5 py-4", cellClass: "px-5 py-4" },
+    { key: "c6", label: "الإجراءات", headerClass: "px-5 py-4 text-left", cellClass: "px-5 py-4" },
+];
 
 const statusClasses: Record<string, string> = {
     draft: 'border-white/10 bg-white/5 text-gray-400',

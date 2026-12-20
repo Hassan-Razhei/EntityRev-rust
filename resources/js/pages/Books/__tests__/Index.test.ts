@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
     get: vi.fn(),
     delete: vi.fn(),
     confirmAction: vi.fn(),
-    page: { props: { auth: { user: { can: { soft_delete: false } } } } },
+    page: { props: { auth: { user: { can: { soft_delete: false, access_studio: false } } } } },
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -65,6 +65,7 @@ afterEach(() => {
     mocks.get.mockReset();
     mocks.delete.mockReset();
     mocks.confirmAction.mockReset();
+    mocks.page.props.auth = { user: { can: { soft_delete: false, access_studio: false } } };
     document.body.innerHTML = '';
 });
 
@@ -118,5 +119,16 @@ describe('Books/Index', () => {
         await flushPromises();
 
         expect(mocks.delete).toHaveBeenCalledWith('/books/book-1');
+    });
+
+    it('adds reader and permission-gated studio quick links', () => {
+        const guest = mountPage();
+        const guestHrefs = guest.findAll('a').map((link) => link.attributes('href'));
+        expect(guestHrefs).toContain('/reader/book/kitab-al-shifa');
+        expect(guestHrefs).not.toContain('/studio/book/kitab-al-shifa');
+
+        mocks.page.props.auth = { user: { can: { soft_delete: false, access_studio: true } } };
+        const editor = mountPage();
+        expect(editor.findAll('a').map((link) => link.attributes('href'))).toContain('/studio/book/kitab-al-shifa');
     });
 });

@@ -243,17 +243,27 @@
                     </div>
 
                     <div class="grid gap-5 sm:grid-cols-2">
-                        <div class="space-y-2">
-                            <label for="cover_path" class="text-sm font-medium text-gray-300">مسار الغلاف</label>
-                            <input id="cover_path" v-model="form.cover_path" type="text" dir="ltr" class="input" />
-                            <p v-if="form.errors.cover_path" class="text-xs text-red-400">{{ form.errors.cover_path }}</p>
-                        </div>
+                        <FileUploadField
+                            id="cover_path"
+                            v-model="form.cover_path"
+                            label="مسار الغلاف"
+                            upload-label="رفع صورة الغلاف"
+                            endpoint="/uploads/covers"
+                            v-bind="IMAGE_UPLOAD_RULES"
+                            :error="form.errors.cover_path"
+                            @update:busy="coverUploading = $event"
+                        />
 
-                        <div class="space-y-2">
-                            <label for="file_path" class="text-sm font-medium text-gray-300">مسار الملف</label>
-                            <input id="file_path" v-model="form.file_path" type="text" dir="ltr" class="input" />
-                            <p v-if="form.errors.file_path" class="text-xs text-red-400">{{ form.errors.file_path }}</p>
-                        </div>
+                        <FileUploadField
+                            id="file_path"
+                            v-model="form.file_path"
+                            label="مسار الملف"
+                            upload-label="رفع ملف PDF"
+                            endpoint="/uploads/manuscripts"
+                            v-bind="PDF_UPLOAD_RULES"
+                            :error="form.errors.file_path"
+                            @update:busy="fileUploading = $event"
+                        />
                     </div>
                 </section>
 
@@ -309,7 +319,7 @@
                     </Link>
                     <button
                         type="submit"
-                        :disabled="form.processing"
+                        :disabled="form.processing || coverUploading || fileUploading"
                         class="rounded-xl bg-emerald-600 px-8 py-3 text-xs font-black text-white shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-500 active:scale-95 disabled:cursor-not-allowed disabled:opacity-70"
                     >
                         {{ form.processing ? 'جاري الحفظ...' : 'تحديث المخطوطة' }}
@@ -322,7 +332,10 @@
 
 <script setup lang="ts">
 import { Link, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
 
+import FileUploadField from '../../components/shared/FileUploadField.vue';
+import { IMAGE_UPLOAD_RULES, PDF_UPLOAD_RULES } from '../../composables/resourceUpload';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface StatusOption {
@@ -432,6 +445,9 @@ const form = useForm({
 });
 
 const toNumber = (value: string | number) => (value === '' ? null : Number(value));
+
+const coverUploading = ref(false);
+const fileUploading = ref(false);
 
 const submit = () =>
     form

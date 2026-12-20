@@ -1,4 +1,5 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
+use laravel::http::middleware::LimitUploads;
 use laravel::prelude::*;
 use laravel::routing::resource;
 
@@ -7,7 +8,7 @@ use crate::http::handlers::{
     booker_bulk_deletions, bookers, books, categories, category_bulk_deletions, collections, comments, dashboard,
     deletions, language_bulk_deletions, languages, manuscript_viewers, manuscripts, media, notes,
     publisher_bulk_deletions, publishers, reader, search, series, series_bulk_deletions, shelf_bulk_deletions, shelves,
-    studio, system, tag_bulk_deletions, tags, topic_bulk_deletions, topics, videos,
+    studio, system, tag_bulk_deletions, tags, topic_bulk_deletions, topics, uploads, videos,
 };
 use crate::http::middleware::{ensure_user_has_role, ensure_user_is_active};
 
@@ -33,6 +34,22 @@ pub fn routes(route: &mut Router) {
     route.middleware((Authenticate, ensure_user_is_active)).group(|route| {
         route.get("/dashboard", dashboard::show);
         route.get("/search", search::show);
+
+        route.post("/uploads/covers", uploads::cover);
+        route.post("/uploads/logos", uploads::logo);
+        route.post("/uploads/thumbnails", uploads::thumbnail);
+        route
+            .post("/uploads/books", uploads::book)
+            .middleware(LimitUploads::megabytes(55));
+        route
+            .post("/uploads/manuscripts", uploads::manuscript)
+            .middleware(LimitUploads::megabytes(55));
+        route
+            .post("/uploads/audios", uploads::audio)
+            .middleware(LimitUploads::megabytes(55));
+        route
+            .post("/uploads/videos", uploads::video)
+            .middleware(LimitUploads::megabytes(105));
 
         route.get("/reader/{entity_type}/{slug}/search", reader::search);
         route.post("/api/reader/position", reader::save_position);
@@ -126,6 +143,7 @@ pub fn routes(route: &mut Router) {
 
         route.middleware(ensure_user_has_role("super_admin")).group(|route| {
             route.get("/superadmin/dashboard", dashboard::admin);
+            route.redirect("/system/commands", "/superadmin/dashboard#commands");
             route.post("/api/system/run-command", system::run_command);
             route.post("/api/system/list-files", system::list_files);
         });

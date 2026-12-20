@@ -35,4 +35,5 @@ pub mod tag_bulk_deletions;
 pub mod tags;
 pub mod topic_bulk_deletions;
 pub mod topics;
+pub mod uploads;
 pub mod videos;

@@ -34,117 +34,89 @@
             />
         </form>
 
-        <div class="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-            <table class="w-full text-right text-sm">
-                <thead class="border-b border-white/10 bg-black/20 text-xs tracking-wider text-gray-500 uppercase">
-                    <tr>
-                        <th class="w-12 px-5 py-4 text-center">
-                            <input
-                                v-model="allSelected"
-                                type="checkbox"
-                                class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
-                            />
-                        </th>
-                        <th class="px-5 py-4">المؤلف</th>
-                        <th class="px-5 py-4">الاسم المشهور</th>
-                        <th class="px-5 py-4">القرن</th>
-                        <th class="px-5 py-4">المذهب</th>
-                        <th class="px-5 py-4">الضبط</th>
-                        <th class="px-5 py-4 text-left">الإجراءات</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-white/5">
-                    <tr v-for="author in authors.data" :key="author.id" class="transition hover:bg-white/5">
-                        <td class="px-5 py-4 text-center">
-                            <input
-                                v-model="selected"
-                                :value="author.id"
-                                type="checkbox"
-                                class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
-                            />
-                        </td>
-                        <td class="px-5 py-4">
-                            <div class="flex items-center gap-3">
-                                <span
-                                    class="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-sm font-black text-emerald-400"
-                                >
-                                    {{ author.full_name.slice(0, 1) }}
-                                </span>
-                                <div>
-                                    <p class="font-bold text-white">{{ author.full_name }}</p>
-                                    <p class="text-xs text-gray-500">{{ author.slug }}</p>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="px-5 py-4 text-gray-400">{{ author.famous_name }}</td>
-                        <td class="px-5 py-4 text-gray-400">{{ author.century_hijri ?? '—' }}</td>
-                        <td class="px-5 py-4 text-gray-400">{{ author.madhab ?? '—' }}</td>
-                        <td class="px-5 py-4">
-                            <span
-                                v-if="author.is_verified"
-                                class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400"
-                            >
-                                موثّق
-                            </span>
-                            <span
-                                v-else
-                                class="rounded-full border border-white/10 px-3 py-1 text-xs font-bold text-gray-500"
-                            >
-                                غير موثّق
-                            </span>
-                        </td>
-                        <td class="px-5 py-4">
-                            <div class="flex items-center justify-end gap-2 text-xs font-bold">
-                                <Link
-                                    :href="`/authors/${author.id}`"
-                                    class="rounded-lg border border-white/10 px-3 py-1.5 text-gray-300 transition hover:border-white/30"
-                                >
-                                    عرض
-                                </Link>
-                                <Link
-                                    :href="`/authors/${author.id}/edit`"
-                                    class="rounded-lg border border-emerald-500/20 px-3 py-1.5 text-emerald-400 transition hover:border-emerald-500/50"
-                                >
-                                    تعديل
-                                </Link>
-                                <button
-                                    type="button"
-                                    class="rounded-lg border border-red-500/20 px-3 py-1.5 text-red-400 transition hover:border-red-500/50"
-                                    @click="destroy(author.id)"
-                                >
-                                    حذف
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                    <tr v-if="authors.data.length === 0">
-                        <td colspan="7" class="px-5 py-12 text-center text-gray-500">لا يوجد مؤلفون مطابقون.</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <nav class="mt-6 flex flex-wrap items-center justify-center gap-2">
-            <template v-for="(link, index) in authors.links" :key="index">
-                <Link
-                    v-if="link.url"
-                    :href="link.url"
-                    preserve-scroll
-                    class="rounded-lg border px-4 py-2 text-xs font-bold transition"
-                    :class="
-                        link.active
-                            ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-400'
-                            : 'border-white/10 text-gray-400 hover:border-white/30'
-                    "
-                    v-html="link.label"
+        <IndexTable :columns="columns" :rows="authors.data" empty="لا يوجد مؤلفون مطابقون.">
+            <template #header-c0>
+                <input
+                    v-model="allSelected"
+                    type="checkbox"
+                    class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
                 />
+
+            </template>
+            <template #cell-c0="{ row }">
+                <input
+                    v-model="selected"
+                    :value="row.id"
+                    type="checkbox"
+                    class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
+                />
+
+            </template>
+            <template #cell-c1="{ row }">
+                <div class="flex items-center gap-3">
+                    <span
+                        class="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-sm font-black text-emerald-400"
+                    >
+                        {{ row.full_name.slice(0, 1) }}
+                    </span>
+                    <div>
+                        <p class="font-bold text-white">{{ row.full_name }}</p>
+                        <p class="text-xs text-gray-500">{{ row.slug }}</p>
+                    </div>
+                </div>
+
+            </template>
+            <template #cell-c2="{ row }">
+                {{ row.famous_name }}
+            </template>
+            <template #cell-c3="{ row }">
+                {{ row.century_hijri ?? '—' }}
+            </template>
+            <template #cell-c4="{ row }">
+                {{ row.madhab ?? '—' }}
+            </template>
+            <template #cell-c5="{ row }">
+                <span
+                    v-if="row.is_verified"
+                    class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400"
+                >
+                    موثّق
+                </span>
                 <span
                     v-else
-                    class="rounded-lg border border-white/5 px-4 py-2 text-xs font-bold text-gray-600"
-                    v-html="link.label"
-                />
+                    class="rounded-full border border-white/10 px-3 py-1 text-xs font-bold text-gray-500"
+                >
+                    غير موثّق
+                </span>
+
             </template>
-        </nav>
+            <template #cell-c6="{ row }">
+                <div class="flex items-center justify-end gap-2 text-xs font-bold">
+                    <Link
+                        :href="`/authors/${row.id}`"
+                        class="rounded-lg border border-white/10 px-3 py-1.5 text-gray-300 transition hover:border-white/30"
+                    >
+                        عرض
+                    </Link>
+                    <Link
+                        :href="`/authors/${row.id}/edit`"
+                        class="rounded-lg border border-emerald-500/20 px-3 py-1.5 text-emerald-400 transition hover:border-emerald-500/50"
+                    >
+                        تعديل
+                    </Link>
+                    <button
+                        type="button"
+                        class="rounded-lg border border-red-500/20 px-3 py-1.5 text-red-400 transition hover:border-red-500/50"
+                        @click="destroy(row.id)"
+                    >
+                        حذف
+                    </button>
+                </div>
+
+            </template>
+        </IndexTable>
+
+        <IndexPagination :links="authors.links" />
     </AppLayout>
 </template>
 
@@ -154,6 +126,9 @@ import { computed, ref } from 'vue';
 
 import { confirmAction } from '../../composables/confirmDialog';
 import { useBulkSelection } from '../../composables/useBulkSelection';
+import IndexTable from '../../components/shared/IndexTable.vue';
+import IndexPagination from '../../components/shared/IndexPagination.vue';
+import type { IndexColumn, Paginator } from '../../composables/resourceIndex';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface AuthorRow {
@@ -166,22 +141,21 @@ interface AuthorRow {
     is_verified: boolean;
 }
 
-interface LinkEntry {
-    url: string | null;
-    label: string;
-    active: boolean;
-}
-
-interface Paginator<T> {
-    data: T[];
-    links: LinkEntry[];
-    total: number;
-}
 
 const props = defineProps<{
     authors: Paginator<AuthorRow>;
     filters: { q: string };
 }>();
+
+const columns: IndexColumn[] = [
+    { key: "c0", label: "", headerClass: "w-12 px-5 py-4 text-center", cellClass: "px-5 py-4 text-center" },
+    { key: "c1", label: "المؤلف", headerClass: "px-5 py-4", cellClass: "px-5 py-4" },
+    { key: "c2", label: "الاسم المشهور", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c3", label: "القرن", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c4", label: "المذهب", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c5", label: "الضبط", headerClass: "px-5 py-4", cellClass: "px-5 py-4" },
+    { key: "c6", label: "الإجراءات", headerClass: "px-5 py-4 text-left", cellClass: "px-5 py-4" },
+];
 
 const term = ref(props.filters.q);
 

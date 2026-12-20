@@ -108,27 +108,7 @@
             </p>
         </div>
 
-        <nav class="mt-6 flex flex-wrap items-center justify-center gap-2">
-            <template v-for="(link, index) in comments.links" :key="index">
-                <Link
-                    v-if="link.url"
-                    :href="link.url"
-                    preserve-scroll
-                    class="rounded-lg border px-4 py-2 text-xs font-bold transition"
-                    :class="
-                        link.active
-                            ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-400'
-                            : 'border-white/10 text-gray-400 hover:border-white/30'
-                    "
-                    v-html="link.label"
-                />
-                <span
-                    v-else
-                    class="rounded-lg border border-white/5 px-4 py-2 text-xs font-bold text-gray-600"
-                    v-html="link.label"
-                />
-            </template>
-        </nav>
+        <IndexPagination :links="comments.links" />
     </AppLayout>
 </template>
 
@@ -137,6 +117,8 @@ import { Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 import { confirmAction } from '../../composables/confirmDialog';
+import IndexPagination from '../../components/shared/IndexPagination.vue';
+import type { Paginator } from '../../composables/resourceIndex';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface CommentRow {
@@ -149,17 +131,6 @@ interface CommentRow {
     entity: { title: string } | null;
 }
 
-interface LinkEntry {
-    url: string | null;
-    label: string;
-    active: boolean;
-}
-
-interface Paginator<T> {
-    data: T[];
-    links: LinkEntry[];
-    total: number;
-}
 
 const props = defineProps<{
     comments: Paginator<CommentRow>;

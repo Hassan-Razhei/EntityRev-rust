@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
     get: vi.fn(),
     delete: vi.fn(),
     confirmAction: vi.fn(),
-    page: { props: { auth: { user: { can: { soft_delete: false } } } } },
+    page: { props: { auth: { user: { can: { soft_delete: false, access_studio: false } } } } },
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -71,6 +71,7 @@ afterEach(() => {
     mocks.get.mockReset();
     mocks.delete.mockReset();
     mocks.confirmAction.mockReset();
+    mocks.page.props.auth = { user: { can: { soft_delete: false, access_studio: false } } };
     document.body.innerHTML = '';
 });
 
@@ -116,5 +117,15 @@ describe('Manuscripts/Index', () => {
         const wrapper = mountPage(makeManuscripts({ data: [], links: [], total: 0 }));
 
         expect(wrapper.text()).toContain('لا توجد مخطوطات مطابقة.');
+    });
+
+    it('adds reader and permission-gated studio quick links', () => {
+        const reader = mountPage();
+        const hrefs = reader.findAll('a').map((link) => link.attributes('href'));
+        expect(hrefs).toContain('/reader/manuscript/risala');
+        expect(hrefs).not.toContain('/studio/manuscript/risala');
+
+        mocks.page.props.auth = { user: { can: { soft_delete: false, access_studio: true } } };
+        expect(mountPage().findAll('a').map((link) => link.attributes('href'))).toContain('/studio/manuscript/risala');
     });
 });

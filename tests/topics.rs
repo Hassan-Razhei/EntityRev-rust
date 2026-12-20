@@ -131,8 +131,14 @@ async fn the_show_page_lists_a_topic_and_its_children(app: Application) -> larav
     let user = User::factory().create().await?;
     let parent = Topic::factory().named("Parent").create().await?;
     Topic::factory().named("Child").child_of(&parent).create().await?;
-    let book = Book::factory().create().await?;
+    let book = Book::factory().titled("Visible Book").create().await?;
+    let mut deleted = Book::factory().titled("Deleted Book").create().await?;
     parent.books().attach(&book).await?;
+    parent.books().attach(&deleted).await?;
+    update!(deleted {
+        deleted_at: laravel::now()
+    })
+    .await?;
 
     app.get(format!("/topics/{}", parent.id))
         .acting_as(&user)
@@ -142,6 +148,8 @@ async fn the_show_page_lists_a_topic_and_its_children(app: Application) -> larav
         .component("Topics/Show")
         .equals("topic.name", "Parent")
         .equals("topic.books_count", 1)
+        .equals("topic.books.0.title", "Visible Book")
+        .has_count("topic.books", 1)
         .equals("children.0.name", "Child");
 
     Ok(())

@@ -6,7 +6,7 @@ use laravel::str::Uuid;
 use laravel::validation::{Sometimes, Valid, invalid};
 use serde::Serialize;
 
-use crate::models::{Topic, User, UserPolicy};
+use crate::models::{Book, Topic, User, UserPolicy};
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -57,7 +57,13 @@ pub async fn store(Valid(input): Valid<NewTopic>) -> laravel::Result<Redirect> {
 pub async fn show(topic: Topic) -> laravel::Result<Page> {
     ensure_visible(&topic)?;
 
-    let topic = Topic::query().with_count(Topic::books).find_or_fail(topic.id).await?;
+    let mut topic = Topic::query()
+        .with_count(Topic::books.query(|books| books.filter(Book::is_visible())))
+        .find_or_fail(topic.id)
+        .await?;
+    topic
+        .load(Topic::books.query(|books| books.filter(Book::is_visible()).order_by(Book::title)))
+        .await?;
 
     let parent = match topic.parent_id {
         Some(parent_id) => {

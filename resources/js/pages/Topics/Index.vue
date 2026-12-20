@@ -34,91 +34,62 @@
             />
         </form>
 
-        <div class="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-            <table class="w-full text-right text-sm">
-                <thead class="border-b border-white/10 bg-black/20 text-xs tracking-wider text-gray-500 uppercase">
-                    <tr>
-                        <th class="w-12 px-5 py-4 text-center">
-                            <input
-                                v-model="allSelected"
-                                type="checkbox"
-                                class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
-                            />
-                        </th>
-                        <th class="px-5 py-4">الموضوع</th>
-                        <th class="px-5 py-4">الموضوع الأب</th>
-                        <th class="px-5 py-4">الوصف</th>
-                        <th class="px-5 py-4 text-left">الإجراءات</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-white/5">
-                    <tr v-for="topic in topics.data" :key="topic.id" class="transition hover:bg-white/5">
-                        <td class="px-5 py-4 text-center">
-                            <input
-                                v-model="selected"
-                                :value="topic.id"
-                                type="checkbox"
-                                class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
-                            />
-                        </td>
-                        <td class="px-5 py-4">
-                            <p class="font-bold text-white">{{ topic.name }}</p>
-                            <p class="text-xs text-gray-500">{{ topic.slug }}</p>
-                        </td>
-                        <td class="px-5 py-4 text-gray-400">{{ topic.parent?.name ?? '—' }}</td>
-                        <td class="px-5 py-4 text-gray-400">{{ topic.description ?? '—' }}</td>
-                        <td class="px-5 py-4">
-                            <div class="flex items-center justify-end gap-2 text-xs font-bold">
-                                <Link
-                                    :href="`/topics/${topic.id}`"
-                                    class="rounded-lg border border-white/10 px-3 py-1.5 text-gray-300 transition hover:border-white/30"
-                                >
-                                    عرض
-                                </Link>
-                                <Link
-                                    :href="`/topics/${topic.id}/edit`"
-                                    class="rounded-lg border border-emerald-500/20 px-3 py-1.5 text-emerald-400 transition hover:border-emerald-500/50"
-                                >
-                                    تعديل
-                                </Link>
-                                <button
-                                    type="button"
-                                    class="rounded-lg border border-red-500/20 px-3 py-1.5 text-red-400 transition hover:border-red-500/50"
-                                    @click="destroy(topic.id)"
-                                >
-                                    حذف
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                    <tr v-if="topics.data.length === 0">
-                        <td colspan="5" class="px-5 py-12 text-center text-gray-500">لا توجد موضوعات مطابقة.</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <IndexTable :columns="columns" :rows="topics.data" empty="لا توجد موضوعات مطابقة.">
+            <template #header-c0>
+                <input
+                    v-model="allSelected"
+                    type="checkbox"
+                    class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
+                />
 
-        <nav class="mt-6 flex flex-wrap items-center justify-center gap-2">
-            <template v-for="(link, index) in topics.links" :key="index">
-                <Link
-                    v-if="link.url"
-                    :href="link.url"
-                    preserve-scroll
-                    class="rounded-lg border px-4 py-2 text-xs font-bold transition"
-                    :class="
-                        link.active
-                            ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-400'
-                            : 'border-white/10 text-gray-400 hover:border-white/30'
-                    "
-                    v-html="link.label"
-                />
-                <span
-                    v-else
-                    class="rounded-lg border border-white/5 px-4 py-2 text-xs font-bold text-gray-600"
-                    v-html="link.label"
-                />
             </template>
-        </nav>
+            <template #cell-c0="{ row }">
+                <input
+                    v-model="selected"
+                    :value="row.id"
+                    type="checkbox"
+                    class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
+                />
+
+            </template>
+            <template #cell-c1="{ row }">
+                <p class="font-bold text-white">{{ row.name }}</p>
+                <p class="text-xs text-gray-500">{{ row.slug }}</p>
+
+            </template>
+            <template #cell-c2="{ row }">
+                {{ row.parent?.name ?? '—' }}
+            </template>
+            <template #cell-c3="{ row }">
+                {{ row.description ?? '—' }}
+            </template>
+            <template #cell-c4="{ row }">
+                <div class="flex items-center justify-end gap-2 text-xs font-bold">
+                    <Link
+                        :href="`/topics/${row.id}`"
+                        class="rounded-lg border border-white/10 px-3 py-1.5 text-gray-300 transition hover:border-white/30"
+                    >
+                        عرض
+                    </Link>
+                    <Link
+                        :href="`/topics/${row.id}/edit`"
+                        class="rounded-lg border border-emerald-500/20 px-3 py-1.5 text-emerald-400 transition hover:border-emerald-500/50"
+                    >
+                        تعديل
+                    </Link>
+                    <button
+                        type="button"
+                        class="rounded-lg border border-red-500/20 px-3 py-1.5 text-red-400 transition hover:border-red-500/50"
+                        @click="destroy(row.id)"
+                    >
+                        حذف
+                    </button>
+                </div>
+
+            </template>
+        </IndexTable>
+
+        <IndexPagination :links="topics.links" />
     </AppLayout>
 </template>
 
@@ -128,6 +99,9 @@ import { computed, ref } from 'vue';
 
 import { confirmAction } from '../../composables/confirmDialog';
 import { useBulkSelection } from '../../composables/useBulkSelection';
+import IndexTable from '../../components/shared/IndexTable.vue';
+import IndexPagination from '../../components/shared/IndexPagination.vue';
+import type { IndexColumn, Paginator } from '../../composables/resourceIndex';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface TopicRow {
@@ -138,22 +112,19 @@ interface TopicRow {
     parent: { id: string; name: string } | null;
 }
 
-interface LinkEntry {
-    url: string | null;
-    label: string;
-    active: boolean;
-}
-
-interface Paginator<T> {
-    data: T[];
-    links: LinkEntry[];
-    total: number;
-}
 
 const props = defineProps<{
     topics: Paginator<TopicRow>;
     filters: { q: string };
 }>();
+
+const columns: IndexColumn[] = [
+    { key: "c0", label: "", headerClass: "w-12 px-5 py-4 text-center", cellClass: "px-5 py-4 text-center" },
+    { key: "c1", label: "الموضوع", headerClass: "px-5 py-4", cellClass: "px-5 py-4" },
+    { key: "c2", label: "الموضوع الأب", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c3", label: "الوصف", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c4", label: "الإجراءات", headerClass: "px-5 py-4 text-left", cellClass: "px-5 py-4" },
+];
 
 const { allSelected, bulkDestroy, canBulkDelete, selected } = useBulkSelection(
     computed(() => props.topics.data),

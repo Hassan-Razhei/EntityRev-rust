@@ -38,98 +38,69 @@
             />
         </form>
 
-        <div class="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-            <table class="w-full text-right text-sm">
-                <thead class="border-b border-white/10 bg-black/20 text-xs tracking-wider text-gray-500 uppercase">
-                    <tr>
-                        <th class="w-12 px-5 py-4 text-center">
-                            <input
-                                v-model="allSelected"
-                                type="checkbox"
-                                class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
-                            />
-                        </th>
-                        <th class="px-5 py-4">اسم الوسم</th>
-                        <th class="px-5 py-4">النوع</th>
-                        <th class="px-5 py-4">المعرّف النصي</th>
-                        <th class="px-5 py-4">الكيانات المرتبطة</th>
-                        <th class="px-5 py-4 text-left">الإجراءات</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-white/5">
-                    <tr v-for="tag in tags.data" :key="tag.id" class="transition hover:bg-white/5">
-                        <td class="px-5 py-4 text-center">
-                            <input
-                                v-model="selected"
-                                :value="tag.id"
-                                type="checkbox"
-                                class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
-                            />
-                        </td>
-                        <td class="px-5 py-4 font-bold text-white">{{ tag.name }}</td>
-                        <td class="px-5 py-4">
-                            <span
-                                class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400"
-                            >
-                                {{ tag.tag_type }}
-                            </span>
-                        </td>
-                        <td class="px-5 py-4 text-gray-400">{{ tag.slug }}</td>
-                        <td class="px-5 py-4 text-gray-400">
-                            {{ tag.books_count + tag.manuscripts_count + tag.audios_count + tag.videos_count }}
-                        </td>
-                        <td class="px-5 py-4">
-                            <div class="flex items-center justify-end gap-2 text-xs font-bold">
-                                <Link
-                                    :href="`/tags/${tag.id}`"
-                                    class="rounded-lg border border-white/10 px-3 py-1.5 text-gray-300 transition hover:border-white/30"
-                                >
-                                    عرض
-                                </Link>
-                                <Link
-                                    :href="`/tags/${tag.id}/edit`"
-                                    class="rounded-lg border border-emerald-500/20 px-3 py-1.5 text-emerald-400 transition hover:border-emerald-500/50"
-                                >
-                                    تعديل
-                                </Link>
-                                <button
-                                    type="button"
-                                    class="rounded-lg border border-red-500/20 px-3 py-1.5 text-red-400 transition hover:border-red-500/50"
-                                    @click="destroy(tag.id)"
-                                >
-                                    حذف
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                    <tr v-if="tags.data.length === 0">
-                        <td colspan="6" class="px-5 py-12 text-center text-gray-500">لا توجد وسوم مطابقة.</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <IndexTable :columns="columns" :rows="tags.data" empty="لا توجد وسوم مطابقة.">
+            <template #header-c0>
+                <input
+                    v-model="allSelected"
+                    type="checkbox"
+                    class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
+                />
 
-        <nav class="mt-6 flex flex-wrap items-center justify-center gap-2">
-            <template v-for="(link, index) in tags.links" :key="index">
-                <Link
-                    v-if="link.url"
-                    :href="link.url"
-                    preserve-scroll
-                    class="rounded-lg border px-4 py-2 text-xs font-bold transition"
-                    :class="
-                        link.active
-                            ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-400'
-                            : 'border-white/10 text-gray-400 hover:border-white/30'
-                    "
-                    v-html="link.label"
-                />
-                <span
-                    v-else
-                    class="rounded-lg border border-white/5 px-4 py-2 text-xs font-bold text-gray-600"
-                    v-html="link.label"
-                />
             </template>
-        </nav>
+            <template #cell-c0="{ row }">
+                <input
+                    v-model="selected"
+                    :value="row.id"
+                    type="checkbox"
+                    class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
+                />
+
+            </template>
+            <template #cell-c1="{ row }">
+                {{ row.name }}
+            </template>
+            <template #cell-c2="{ row }">
+                <span
+                    class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400"
+                >
+                    {{ row.tag_type }}
+                </span>
+
+            </template>
+            <template #cell-c3="{ row }">
+                {{ row.slug }}
+            </template>
+            <template #cell-c4="{ row }">
+                {{ row.books_count + row.manuscripts_count + row.audios_count + row.videos_count }}
+
+            </template>
+            <template #cell-c5="{ row }">
+                <div class="flex items-center justify-end gap-2 text-xs font-bold">
+                    <Link
+                        :href="`/tags/${row.id}`"
+                        class="rounded-lg border border-white/10 px-3 py-1.5 text-gray-300 transition hover:border-white/30"
+                    >
+                        عرض
+                    </Link>
+                    <Link
+                        :href="`/tags/${row.id}/edit`"
+                        class="rounded-lg border border-emerald-500/20 px-3 py-1.5 text-emerald-400 transition hover:border-emerald-500/50"
+                    >
+                        تعديل
+                    </Link>
+                    <button
+                        type="button"
+                        class="rounded-lg border border-red-500/20 px-3 py-1.5 text-red-400 transition hover:border-red-500/50"
+                        @click="destroy(row.id)"
+                    >
+                        حذف
+                    </button>
+                </div>
+
+            </template>
+        </IndexTable>
+
+        <IndexPagination :links="tags.links" />
     </AppLayout>
 </template>
 
@@ -139,6 +110,9 @@ import { computed, ref } from 'vue';
 
 import { confirmAction } from '../../composables/confirmDialog';
 import { useBulkSelection } from '../../composables/useBulkSelection';
+import IndexTable from '../../components/shared/IndexTable.vue';
+import IndexPagination from '../../components/shared/IndexPagination.vue';
+import type { IndexColumn, Paginator } from '../../composables/resourceIndex';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface TagRow {
@@ -152,22 +126,20 @@ interface TagRow {
     videos_count: number;
 }
 
-interface LinkEntry {
-    url: string | null;
-    label: string;
-    active: boolean;
-}
-
-interface Paginator<T> {
-    data: T[];
-    links: LinkEntry[];
-    total: number;
-}
 
 const props = defineProps<{
     tags: Paginator<TagRow>;
     filters: { q: string; tag_type: string | null };
 }>();
+
+const columns: IndexColumn[] = [
+    { key: "c0", label: "", headerClass: "w-12 px-5 py-4 text-center", cellClass: "px-5 py-4 text-center" },
+    { key: "c1", label: "اسم الوسم", headerClass: "px-5 py-4", cellClass: "px-5 py-4 font-bold text-white" },
+    { key: "c2", label: "النوع", headerClass: "px-5 py-4", cellClass: "px-5 py-4" },
+    { key: "c3", label: "المعرّف النصي", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c4", label: "الكيانات المرتبطة", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c5", label: "الإجراءات", headerClass: "px-5 py-4 text-left", cellClass: "px-5 py-4" },
+];
 
 const { allSelected, bulkDestroy, canBulkDelete, selected } = useBulkSelection(
     computed(() => props.tags.data),

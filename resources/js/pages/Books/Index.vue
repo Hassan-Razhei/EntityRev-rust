@@ -24,104 +24,90 @@
             />
         </form>
 
-        <div class="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-            <table class="w-full text-right text-sm">
-                <thead class="border-b border-white/10 bg-black/20 text-xs tracking-wider text-gray-500 uppercase">
-                    <tr>
-                        <th class="px-5 py-4">الكتاب</th>
-                        <th class="px-5 py-4">المؤلف</th>
-                        <th class="px-5 py-4">الحالة</th>
-                        <th class="px-5 py-4">المجلدات</th>
-                        <th class="px-5 py-4">الصفحات</th>
-                        <th class="px-5 py-4 text-left">الإجراءات</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-white/5">
-                    <tr v-for="book in books.data" :key="book.id" class="transition hover:bg-white/5">
-                        <td class="px-5 py-4">
-                            <div class="flex items-center gap-3">
-                                <span
-                                    class="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-sm font-black text-emerald-400"
-                                >
-                                    {{ book.title.slice(0, 1) }}
-                                </span>
-                                <div class="min-w-0">
-                                    <p class="truncate font-bold text-white">{{ book.title }}</p>
-                                    <p class="truncate text-xs text-gray-500">{{ book.subtitle ?? book.slug }}</p>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="px-5 py-4 text-gray-400">{{ book.author ?? '—' }}</td>
-                        <td class="px-5 py-4">
-                            <span
-                                class="rounded-full border px-3 py-1 text-xs font-bold"
-                                :class="statusClasses[book.status] ?? 'border-white/10 text-gray-500'"
-                            >
-                                {{ statusLabels[book.status] ?? book.status }}
-                            </span>
-                        </td>
-                        <td class="px-5 py-4 text-gray-400">{{ book.volumes_count }}</td>
-                        <td class="px-5 py-4 text-gray-400">{{ book.pages_count }}</td>
-                        <td class="px-5 py-4">
-                            <div class="flex items-center justify-end gap-2 text-xs font-bold">
-                                <Link
-                                    :href="`/books/${book.id}`"
-                                    class="rounded-lg border border-white/10 px-3 py-1.5 text-gray-300 transition hover:border-white/30"
-                                >
-                                    عرض
-                                </Link>
-                                <Link
-                                    :href="`/books/${book.id}/edit`"
-                                    class="rounded-lg border border-emerald-500/20 px-3 py-1.5 text-emerald-400 transition hover:border-emerald-500/50"
-                                >
-                                    تعديل
-                                </Link>
-                                <button
-                                    type="button"
-                                    class="rounded-lg border border-red-500/20 px-3 py-1.5 text-red-400 transition hover:border-red-500/50"
-                                    @click="destroy(book.id)"
-                                >
-                                    حذف
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                    <tr v-if="books.data.length === 0">
-                        <td colspan="6" class="px-5 py-12 text-center text-gray-500">لا توجد كتب مطابقة.</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <IndexTable :columns="columns" :rows="books.data" empty="لا توجد كتب مطابقة.">
+            <template #cell-c0="{ row }">
+                <div class="flex items-center gap-3">
+                    <span
+                        class="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-sm font-black text-emerald-400"
+                    >
+                        {{ row.title.slice(0, 1) }}
+                    </span>
+                    <div class="min-w-0">
+                        <p class="truncate font-bold text-white">{{ row.title }}</p>
+                        <p class="truncate text-xs text-gray-500">{{ row.subtitle ?? row.slug }}</p>
+                    </div>
+                </div>
 
-        <nav class="mt-6 flex flex-wrap items-center justify-center gap-2">
-            <template v-for="(link, index) in books.links" :key="index">
-                <Link
-                    v-if="link.url"
-                    :href="link.url"
-                    preserve-scroll
-                    class="rounded-lg border px-4 py-2 text-xs font-bold transition"
-                    :class="
-                        link.active
-                            ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-400'
-                            : 'border-white/10 text-gray-400 hover:border-white/30'
-                    "
-                    v-html="link.label"
-                />
-                <span
-                    v-else
-                    class="rounded-lg border border-white/5 px-4 py-2 text-xs font-bold text-gray-600"
-                    v-html="link.label"
-                />
             </template>
-        </nav>
+            <template #cell-c1="{ row }">
+                {{ row.author ?? '—' }}
+            </template>
+            <template #cell-c2="{ row }">
+                <span
+                    class="rounded-full border px-3 py-1 text-xs font-bold"
+                    :class="statusClasses[row.status] ?? 'border-white/10 text-gray-500'"
+                >
+                    {{ statusLabels[row.status] ?? row.status }}
+                </span>
+
+            </template>
+            <template #cell-c3="{ row }">
+                {{ row.volumes_count }}
+            </template>
+            <template #cell-c4="{ row }">
+                {{ row.pages_count }}
+            </template>
+            <template #cell-c5="{ row }">
+                <div class="flex items-center justify-end gap-2 text-xs font-bold">
+                    <Link
+                        :href="`/reader/book/${row.slug}`"
+                        class="rounded-lg border border-sky-500/20 px-3 py-1.5 text-sky-400 transition hover:border-sky-500/50"
+                    >
+                        قراءة
+                    </Link>
+                    <Link
+                        v-if="canAccessStudio"
+                        :href="`/studio/book/${row.slug}`"
+                        class="rounded-lg border border-amber-500/20 px-3 py-1.5 text-amber-400 transition hover:border-amber-500/50"
+                    >
+                        الاستوديو
+                    </Link>
+                    <Link
+                        :href="`/books/${row.id}`"
+                        class="rounded-lg border border-white/10 px-3 py-1.5 text-gray-300 transition hover:border-white/30"
+                    >
+                        عرض
+                    </Link>
+                    <Link
+                        :href="`/books/${row.id}/edit`"
+                        class="rounded-lg border border-emerald-500/20 px-3 py-1.5 text-emerald-400 transition hover:border-emerald-500/50"
+                    >
+                        تعديل
+                    </Link>
+                    <button
+                        type="button"
+                        class="rounded-lg border border-red-500/20 px-3 py-1.5 text-red-400 transition hover:border-red-500/50"
+                        @click="destroy(row.id)"
+                    >
+                        حذف
+                    </button>
+                </div>
+
+            </template>
+        </IndexTable>
+
+        <IndexPagination :links="books.links" />
     </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { Link, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Link, router, usePage } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 
 import { confirmAction } from '../../composables/confirmDialog';
+import IndexTable from '../../components/shared/IndexTable.vue';
+import IndexPagination from '../../components/shared/IndexPagination.vue';
+import type { IndexColumn, Paginator } from '../../composables/resourceIndex';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface BookRow {
@@ -135,22 +121,28 @@ interface BookRow {
     pages_count: number;
 }
 
-interface LinkEntry {
-    url: string | null;
-    label: string;
-    active: boolean;
+
+interface PageProps {
+    [key: string]: unknown;
+    auth?: { user?: { can?: { access_studio?: boolean } } | null };
 }
 
-interface Paginator<T> {
-    data: T[];
-    links: LinkEntry[];
-    total: number;
-}
+const page = usePage<PageProps>();
+const canAccessStudio = computed(() => Boolean(page.props.auth?.user?.can?.access_studio));
 
 const props = defineProps<{
     books: Paginator<BookRow>;
     filters: { q: string };
 }>();
+
+const columns: IndexColumn[] = [
+    { key: "c0", label: "الكتاب", headerClass: "px-5 py-4", cellClass: "px-5 py-4" },
+    { key: "c1", label: "المؤلف", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c2", label: "الحالة", headerClass: "px-5 py-4", cellClass: "px-5 py-4" },
+    { key: "c3", label: "المجلدات", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c4", label: "الصفحات", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c5", label: "الإجراءات", headerClass: "px-5 py-4 text-left", cellClass: "px-5 py-4" },
+];
 
 const statusLabels: Record<string, string> = {
     draft: 'مسودة',

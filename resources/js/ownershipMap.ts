@@ -37,9 +37,14 @@ export const MODULE_OWNERSHIP: Readonly<Record<string, ModuleOwner>> = {
     'layouts/navigation.ts': 'layouts',
 
     // shared
+    'components/shared/FileUploadField.vue': 'shared',
+    'components/shared/IndexPagination.vue': 'shared',
+    'components/shared/IndexTable.vue': 'shared',
     'composables/confirmDialog.ts': 'shared',
     'composables/keyboard.ts': 'shared',
     'composables/rafCoalesce.ts': 'shared',
+    'composables/resourceIndex.ts': 'shared',
+    'composables/resourceUpload.ts': 'shared',
     'composables/store.ts': 'shared',
     'composables/useBulkSelection.ts': 'shared',
     'composables/useHttp.ts': 'shared',

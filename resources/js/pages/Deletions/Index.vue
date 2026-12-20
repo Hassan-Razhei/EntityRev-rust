@@ -18,62 +18,34 @@
             />
         </form>
 
-        <div class="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-            <table class="w-full text-right text-sm">
-                <thead class="border-b border-white/10 bg-black/20 text-xs tracking-wider text-gray-500 uppercase">
-                    <tr>
-                        <th class="px-5 py-4">نوع الكيان</th>
-                        <th class="px-5 py-4">معرّف الكيان</th>
-                        <th class="px-5 py-4">المنفّذ</th>
-                        <th class="px-5 py-4">السبب</th>
-                        <th class="px-5 py-4">تاريخ الحذف</th>
-                        <th class="px-5 py-4 text-left">الإجراءات</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-white/5">
-                    <tr v-for="deletion in deletions.data" :key="deletion.id" class="transition hover:bg-white/5">
-                        <td class="px-5 py-4 font-bold text-white">{{ entityLabel(deletion.entity_type) }}</td>
-                        <td class="px-5 py-4 font-mono text-xs text-gray-400">{{ deletion.entity_id }}</td>
-                        <td class="px-5 py-4 text-gray-400">{{ deletion.user?.name ?? 'النظام التلقائي' }}</td>
-                        <td class="px-5 py-4 text-gray-400">{{ deletion.reason ?? '—' }}</td>
-                        <td class="px-5 py-4 text-gray-400">{{ formatDate(deletion.deleted_at) }}</td>
-                        <td class="px-5 py-4 text-left">
-                            <Link
-                                :href="`/deletions/${deletion.id}`"
-                                class="rounded-lg border border-white/10 px-3 py-1.5 text-xs font-bold text-gray-300 transition hover:border-white/30"
-                            >
-                                عرض
-                            </Link>
-                        </td>
-                    </tr>
-                    <tr v-if="deletions.data.length === 0">
-                        <td colspan="6" class="px-5 py-12 text-center text-gray-500">لا توجد سجلات محذوفة مطابقة.</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <nav class="mt-6 flex flex-wrap items-center justify-center gap-2">
-            <template v-for="(link, index) in deletions.links" :key="index">
-                <Link
-                    v-if="link.url"
-                    :href="link.url"
-                    preserve-scroll
-                    class="rounded-lg border px-4 py-2 text-xs font-bold transition"
-                    :class="
-                        link.active
-                            ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-400'
-                            : 'border-white/10 text-gray-400 hover:border-white/30'
-                    "
-                    v-html="link.label"
-                />
-                <span
-                    v-else
-                    class="rounded-lg border border-white/5 px-4 py-2 text-xs font-bold text-gray-600"
-                    v-html="link.label"
-                />
+        <IndexTable :columns="columns" :rows="deletions.data" empty="لا توجد سجلات محذوفة مطابقة.">
+            <template #cell-c0="{ row }">
+                {{ entityLabel(row.entity_type) }}
             </template>
-        </nav>
+            <template #cell-c1="{ row }">
+                {{ row.entity_id }}
+            </template>
+            <template #cell-c2="{ row }">
+                {{ row.user?.name ?? 'النظام التلقائي' }}
+            </template>
+            <template #cell-c3="{ row }">
+                {{ row.reason ?? '—' }}
+            </template>
+            <template #cell-c4="{ row }">
+                {{ formatDate(row.deleted_at) }}
+            </template>
+            <template #cell-c5="{ row }">
+                <Link
+                    :href="`/deletions/${row.id}`"
+                    class="rounded-lg border border-white/10 px-3 py-1.5 text-xs font-bold text-gray-300 transition hover:border-white/30"
+                >
+                    عرض
+                </Link>
+
+            </template>
+        </IndexTable>
+
+        <IndexPagination :links="deletions.links" />
     </AppLayout>
 </template>
 
@@ -81,6 +53,9 @@
 import { Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
+import IndexTable from '../../components/shared/IndexTable.vue';
+import IndexPagination from '../../components/shared/IndexPagination.vue';
+import type { IndexColumn, Paginator } from '../../composables/resourceIndex';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface DeletionRow {
@@ -92,22 +67,20 @@ interface DeletionRow {
     user: { name: string } | null;
 }
 
-interface LinkEntry {
-    url: string | null;
-    label: string;
-    active: boolean;
-}
-
-interface Paginator<T> {
-    data: T[];
-    links: LinkEntry[];
-    total: number;
-}
 
 const props = defineProps<{
     deletions: Paginator<DeletionRow>;
     filters: { search: string };
 }>();
+
+const columns: IndexColumn[] = [
+    { key: "c0", label: "نوع الكيان", headerClass: "px-5 py-4", cellClass: "px-5 py-4 font-bold text-white" },
+    { key: "c1", label: "معرّف الكيان", headerClass: "px-5 py-4", cellClass: "px-5 py-4 font-mono text-xs text-gray-400" },
+    { key: "c2", label: "المنفّذ", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c3", label: "السبب", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c4", label: "تاريخ الحذف", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c5", label: "الإجراءات", headerClass: "px-5 py-4 text-left", cellClass: "px-5 py-4 text-left" },
+];
 
 const term = ref(props.filters.search);
 

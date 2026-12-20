@@ -34,117 +34,87 @@
             />
         </form>
 
-        <div class="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-            <table class="w-full text-right text-sm">
-                <thead class="border-b border-white/10 bg-black/20 text-xs tracking-wider text-gray-500 uppercase">
-                    <tr>
-                        <th class="w-12 px-5 py-4 text-center">
-                            <input
-                                v-model="allSelected"
-                                type="checkbox"
-                                class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
-                            />
-                        </th>
-                        <th class="px-5 py-4">دار النشر</th>
-                        <th class="px-5 py-4">المقر</th>
-                        <th class="px-5 py-4">سنة التأسيس</th>
-                        <th class="px-5 py-4">النوع</th>
-                        <th class="px-5 py-4 text-left">الإجراءات</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-white/5">
-                    <tr v-for="publisher in publishers.data" :key="publisher.id" class="transition hover:bg-white/5">
-                        <td class="px-5 py-4 text-center">
-                            <input
-                                v-model="selected"
-                                :value="publisher.id"
-                                type="checkbox"
-                                class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
-                            />
-                        </td>
-                        <td class="px-5 py-4">
-                            <div class="flex items-center gap-3">
-                                <span
-                                    class="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-sm font-black text-emerald-400"
-                                >
-                                    {{ publisher.name.slice(0, 1) }}
-                                </span>
-                                <div>
-                                    <p class="font-bold text-white">{{ publisher.name }}</p>
-                                    <p class="text-xs text-gray-500">{{ publisher.slug }}</p>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="px-5 py-4 text-gray-400">
-                            {{ [publisher.city, publisher.country_code].filter(Boolean).join(' · ') || '—' }}
-                        </td>
-                        <td class="px-5 py-4 text-gray-400">{{ publisher.establishment_year ?? '—' }}</td>
-                        <td class="px-5 py-4">
-                            <span
-                                v-if="publisher.is_academic"
-                                class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400"
-                            >
-                                أكاديمية
-                            </span>
-                            <span
-                                v-else
-                                class="rounded-full border border-white/10 px-3 py-1 text-xs font-bold text-gray-500"
-                            >
-                                تجارية
-                            </span>
-                        </td>
-                        <td class="px-5 py-4">
-                            <div class="flex items-center justify-end gap-2 text-xs font-bold">
-                                <Link
-                                    :href="`/publishers/${publisher.id}`"
-                                    class="rounded-lg border border-white/10 px-3 py-1.5 text-gray-300 transition hover:border-white/30"
-                                >
-                                    عرض
-                                </Link>
-                                <Link
-                                    :href="`/publishers/${publisher.id}/edit`"
-                                    class="rounded-lg border border-emerald-500/20 px-3 py-1.5 text-emerald-400 transition hover:border-emerald-500/50"
-                                >
-                                    تعديل
-                                </Link>
-                                <button
-                                    type="button"
-                                    class="rounded-lg border border-red-500/20 px-3 py-1.5 text-red-400 transition hover:border-red-500/50"
-                                    @click="destroy(publisher.id)"
-                                >
-                                    حذف
-                                </button>
-                            </div>
-                        </td>
-                    </tr>
-                    <tr v-if="publishers.data.length === 0">
-                        <td colspan="6" class="px-5 py-12 text-center text-gray-500">لا توجد دور نشر مطابقة.</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <nav class="mt-6 flex flex-wrap items-center justify-center gap-2">
-            <template v-for="(link, index) in publishers.links" :key="index">
-                <Link
-                    v-if="link.url"
-                    :href="link.url"
-                    preserve-scroll
-                    class="rounded-lg border px-4 py-2 text-xs font-bold transition"
-                    :class="
-                        link.active
-                            ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-400'
-                            : 'border-white/10 text-gray-400 hover:border-white/30'
-                    "
-                    v-html="link.label"
+        <IndexTable :columns="columns" :rows="publishers.data" empty="لا توجد دور نشر مطابقة.">
+            <template #header-c0>
+                <input
+                    v-model="allSelected"
+                    type="checkbox"
+                    class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
                 />
+
+            </template>
+            <template #cell-c0="{ row }">
+                <input
+                    v-model="selected"
+                    :value="row.id"
+                    type="checkbox"
+                    class="h-4 w-4 rounded border-white/20 bg-black/40 accent-emerald-500"
+                />
+
+            </template>
+            <template #cell-c1="{ row }">
+                <div class="flex items-center gap-3">
+                    <span
+                        class="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-sm font-black text-emerald-400"
+                    >
+                        {{ row.name.slice(0, 1) }}
+                    </span>
+                    <div>
+                        <p class="font-bold text-white">{{ row.name }}</p>
+                        <p class="text-xs text-gray-500">{{ row.slug }}</p>
+                    </div>
+                </div>
+
+            </template>
+            <template #cell-c2="{ row }">
+                {{ [row.city, row.country_code].filter(Boolean).join(' · ') || '—' }}
+
+            </template>
+            <template #cell-c3="{ row }">
+                {{ row.establishment_year ?? '—' }}
+            </template>
+            <template #cell-c4="{ row }">
+                <span
+                    v-if="row.is_academic"
+                    class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400"
+                >
+                    أكاديمية
+                </span>
                 <span
                     v-else
-                    class="rounded-lg border border-white/5 px-4 py-2 text-xs font-bold text-gray-600"
-                    v-html="link.label"
-                />
+                    class="rounded-full border border-white/10 px-3 py-1 text-xs font-bold text-gray-500"
+                >
+                    تجارية
+                </span>
+
             </template>
-        </nav>
+            <template #cell-c5="{ row }">
+                <div class="flex items-center justify-end gap-2 text-xs font-bold">
+                    <Link
+                        :href="`/publishers/${row.id}`"
+                        class="rounded-lg border border-white/10 px-3 py-1.5 text-gray-300 transition hover:border-white/30"
+                    >
+                        عرض
+                    </Link>
+                    <Link
+                        :href="`/publishers/${row.id}/edit`"
+                        class="rounded-lg border border-emerald-500/20 px-3 py-1.5 text-emerald-400 transition hover:border-emerald-500/50"
+                    >
+                        تعديل
+                    </Link>
+                    <button
+                        type="button"
+                        class="rounded-lg border border-red-500/20 px-3 py-1.5 text-red-400 transition hover:border-red-500/50"
+                        @click="destroy(row.id)"
+                    >
+                        حذف
+                    </button>
+                </div>
+
+            </template>
+        </IndexTable>
+
+        <IndexPagination :links="publishers.links" />
     </AppLayout>
 </template>
 
@@ -154,6 +124,9 @@ import { computed, ref } from 'vue';
 
 import { confirmAction } from '../../composables/confirmDialog';
 import { useBulkSelection } from '../../composables/useBulkSelection';
+import IndexTable from '../../components/shared/IndexTable.vue';
+import IndexPagination from '../../components/shared/IndexPagination.vue';
+import type { IndexColumn, Paginator } from '../../composables/resourceIndex';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface PublisherRow {
@@ -166,22 +139,20 @@ interface PublisherRow {
     is_academic: boolean;
 }
 
-interface LinkEntry {
-    url: string | null;
-    label: string;
-    active: boolean;
-}
-
-interface Paginator<T> {
-    data: T[];
-    links: LinkEntry[];
-    total: number;
-}
 
 const props = defineProps<{
     publishers: Paginator<PublisherRow>;
     filters: { q: string };
 }>();
+
+const columns: IndexColumn[] = [
+    { key: "c0", label: "", headerClass: "w-12 px-5 py-4 text-center", cellClass: "px-5 py-4 text-center" },
+    { key: "c1", label: "دار النشر", headerClass: "px-5 py-4", cellClass: "px-5 py-4" },
+    { key: "c2", label: "المقر", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c3", label: "سنة التأسيس", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
+    { key: "c4", label: "النوع", headerClass: "px-5 py-4", cellClass: "px-5 py-4" },
+    { key: "c5", label: "الإجراءات", headerClass: "px-5 py-4 text-left", cellClass: "px-5 py-4" },
+];
 
 const { allSelected, bulkDestroy, canBulkDelete, selected } = useBulkSelection(
     computed(() => props.publishers.data),

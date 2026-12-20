@@ -6,7 +6,7 @@ use laravel::str::Uuid;
 use laravel::validation::{Sometimes, Valid, invalid};
 use serde::Serialize;
 
-use crate::models::{Category, User, UserPolicy};
+use crate::models::{Audio, Book, Category, Manuscript, User, UserPolicy, Video};
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -64,6 +64,25 @@ pub async fn store(Valid(input): Valid<NewCategory>) -> laravel::Result<Redirect
 
 pub async fn show(category: Category) -> laravel::Result<Page> {
     ensure_visible(&category)?;
+
+    let mut category = Category::query()
+        .with_count((
+            Category::books.query(|books| books.filter(Book::is_visible())),
+            Category::manuscripts.query(|manuscripts| manuscripts.filter(Manuscript::is_visible())),
+            Category::audios.query(|audios| audios.filter(Audio::is_visible())),
+            Category::videos.query(|videos| videos.filter(Video::is_visible())),
+        ))
+        .find_or_fail(category.id)
+        .await?;
+    category
+        .load((
+            Category::books.query(|books| books.filter(Book::is_visible()).order_by(Book::title)),
+            Category::manuscripts
+                .query(|manuscripts| manuscripts.filter(Manuscript::is_visible()).order_by(Manuscript::title)),
+            Category::audios.query(|audios| audios.filter(Audio::is_visible()).order_by(Audio::title)),
+            Category::videos.query(|videos| videos.filter(Video::is_visible()).order_by(Video::title)),
+        ))
+        .await?;
 
     let parent = match category.parent_id {
         Some(parent_id) => {

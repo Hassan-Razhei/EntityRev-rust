@@ -1,8 +1,11 @@
 use laravel::db::Condition;
-use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, MorphedByMany, create, factory, model};
 use laravel::prelude::Str;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
+
+use crate::models::relations::Categorizable;
+use crate::models::{Audio, Book, Manuscript, Video};
 
 /// A node of the category tree.
 ///
@@ -31,6 +34,14 @@ pub struct Category {
     pub parent: BelongsTo<Option<Category>>,
     #[has_many(foreign_key = "parent_id")]
     pub children: HasMany<Category>,
+    #[morphed_by_many(Categorizable::entity)]
+    pub books: MorphedByMany<Book, Categorizable>,
+    #[morphed_by_many(Categorizable::entity)]
+    pub manuscripts: MorphedByMany<Manuscript, Categorizable>,
+    #[morphed_by_many(Categorizable::entity)]
+    pub audios: MorphedByMany<Audio, Categorizable>,
+    #[morphed_by_many(Categorizable::entity)]
+    pub videos: MorphedByMany<Video, Categorizable>,
 }
 
 impl Category {

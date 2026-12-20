@@ -46,8 +46,47 @@ pub async fn create(_user: Authenticated<User>) -> laravel::Result<Page> {
         props! {
             statuses => status_options(CommentStatus::ALL, CommentStatus::label),
             entities => entity_options().await?,
+            comments => comment_options().await?,
         },
     ))
+}
+
+/// A visible comment that a new comment may reply to.
+#[derive(Serialize)]
+pub struct CommentOption {
+    pub id: Uuid,
+    pub entity_type: String,
+    pub entity_id: Uuid,
+    pub label: String,
+}
+
+async fn comment_options() -> laravel::Result<Vec<CommentOption>> {
+    let comments = Comment::query()
+        .filter(Comment::is_visible())
+        .with(Comment::user)
+        .order_by(Comment::created_at.desc())
+        .order_by(Comment::id.desc())
+        .get()
+        .await?;
+
+    Ok(comments
+        .into_iter()
+        .map(|comment| {
+            let excerpt: String = comment.content.chars().take(80).collect();
+            let suffix = if comment.content.chars().count() > 80 {
+                "…"
+            } else {
+                ""
+            };
+
+            CommentOption {
+                id: comment.id,
+                entity_type: comment.entity_type.name().to_owned(),
+                entity_id: comment.entity_id,
+                label: format!("{}: {}{}", comment.user.name, excerpt, suffix),
+            }
+        })
+        .collect())
 }
 
 #[laravel::input(fills = Comment)]

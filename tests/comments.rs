@@ -85,6 +85,42 @@ async fn any_authenticated_user_can_open_the_create_form(app: Application) -> la
 }
 
 #[laravel::test]
+async fn the_create_form_offers_only_visible_comments_of_each_entity(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Researcher).create().await?;
+    let book = Book::factory().create().await?;
+    let parent = Comment::factory()
+        .written_by(&user)
+        .on_book(&book)
+        .with_content("Original comment")
+        .create()
+        .await?;
+    let mut deleted = Comment::factory()
+        .written_by(&user)
+        .on_book(&book)
+        .with_content("Deleted comment")
+        .create()
+        .await?;
+    update!(deleted {
+        deleted_at: laravel::now()
+    })
+    .await?;
+
+    app.get("/comments/create")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Comments/Create")
+        .equals("comments.0.id", parent.id.to_string())
+        .equals("comments.0.entity_type", "book")
+        .equals("comments.0.entity_id", book.id.to_string())
+        .equals("comments.0.label", format!("{}: Original comment", user.name))
+        .has_count("comments", 1);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_user_can_comment_on_an_entity_as_themselves(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Researcher).create().await?;
     let other = User::factory().create().await?;

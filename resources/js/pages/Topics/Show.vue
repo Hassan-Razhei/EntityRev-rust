@@ -65,6 +65,26 @@
                 </dl>
             </section>
 
+            <section class="rounded-2xl border border-white/10 bg-white/5 p-6" data-test="topic-books">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <h2 class="text-lg font-black text-white">الكتب المرتبطة</h2>
+                    <span
+                        class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-black text-emerald-400"
+                    >
+                        {{ topic.books_count }}
+                    </span>
+                </div>
+                <ul v-if="topic.books.length" class="divide-y divide-white/5">
+                    <li v-for="book in topic.books" :key="book.id" class="flex items-center justify-between gap-4 py-3">
+                        <Link :href="`/books/${book.id}`" class="font-bold text-gray-200 hover:text-emerald-400">
+                            {{ book.title }}
+                        </Link>
+                        <span class="text-xs text-gray-600" aria-hidden="true">←</span>
+                    </li>
+                </ul>
+                <p v-else class="text-sm text-gray-600">لا توجد كتب مرتبطة بهذا الموضوع.</p>
+            </section>
+
             <section class="rounded-2xl border border-white/10 bg-white/5 p-6">
                 <h2 class="mb-4 text-lg font-black text-white">الموضوعات الفرعية</h2>
                 <ul v-if="children.length" class="divide-y divide-white/5">
@@ -94,6 +114,7 @@ interface Topic {
     slug: string;
     description: string | null;
     books_count: number;
+    books: Array<{ id: string; title: string }>;
 }
 
 const props = defineProps<{
