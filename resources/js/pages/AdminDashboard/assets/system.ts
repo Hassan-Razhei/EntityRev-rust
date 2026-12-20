@@ -1,5 +1,6 @@
-import type { AssetTableConfig, SortOption } from '../../../composables/tableContracts';
+import { dbColumns, type AssetTableConfig, type SortOption } from '../../../composables/tableContracts';
 import type { DeletedRow, RecentActivity, RecentUser } from '../../../composables/useAdminCockpit';
+import { activityColumnSpecs, userColumnSpecs } from './dbColumns';
 
 // ─── System sector ───────────────────────────────────────────────────────
 // Users, trash and activity feed arrive as plain arrays (static: true), so
@@ -64,12 +65,7 @@ const users: AssetTableConfig<RecentUser> = {
     icon: '👤',
     static: true,
     clientSearch: true,
-    columns: [
-        { key: 'name', label: 'الاسم', field: 'name', required: true, truncate: true, sortField: 'name' },
-        { key: 'email', label: 'البريد الإلكتروني', field: 'email', mono: true, hideBelow: 'md', sortField: 'email' },
-        { key: 'role', label: 'الدور', field: 'role', sortField: 'role' },
-        { key: 'created', label: 'تاريخ الانضمام', field: 'created_at', hideBelow: 'sm' },
-    ],
+    columns: [...dbColumns<RecentUser>(userColumnSpecs)],
     cards: {
         titleField: 'name',
         meta: [
@@ -134,11 +130,16 @@ const activities: AssetTableConfig<RecentActivity> = {
     static: true,
     clientSearch: true,
     columns: [
-        { key: 'user', label: 'المستخدم', field: 'user_name', sortField: 'user_name' },
-        { key: 'activity', label: 'النشاط', field: 'activity_type', sortField: 'activity_type' },
-        { key: 'entity', label: 'العنصر', field: 'entity_title', truncate: true, sortField: 'entity_title' },
-        { key: 'description', label: 'الوصف', field: 'description', truncate: true, hideBelow: 'md' },
-        { key: 'created', label: 'التاريخ', field: 'created_at', hideBelow: 'sm' },
+        ...dbColumns<RecentActivity>(activityColumnSpecs),
+        { key: 'user_name', label: 'المستخدم', field: 'user_name', sortField: 'user_name' },
+        {
+            key: 'entity_title',
+            label: 'العنصر',
+            field: 'entity_title',
+            truncate: true,
+            class: 'max-w-64',
+            sortField: 'entity_title',
+        },
     ],
     cards: {
         titleField: 'entity_title',

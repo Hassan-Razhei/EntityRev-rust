@@ -209,6 +209,7 @@ export const MODULE_OWNERSHIP: Readonly<Record<string, ModuleOwner>> = {
     'pages/AdminDashboard/AdminDashboardNavbar.vue': 'cockpit',
     'pages/AdminDashboard/AdminDashboardSidebar.vue': 'cockpit',
     'pages/AdminDashboard/Index.vue': 'cockpit',
+    'pages/AdminDashboard/assets/dbColumns.ts': 'cockpit',
     'pages/AdminDashboard/assets/library.ts': 'cockpit',
     'pages/AdminDashboard/assets/people.ts': 'cockpit',
     'pages/AdminDashboard/assets/studio.ts': 'cockpit',

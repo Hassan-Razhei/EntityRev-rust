@@ -36,7 +36,7 @@
     </AssetTable>
 
     <AssetTable v-else :config="systemConfigs.activities" :asset="recentActivities" :filters="filters" :stats="stats">
-        <template #cell-activity="{ row }">
+        <template #cell-activity_type="{ row }">
             <span
                 class="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-extrabold text-amber-300"
             >

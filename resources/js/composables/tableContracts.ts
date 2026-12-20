@@ -65,6 +65,38 @@ export interface ColumnDef<T> {
  */
 export type RowField<T> = T extends unknown ? keyof T & string : never;
 
+/** One raw database column rendered from `row.db.<column>` with an Arabic label. */
+export interface DbColumnSpec {
+    column: string;
+    label: string;
+    mono?: boolean;
+    align?: ColumnAlign;
+    cell?: string;
+    sortKey?: string;
+    sortInitial?: 'asc' | 'desc';
+    sortField?: string;
+    width?: string;
+}
+
+export function dbColumns<T>(specs: readonly DbColumnSpec[]): ColumnDef<T>[] {
+    return specs.map((spec) => ({
+        key: spec.column,
+        label: spec.label,
+        field: `db.${spec.column}`,
+        cell: spec.cell,
+        mono:
+            spec.mono ??
+            /(^id$|_id$|^serial_number$|^slug$|_at$|^canonical_urn$|checksum_sha256|^path$)/.test(spec.column),
+        align: spec.align,
+        sortKey: spec.sortKey,
+        sortInitial: spec.sortInitial,
+        sortField: spec.sortField as RowField<T> | undefined,
+        width: spec.width,
+        truncate: true,
+        class: 'max-w-64',
+    }));
+}
+
 /** One labeled real row field shown in a card's meta list. */
 export interface CardMetaField<T> {
     /** Real row field read for this entry. */

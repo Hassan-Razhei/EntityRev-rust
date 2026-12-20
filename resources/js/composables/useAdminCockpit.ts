@@ -33,6 +33,7 @@ export interface BookRow {
     reader_url: string;
     studio_url: string;
     edit_url: string;
+    db: Record<string, unknown>;
 }
 
 export interface ManuscriptRow {
@@ -62,6 +63,7 @@ export interface ManuscriptRow {
     reader_url: string;
     studio_url: string;
     edit_url: string;
+    db: Record<string, unknown>;
 }
 
 export interface AudioRow {
@@ -82,6 +84,7 @@ export interface AudioRow {
     player_url: string;
     studio_url: string;
     edit_url: string;
+    db: Record<string, unknown>;
 }
 
 export interface VideoRow {
@@ -100,6 +103,7 @@ export interface VideoRow {
     player_url: string;
     studio_url: string;
     edit_url: string;
+    db: Record<string, unknown>;
 }
 
 export interface AuthorRow {
@@ -115,6 +119,7 @@ export interface AuthorRow {
     bio: string | null;
     profile_url: string;
     edit_url: string;
+    db: Record<string, unknown>;
 }
 
 export interface PublisherRow {
@@ -128,6 +133,7 @@ export interface PublisherRow {
     versions_count: number;
     profile_url: string;
     edit_url: string;
+    db: Record<string, unknown>;
 }
 
 export interface DeletedRow {
@@ -145,6 +151,7 @@ export interface CategoryRow {
     name: string;
     slug: string;
     books_count: number;
+    db: Record<string, unknown>;
 }
 
 export interface TagRow {
@@ -153,6 +160,7 @@ export interface TagRow {
     name: string;
     slug: string;
     books_count: number;
+    db: Record<string, unknown>;
 }
 
 export interface VersionRow {
@@ -166,6 +174,7 @@ export interface VersionRow {
     format: string;
     file_size_human: string | null;
     created_at_human: string;
+    db: Record<string, unknown>;
 }
 
 export interface StudioBookRow {
@@ -178,6 +187,7 @@ export interface StudioBookRow {
     editor_name: string | null;
     updated_at_human: string;
     studio_url: string;
+    db: Record<string, unknown>;
 }
 
 export interface CollectionRow {
@@ -190,6 +200,7 @@ export interface CollectionRow {
     show_url: string;
     edit_url: string;
     created_at_human: string;
+    db: Record<string, unknown>;
 }
 
 export interface SeriesRow {
@@ -201,6 +212,7 @@ export interface SeriesRow {
     show_url: string;
     edit_url: string;
     created_at_human: string;
+    db: Record<string, unknown>;
 }
 
 export interface TopicRow {
@@ -208,6 +220,7 @@ export interface TopicRow {
     name: string;
     slug: string;
     books_count: number;
+    db: Record<string, unknown>;
 }
 
 export interface RecentActivity {
@@ -219,6 +232,7 @@ export interface RecentActivity {
     user_name: string | null;
     user_avatar_char: string | null;
     created_at: string;
+    db: Record<string, unknown>;
 }
 
 export interface RecentUser {
@@ -227,6 +241,7 @@ export interface RecentUser {
     email: string;
     role: string;
     created_at: string | null;
+    db: Record<string, unknown>;
 }
 
 export interface StatusMetaEntry {

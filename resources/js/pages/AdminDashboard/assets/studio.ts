@@ -1,5 +1,12 @@
-import type { AssetTableConfig, SortOption } from '../../../composables/tableContracts';
+import { dbColumns, type AssetTableConfig, type SortOption } from '../../../composables/tableContracts';
 import type { StudioRow, StudioType } from '../../../composables/useAdminCockpit';
+import {
+    audioColumnSpecs,
+    bookColumnSpecs,
+    manuscriptColumnSpecs,
+    versionColumnSpecs,
+    videoColumnSpecs,
+} from './dbColumns';
 
 // ─── Studio sector ───────────────────────────────────────────────────────
 // The manuscript, audio and video queues are paginated studio assets backed
@@ -35,28 +42,10 @@ const studioBooks: AssetTableConfig<StudioRow> = {
     emptyTitle: 'لا توجد كتب قيد التحرير حالياً',
     sortOptions: [titleAscending, titleDescending, authorAscending],
     columns: [
-        {
-            key: 'serial',
-            label: 'التسلسل',
-            field: 'serial_number',
-            mono: true,
-            width: 'w-24',
-            sortField: 'serial_number',
-        },
-        {
-            key: 'title',
-            label: 'العنوان',
-            field: 'title',
-            required: true,
-            truncate: true,
-            sortField: 'title',
-            cell: 'entity-link',
-            cellProps: { hrefField: 'studio_url' },
-        },
-        { key: 'author', label: 'المؤلف', field: 'author', truncate: true, sortField: 'author' },
-        { key: 'node', label: 'العقدة الحالية', field: 'current_node', truncate: true },
-        { key: 'editor', label: 'آخر محرر', field: 'editor_name' },
-        { key: 'updated', label: 'آخر تحديث', field: 'updated_at_human', cell: 'date' },
+        ...dbColumns<StudioRow>(bookColumnSpecs),
+        { key: 'current_node', label: 'العقدة الحالية', field: 'current_node', truncate: true, class: 'max-w-64' },
+        { key: 'editor_name', label: 'آخر محرر', field: 'editor_name' },
+        { key: 'updated_at_human', label: 'آخر تحديث', field: 'updated_at_human', cell: 'date' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
     cards: {
@@ -76,20 +65,7 @@ const studioManuscripts: AssetTableConfig<StudioRow> = {
     searchPlaceholder: 'ابحث بالعنوان أو المؤلف أو المكتبة المصدر…',
     emptyTitle: 'لا توجد مخطوطات قيد المقابلة حالياً',
     columns: [
-        { key: 'serial', label: 'التسلسل', field: 'serial', mono: true, width: 'w-24' },
-        { key: 'title', label: 'العنوان', field: 'title', required: true, truncate: true, sortKey: 'أبجدياً' },
-        { key: 'author', label: 'المؤلف', field: 'author', truncate: true },
-        { key: 'status', label: 'الحالة', field: 'status', cell: 'status' },
-        { key: 'shelf', label: 'رقم الرف', field: 'shelf_number', mono: true, hideBelow: 'lg' },
-        { key: 'source', label: 'المكتبة المصدر', field: 'source_library', hideBelow: 'xl' },
-        {
-            key: 'created',
-            label: 'أضيف في',
-            field: 'created_at_human',
-            cell: 'date',
-            sortKey: 'الأحدث',
-            sortInitial: 'desc',
-        },
+        ...dbColumns<StudioRow>(manuscriptColumnSpecs),
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
     cards: {
@@ -106,23 +82,7 @@ const studioAudios: AssetTableConfig<StudioRow> = {
     icon: '🎙️',
     searchPlaceholder: 'ابحث بالعنوان أو المؤلف أو الرمز…',
     emptyTitle: 'لا توجد جلسات صوتية قيد التقطيع حالياً',
-    columns: [
-        { key: 'serial', label: 'التسلسل', field: 'serial', mono: true, width: 'w-24' },
-        { key: 'title', label: 'العنوان', field: 'title', required: true, truncate: true, sortKey: 'أبجدياً' },
-        { key: 'author', label: 'المؤلف', field: 'author', truncate: true },
-        { key: 'duration', label: 'المدة', field: 'duration', mono: true, sortKey: 'المدة', sortInitial: 'desc' },
-        { key: 'format', label: 'الصيغة', field: 'format' },
-        { key: 'status', label: 'الحالة', field: 'status', cell: 'status' },
-        {
-            key: 'created',
-            label: 'أضيف في',
-            field: 'created_at_human',
-            cell: 'date',
-            sortKey: 'الأحدث',
-            sortInitial: 'desc',
-        },
-        { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
-    ],
+    columns: [...dbColumns<StudioRow>(audioColumnSpecs), { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true }],
     cards: {
         titleField: 'title',
         statusField: 'status',
@@ -140,23 +100,7 @@ const studioVideos: AssetTableConfig<StudioRow> = {
     icon: '🎬',
     searchPlaceholder: 'ابحث بالعنوان أو المؤلف أو الرمز…',
     emptyTitle: 'لا توجد تسجيلات مرئية قيد التقطيع حالياً',
-    columns: [
-        { key: 'serial', label: 'التسلسل', field: 'serial', mono: true, width: 'w-24' },
-        { key: 'title', label: 'العنوان', field: 'title', required: true, truncate: true, sortKey: 'أبجدياً' },
-        { key: 'author', label: 'المؤلف', field: 'author', truncate: true },
-        { key: 'duration', label: 'المدة', field: 'duration', mono: true, sortKey: 'المدة', sortInitial: 'desc' },
-        { key: 'format', label: 'الصيغة', field: 'format' },
-        { key: 'status', label: 'الحالة', field: 'status', cell: 'status' },
-        {
-            key: 'created',
-            label: 'أضيف في',
-            field: 'created_at_human',
-            cell: 'date',
-            sortKey: 'الأحدث',
-            sortInitial: 'desc',
-        },
-        { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
-    ],
+    columns: [...dbColumns<StudioRow>(videoColumnSpecs), { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true }],
     cards: {
         titleField: 'title',
         statusField: 'status',
@@ -186,20 +130,18 @@ const versions: AssetTableConfig<StudioRow> = {
     ],
     sortOptions: [titleAscending, titleDescending, editionDescending, publisherAscending],
     columns: [
-        { key: 'title', label: 'العنوان', field: 'title', required: true, truncate: true, sortField: 'title' },
+        ...dbColumns<StudioRow>(versionColumnSpecs),
         {
-            key: 'edition',
-            label: 'الإصدار',
-            field: 'edition_number',
-            align: 'end',
-            mono: true,
-            sortField: 'edition_number',
+            key: 'versionable_title',
+            label: 'عنوان الأصل',
+            field: 'versionable_title',
+            sortField: 'versionable_title',
+            truncate: true,
+            class: 'max-w-64',
         },
-        { key: 'entity', label: 'الجهة', field: 'versionable_title', truncate: true, sortField: 'versionable_title' },
-        { key: 'publisher', label: 'الناشر', field: 'publisher_name', sortField: 'publisher_name' },
-        { key: 'format', label: 'الصيغة', field: 'format' },
-        { key: 'size', label: 'الحجم', field: 'file_size_human', align: 'end' },
-        { key: 'created', label: 'أنشئ في', field: 'created_at_human', cell: 'date' },
+        { key: 'publisher_name', label: 'اسم الناشر', field: 'publisher_name', sortField: 'publisher_name' },
+        { key: 'file_size_human', label: 'الحجم (مقروء)', field: 'file_size_human', align: 'end' },
+        { key: 'created_at_human', label: 'أنشئ منذ', field: 'created_at_human', cell: 'date' },
     ],
     cards: {
         titleField: 'title',

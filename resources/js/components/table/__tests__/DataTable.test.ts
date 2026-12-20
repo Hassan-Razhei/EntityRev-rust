@@ -156,4 +156,26 @@ describe('DataTable default cell rendering', () => {
             ['قيمة حقيقية', 'لا', '—'],
         ]);
     });
+
+    it('renders raw database columns from the nested db map and serializes json values', () => {
+        const rows = [
+            {
+                id: 'row-db',
+                db: { title: 'عنوان من القاعدة', metadata: { page: 12 }, deleted_at: null },
+            },
+        ];
+        const columns = [
+            { key: 'title', label: 'العنوان', field: 'db.title' },
+            { key: 'metadata', label: 'البيانات الوصفية', field: 'db.metadata' },
+            { key: 'deleted_at', label: 'تاريخ الحذف', field: 'db.deleted_at' },
+        ];
+
+        const wrapper = mount(DataTable, {
+            props: { rows, columns } as never,
+        });
+        wrappers.push(wrapper);
+
+        const cells = wrapper.findAll('tbody tr').map((row) => row.findAll('td').map((cell) => cell.text()));
+        expect(cells).toEqual([['عنوان من القاعدة', '{"page":12}', '—']]);
+    });
 });

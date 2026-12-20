@@ -1,5 +1,6 @@
-import type { AssetTableConfig, SortOption } from '../../../composables/tableContracts';
+import { dbColumns, type AssetTableConfig, type SortOption } from '../../../composables/tableContracts';
 import type { AuthorRow, PublisherRow } from '../../../composables/useAdminCockpit';
+import { authorColumnSpecs, publisherColumnSpecs } from './dbColumns';
 
 // ─── People sector ───────────────────────────────────────────────────────
 // Authors and publishers are paginated assets with real bulk-destroy
@@ -20,21 +21,15 @@ const authors: AssetTableConfig<AuthorRow> = {
     title: 'المؤلفون',
     subtitle: 'سجل المؤلفين وأعمالهم',
     columns: [
-        { key: 'serial', label: 'التسلسل', field: 'serial', mono: true, width: 'w-24' },
+        ...dbColumns<AuthorRow>(authorColumnSpecs),
         {
-            key: 'name',
-            label: 'الاسم',
-            field: 'name',
-            required: true,
-            truncate: true,
-            cell: 'entity-link',
-            cellProps: { hrefField: 'profile_url' },
-            sortKey: 'أبجدياً',
+            key: 'books_count',
+            label: 'عدد الكتب',
+            field: 'books_count',
+            align: 'end',
+            sortKey: 'الكتب',
+            sortInitial: 'desc',
         },
-        { key: 'century', label: 'القرن', field: 'century_lived' },
-        { key: 'lifespan', label: 'العصر', field: 'lifespan', hideBelow: 'lg' },
-        { key: 'madhab', label: 'المذهب', field: 'madhab', hideBelow: 'md' },
-        { key: 'books', label: 'الكتب', field: 'books_count', align: 'end', sortKey: 'الكتب', sortInitial: 'desc' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
     cards: {
@@ -65,21 +60,8 @@ const publishers: AssetTableConfig<PublisherRow> = {
     title: 'الناشرون',
     subtitle: 'دور النشر وبياناتها',
     columns: [
-        { key: 'serial', label: 'التسلسل', field: 'serial', mono: true, width: 'w-24' },
-        {
-            key: 'name',
-            label: 'الاسم',
-            field: 'name',
-            required: true,
-            truncate: true,
-            cell: 'entity-link',
-            cellProps: { hrefField: 'profile_url' },
-            sortKey: 'أبجدياً',
-        },
-        { key: 'country', label: 'الدولة', field: 'country' },
-        { key: 'established', label: 'التأسيس', field: 'established_year' },
-        { key: 'academic', label: 'النوع', field: 'is_academic' },
-        { key: 'versions', label: 'الإصدارات', field: 'versions_count', align: 'end' },
+        ...dbColumns<PublisherRow>(publisherColumnSpecs),
+        { key: 'versions_count', label: 'عدد الإصدارات', field: 'versions_count', align: 'end' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
     cards: {

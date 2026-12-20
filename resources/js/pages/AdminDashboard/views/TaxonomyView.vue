@@ -1,6 +1,6 @@
 <template>
     <AssetTable :config="activeConfig" :asset="items" :filters="filters" :stats="stats">
-        <template #cell-visibility="{ row }">
+        <template #cell-is_public="{ row }">
             <span
                 v-if="'is_public' in row"
                 class="rounded-full border px-2.5 py-0.5 text-[10px] font-black"

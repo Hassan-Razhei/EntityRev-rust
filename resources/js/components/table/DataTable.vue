@@ -84,18 +84,27 @@ const columnCount = computed<number>(() => Math.max(1, resolvedColumns.value.len
 const selectAllLabel = computed<string>(() => (allSelected.value ? 'إلغاء تحديد كل الصفوف' : 'تحديد كل الصفوف'));
 
 // `field` is a plain string in the contract (library views pass row unions),
-// so the row is read through a Record; the real shape is checked by the Row interfaces.
+// so the row is read through a Record; dotted fields address nested values such
+// as `db.title`. The real shape is checked by the Row interfaces.
 function valueOf(row: T, column: ColumnDef<T>): unknown {
-    return column.field ? (row as unknown as Record<string, unknown>)[column.field] : '';
+    if (!column.field) return '';
+
+    let current: unknown = row;
+    for (const segment of column.field.split('.')) {
+        if (current === null || current === undefined) return undefined;
+        current = (current as Record<string, unknown>)[segment];
+    }
+
+    return current;
 }
 
 function textOf(value: unknown): string {
     if (value === null || value === undefined) return '—';
     if (typeof value === 'boolean') return value ? 'نعم' : 'لا';
 
-    const text = String(value).trim();
+    const text = typeof value === 'object' ? JSON.stringify(value) : String(value).trim();
 
-    return text.length > 0 ? text : '—';
+    return text.trim().length > 0 ? text : '—';
 }
 
 function slotNameOf(column: ColumnDef<T>): string {

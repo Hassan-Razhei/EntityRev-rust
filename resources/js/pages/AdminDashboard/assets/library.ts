@@ -1,5 +1,6 @@
-import type { AssetTableConfig, RowAction, SortOption } from '../../../composables/tableContracts';
+import { dbColumns, type AssetTableConfig, type RowAction, type SortOption } from '../../../composables/tableContracts';
 import type { AudioRow, BookRow, ManuscriptRow, VideoRow } from '../../../composables/useAdminCockpit';
+import { audioColumnSpecs, bookColumnSpecs, manuscriptColumnSpecs, videoColumnSpecs } from './dbColumns';
 
 // ─── Library sector ───────────────────────────────────────────────────────
 // One config per library asset. Every `field` is a real row field
@@ -22,32 +23,7 @@ const books: AssetTableConfig<BookRow> = {
     title: 'الكتب',
     subtitle: 'إدارة الأوعية الببليوغرافية وبياناتها الوصفية',
     createLabel: 'إضافة كتاب',
-    columns: [
-        { key: 'cover', label: 'الغلاف', field: 'title', cell: 'thumbnail', width: 'w-14' },
-        {
-            key: 'serial',
-            label: 'التسلسل',
-            field: 'serial',
-            mono: true,
-            width: 'w-24',
-            sortKey: 'الصفحات',
-            sortInitial: 'desc',
-        },
-        { key: 'title', label: 'العنوان', field: 'title', required: true, truncate: true, sortKey: 'أبجدياً' },
-        { key: 'author', label: 'المؤلف', field: 'author', truncate: true },
-        { key: 'isbn', label: 'ISBN', field: 'isbn', mono: true, hideBelow: 'lg' },
-        { key: 'status', label: 'الحالة', field: 'status', cell: 'status' },
-        {
-            key: 'created',
-            label: 'أضيف في',
-            field: 'created_at_human',
-            cell: 'date',
-            hideBelow: 'md',
-            sortKey: 'الأحدث',
-            sortInitial: 'desc',
-        },
-        { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
-    ],
+    columns: [...dbColumns<BookRow>(bookColumnSpecs), { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true }],
     cards: {
         titleField: 'title',
         statusField: 'status',
@@ -70,23 +46,7 @@ const manuscripts: AssetTableConfig<ManuscriptRow> = {
     subtitle: 'خزانة المخطوطات النادرة وبيانات النسخ',
     createLabel: 'إضافة مخطوطة',
     columns: [
-        { key: 'serial', label: 'التسلسل', field: 'serial', mono: true, width: 'w-24' },
-        { key: 'title', label: 'العنوان', field: 'title', required: true, truncate: true, sortKey: 'أبجدياً' },
-        { key: 'author', label: 'المؤلف', field: 'author', truncate: true, hideBelow: 'md' },
-        { key: 'century', label: 'القرن', field: 'century', hideBelow: 'lg' },
-        { key: 'dimensions', label: 'الأبعاد', field: 'dimensions', hideBelow: 'xl' },
-        { key: 'shelf_number', label: 'رقم الحفظ', field: 'shelf_number', mono: true, hideBelow: 'lg' },
-        { key: 'source_library', label: 'المصدر', field: 'source_library', truncate: true, hideBelow: 'xl' },
-        { key: 'status', label: 'الحالة', field: 'status', cell: 'status' },
-        {
-            key: 'created',
-            label: 'أضيف في',
-            field: 'created_at_human',
-            cell: 'date',
-            hideBelow: 'md',
-            sortKey: 'الأحدث',
-            sortInitial: 'desc',
-        },
+        ...dbColumns<ManuscriptRow>(manuscriptColumnSpecs),
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
     cards: {
@@ -110,26 +70,7 @@ const audios: AssetTableConfig<AudioRow> = {
     title: 'الصوتيات',
     subtitle: 'التسجيلات الصوتية وبيانات جودتها',
     createLabel: 'إضافة تسجيل صوتي',
-    columns: [
-        { key: 'serial', label: 'التسلسل', field: 'serial', mono: true, width: 'w-24' },
-        { key: 'title', label: 'العنوان', field: 'title', required: true, truncate: true, sortKey: 'أبجدياً' },
-        { key: 'author', label: 'المؤلف', field: 'author', truncate: true, hideBelow: 'md' },
-        { key: 'duration', label: 'المدة', field: 'duration', mono: true, sortKey: 'المدة', sortInitial: 'desc' },
-        { key: 'format', label: 'الصيغة', field: 'format', mono: true, hideBelow: 'lg' },
-        { key: 'bitrate', label: 'الجودة', field: 'bitrate', mono: true, hideBelow: 'xl' },
-        { key: 'file_size', label: 'الحجم', field: 'file_size', mono: true, hideBelow: 'lg' },
-        { key: 'status', label: 'الحالة', field: 'status', cell: 'status' },
-        {
-            key: 'created',
-            label: 'أضيف في',
-            field: 'created_at_human',
-            cell: 'date',
-            hideBelow: 'md',
-            sortKey: 'الأحدث',
-            sortInitial: 'desc',
-        },
-        { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
-    ],
+    columns: [...dbColumns<AudioRow>(audioColumnSpecs), { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true }],
     cards: {
         titleField: 'title',
         statusField: 'status',
@@ -151,25 +92,7 @@ const videos: AssetTableConfig<VideoRow> = {
     title: 'المرئيات',
     subtitle: 'المرئيات والندوات المصورة',
     createLabel: 'إضافة تسجيل مرئي',
-    columns: [
-        { key: 'serial', label: 'التسلسل', field: 'serial', mono: true, width: 'w-24' },
-        { key: 'title', label: 'العنوان', field: 'title', required: true, truncate: true, sortKey: 'أبجدياً' },
-        { key: 'author', label: 'المؤلف', field: 'author', truncate: true, hideBelow: 'md' },
-        { key: 'duration', label: 'المدة', field: 'duration', mono: true, sortKey: 'المدة', sortInitial: 'desc' },
-        { key: 'format', label: 'الصيغة', field: 'format', mono: true, hideBelow: 'lg' },
-        { key: 'file_size', label: 'الحجم', field: 'file_size', mono: true, hideBelow: 'lg' },
-        { key: 'status', label: 'الحالة', field: 'status', cell: 'status' },
-        {
-            key: 'created',
-            label: 'أضيف في',
-            field: 'created_at_human',
-            cell: 'date',
-            hideBelow: 'md',
-            sortKey: 'الأحدث',
-            sortInitial: 'desc',
-        },
-        { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
-    ],
+    columns: [...dbColumns<VideoRow>(videoColumnSpecs), { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true }],
     cards: {
         titleField: 'title',
         statusField: 'status',

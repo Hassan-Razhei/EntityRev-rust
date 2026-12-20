@@ -1,5 +1,12 @@
-import type { AssetTableConfig, SortOption } from '../../../composables/tableContracts';
+import { dbColumns, type AssetTableConfig, type SortOption } from '../../../composables/tableContracts';
 import type { CategoryRow, CollectionRow, SeriesRow, TagRow, TopicRow } from '../../../composables/useAdminCockpit';
+import {
+    categoryColumnSpecs,
+    collectionColumnSpecs,
+    seriesColumnSpecs,
+    tagColumnSpecs,
+    topicColumnSpecs,
+} from './dbColumns';
 
 // ─── Taxonomy sector ─────────────────────────────────────────────────────
 // These lists arrive as plain server-truncated arrays (static: true): the
@@ -63,26 +70,15 @@ const collections: AssetTableConfig<CollectionRow> = {
     ],
     sortOptions: [nameAscending, nameDescending, entitiesDescending],
     columns: [
+        ...dbColumns<CollectionRow>(collectionColumnSpecs),
+        { key: 'user_name', label: 'المالك', field: 'user_name', sortField: 'user_name' },
         {
-            key: 'name',
-            label: 'الاسم',
-            field: 'name',
-            required: true,
-            sortField: 'name',
-            cell: 'entity-link',
-            cellProps: { hrefField: 'show_url' },
-        },
-        { key: 'description', label: 'الوصف', field: 'description', truncate: true, hideBelow: 'md' },
-        { key: 'visibility', label: 'الظهور', field: 'is_public', align: 'center' },
-        { key: 'owner', label: 'المالك', field: 'user_name', hideBelow: 'md', sortField: 'user_name' },
-        {
-            key: 'entities',
+            key: 'entities_count',
             label: 'الأصول المربوطة',
             field: 'entities_count',
             align: 'end',
             sortField: 'entities_count',
         },
-        { key: 'created', label: 'أنشئت في', field: 'created_at_human', cell: 'date', hideBelow: 'md' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
     cards: {
@@ -104,25 +100,8 @@ const series: AssetTableConfig<SeriesRow> = {
     emptyDescription: 'ستظهر هنا كل سلسلة تُضاف إلى الفهرس من قاعدة البيانات.',
     sortOptions: [titleAscending, titleDescending, orderAscending, booksDescending],
     columns: [
-        {
-            key: 'title',
-            label: 'العنوان',
-            field: 'title',
-            required: true,
-            sortField: 'title',
-            cell: 'entity-link',
-            cellProps: { hrefField: 'show_url' },
-        },
-        {
-            key: 'order',
-            label: 'الترتيب',
-            field: 'order_column',
-            align: 'end',
-            hideBelow: 'md',
-            sortField: 'order_column',
-        },
-        { key: 'books', label: 'المصنفات', field: 'books_count', align: 'end', sortField: 'books_count' },
-        { key: 'created', label: 'أنشئت في', field: 'created_at_human', cell: 'date', hideBelow: 'md' },
+        ...dbColumns<SeriesRow>(seriesColumnSpecs),
+        { key: 'books_count', label: 'المصنفات', field: 'books_count', align: 'end', sortField: 'books_count' },
         { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
     cards: {
@@ -154,9 +133,8 @@ const topics: AssetTableConfig<TopicRow> = {
     emptyDescription: 'ستظهر هنا كل الموضوعات المضافة إلى المكنز من قاعدة البيانات.',
     sortOptions: [nameAscending, nameDescending, booksDescending],
     columns: [
-        { key: 'name', label: 'الاسم', field: 'name', required: true, truncate: true, sortField: 'name' },
-        { key: 'slug', label: 'المعرف', field: 'slug', mono: true, hideBelow: 'md' },
-        { key: 'books', label: 'المصنفات', field: 'books_count', align: 'end', sortField: 'books_count' },
+        ...dbColumns<TopicRow>(topicColumnSpecs),
+        { key: 'books_count', label: 'المصنفات', field: 'books_count', align: 'end', sortField: 'books_count' },
     ],
     cards: {
         titleField: 'name',
@@ -187,9 +165,8 @@ const tags: AssetTableConfig<TagRow> = {
     emptyDescription: 'ستظهر هنا كل الأوسمة المضافة من قاعدة البيانات.',
     sortOptions: [nameAscending, nameDescending, serialAscending, booksDescending],
     columns: [
-        { key: 'name', label: 'الاسم', field: 'name', required: true, truncate: true, sortField: 'name' },
-        { key: 'slug', label: 'المعرف', field: 'slug', mono: true, hideBelow: 'md' },
-        { key: 'books', label: 'المصنفات', field: 'books_count', align: 'end', sortField: 'books_count' },
+        ...dbColumns<TagRow>(tagColumnSpecs),
+        { key: 'books_count', label: 'المصنفات', field: 'books_count', align: 'end', sortField: 'books_count' },
     ],
     cards: {
         titleField: 'name',
@@ -220,18 +197,8 @@ const categories: AssetTableConfig<CategoryRow> = {
     emptyDescription: 'ستظهر هنا كل التصنيفات المضافة من قاعدة البيانات.',
     sortOptions: [nameAscending, nameDescending, serialAscending, booksDescending],
     columns: [
-        {
-            key: 'serial',
-            label: 'التسلسل',
-            field: 'serial_number',
-            mono: true,
-            align: 'end',
-            width: 'w-24',
-            sortField: 'serial_number',
-        },
-        { key: 'name', label: 'الاسم', field: 'name', required: true, truncate: true, sortField: 'name' },
-        { key: 'slug', label: 'المعرف', field: 'slug', mono: true, hideBelow: 'md' },
-        { key: 'books', label: 'المصنفات', field: 'books_count', align: 'end', sortField: 'books_count' },
+        ...dbColumns<CategoryRow>(categoryColumnSpecs),
+        { key: 'books_count', label: 'المصنفات', field: 'books_count', align: 'end', sortField: 'books_count' },
     ],
     cards: {
         titleField: 'name',
