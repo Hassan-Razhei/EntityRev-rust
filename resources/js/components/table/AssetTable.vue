@@ -257,17 +257,69 @@ watch(
     },
 );
 
+const COLUMN_STORAGE_PREFIX = 'adminCockpitColumns.';
+
 function defaultVisibleKeys(columns: ColumnDef<T>[]): string[] {
     return columns.filter((column) => column.required === true || column.visible !== false).map((column) => column.key);
 }
 
-const visibleKeys = ref<string[]>(defaultVisibleKeys(props.config.columns));
+function columnStorageKey(assetKey: string): string {
+    return `${COLUMN_STORAGE_PREFIX}${assetKey}`;
+}
+
+function normalizeVisibleKeys(columns: ColumnDef<T>[], keys: readonly string[]): string[] {
+    const selected = new Set(keys);
+
+    return columns.filter((column) => column.required === true || selected.has(column.key)).map((column) => column.key);
+}
+
+function storedVisibleKeys(assetKey: string): string[] | null {
+    if (typeof localStorage === 'undefined') return null;
+
+    try {
+        const raw = localStorage.getItem(columnStorageKey(assetKey));
+        if (!raw) return null;
+
+        const parsed: unknown = JSON.parse(raw);
+        if (!Array.isArray(parsed) || !parsed.every((key) => typeof key === 'string')) return null;
+
+        return parsed;
+    } catch {
+        return null;
+    }
+}
+
+function initialVisibleKeys(config: AssetTableConfig<T>): string[] {
+    const stored = storedVisibleKeys(config.key);
+    if (!stored) return defaultVisibleKeys(config.columns);
+
+    const existing = new Set(config.columns.map((column) => column.key));
+    const known = stored.filter((key) => existing.has(key));
+    if (stored.length > 0 && known.length === 0) return defaultVisibleKeys(config.columns);
+
+    return normalizeVisibleKeys(config.columns, known);
+}
+
+function onVisibleColumns(keys: string[]): void {
+    const normalized = normalizeVisibleKeys(props.config.columns, keys);
+    visibleKeys.value = normalized;
+
+    if (typeof localStorage === 'undefined') return;
+
+    try {
+        localStorage.setItem(columnStorageKey(props.config.key), JSON.stringify(normalized));
+    } catch {
+        // Storage can be unavailable or full in private browsing; keep the in-memory selection.
+    }
+}
+
+const visibleKeys = ref<string[]>(initialVisibleKeys(props.config));
 
 // Switching to another asset re-seeds the picker and every piece of local table state.
 watch(
     () => props.config.key,
     () => {
-        visibleKeys.value = defaultVisibleKeys(props.config.columns);
+        visibleKeys.value = initialVisibleKeys(props.config);
         localSearch.value = '';
         localFilters.value = initialLocalFilters(props.config);
         localPage.value = 1;
@@ -601,7 +653,7 @@ function reloadAfterAttach(): void {
             <ColumnPicker
                 :columns="config.columns"
                 :visible-keys="visibleKeys"
-                @update:visible="visibleKeys = $event"
+                @update:visible="onVisibleColumns"
             />
         </TableToolbar>
 

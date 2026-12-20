@@ -217,6 +217,7 @@ const staticCardsConfig = {
 const wrappers: Array<{ unmount: () => void }> = [];
 
 beforeEach(() => {
+    localStorage.clear();
     mock.routerGet.mockClear();
     mock.routerPost.mockClear();
     mock.routerReload.mockClear();
@@ -225,6 +226,7 @@ beforeEach(() => {
 
 afterEach(() => {
     while (wrappers.length > 0) wrappers.pop()?.unmount();
+    localStorage.clear();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
@@ -1009,5 +1011,110 @@ describe('AssetTable cards view mode', () => {
         const dialog = wrapper.find('[role="dialog"]');
         expect(dialog.exists()).toBe(true);
         expect(dialog.text()).toContain('كتاب البداية');
+    });
+});
+
+describe('AssetTable column selection persistence', () => {
+    async function setColumnVisibility(wrapper: ReturnType<typeof mountTable>, label: string, checked: boolean) {
+        const pickerButton = wrapper.findAll('button').find((button) => button.text().includes('الأعمدة'));
+        expect(pickerButton).toBeTruthy();
+        await pickerButton!.trigger('click');
+        await nextTick();
+
+        const option = wrapper
+            .findAll('label')
+            .find((candidate) => candidate.text().includes(label) && candidate.find('input[type="checkbox"]').exists());
+        expect(option, `column ${label}`).toBeTruthy();
+        await option!.find('input[type="checkbox"]').setValue(checked);
+        await nextTick();
+    }
+
+    const hasHeader = (wrapper: ReturnType<typeof mountTable>, label: string) =>
+        wrapper.findAll('thead th').some((cell) => cell.text().includes(label));
+
+    it('restores the chosen columns after the table is remounted', async () => {
+        const first = mountTable({
+            config: serverSortConfig,
+            asset: { data: [{ ...ROW, serial: '1', status: 'published' }], meta: META },
+        });
+        await nextTick();
+        expect(hasHeader(first, 'الحالة')).toBe(true);
+
+        await setColumnVisibility(first, 'الحالة', false);
+        expect(hasHeader(first, 'الحالة')).toBe(false);
+        expect(hasHeader(first, 'العنوان')).toBe(true);
+
+        const saved = JSON.parse(localStorage.getItem('adminCockpitColumns.books') ?? '[]');
+        expect(saved).not.toContain('status');
+        expect(saved).toContain('actions');
+        first.unmount();
+
+        const reloaded = mountTable({
+            config: serverSortConfig,
+            asset: { data: [{ ...ROW, serial: '1', status: 'published' }], meta: META },
+        });
+        await nextTick();
+        expect(hasHeader(reloaded, 'الحالة')).toBe(false);
+        expect(hasHeader(reloaded, 'العنوان')).toBe(true);
+        expect(hasHeader(reloaded, 'التسلسل')).toBe(true);
+    });
+
+    it('keeps a separate selection per asset key and restores it when switching back', async () => {
+        const booksConfig = serverSortConfig;
+        const manuscriptsConfig = { ...serverSortConfig, key: 'manuscripts' };
+        const wrapper = mountTable({
+            config: booksConfig,
+            asset: { data: [{ ...ROW, serial: '1', status: 'published' }], meta: META },
+        });
+        await nextTick();
+
+        await setColumnVisibility(wrapper, 'الحالة', false);
+        expect(hasHeader(wrapper, 'الحالة')).toBe(false);
+
+        await wrapper.setProps({ config: manuscriptsConfig } as never);
+        await nextTick();
+        expect(hasHeader(wrapper, 'الحالة')).toBe(true);
+        expect(localStorage.getItem('adminCockpitColumns.manuscripts')).toBeNull();
+
+        await setColumnVisibility(wrapper, 'التسلسل', false);
+        expect(hasHeader(wrapper, 'التسلسل')).toBe(false);
+
+        await wrapper.setProps({ config: booksConfig } as never);
+        await nextTick();
+        expect(hasHeader(wrapper, 'الحالة')).toBe(false);
+        expect(hasHeader(wrapper, 'التسلسل')).toBe(true);
+    });
+
+    it('always includes required columns and falls back to defaults for invalid or stale storage', async () => {
+        localStorage.setItem('adminCockpitColumns.books', JSON.stringify(['title']));
+
+        const required = mountTable({
+            config: serverSortConfig,
+            asset: { data: [{ ...ROW, serial: '1', status: 'published' }], meta: META },
+        });
+        await nextTick();
+        expect(hasHeader(required, 'العنوان')).toBe(true);
+        expect(hasHeader(required, 'الإجراءات')).toBe(true);
+        expect(hasHeader(required, 'الحالة')).toBe(false);
+        required.unmount();
+
+        localStorage.setItem('adminCockpitColumns.books', '{invalid json');
+        const corrupt = mountTable({
+            config: serverSortConfig,
+            asset: { data: [{ ...ROW, serial: '1', status: 'published' }], meta: META },
+        });
+        await nextTick();
+        expect(hasHeader(corrupt, 'الحالة')).toBe(true);
+        expect(hasHeader(corrupt, 'التسلسل')).toBe(true);
+        corrupt.unmount();
+
+        localStorage.setItem('adminCockpitColumns.books', JSON.stringify(['removed-column']));
+        const stale = mountTable({
+            config: serverSortConfig,
+            asset: { data: [{ ...ROW, serial: '1', status: 'published' }], meta: META },
+        });
+        await nextTick();
+        expect(hasHeader(stale, 'الحالة')).toBe(true);
+        expect(hasHeader(stale, 'العنوان')).toBe(true);
     });
 });
