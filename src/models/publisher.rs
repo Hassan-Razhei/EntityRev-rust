@@ -68,8 +68,19 @@ impl PublisherFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Publisher> {
         let name = fake.sentence();
         let slug = fake.unique().slug();
+        let country_code = fake.country_code();
+        let city = fake.city();
+        let establishment_year = fake.number(1_800..=2_024_i32);
+        let is_academic = fake.boolean(30);
 
-        create!(Publisher { name, slug })
+        create!(Publisher {
+            name,
+            slug,
+            country_code: Some(country_code),
+            city: Some(city),
+            establishment_year: Some(establishment_year),
+            is_academic,
+        })
     }
 
     pub fn named(self, name: &str) -> Self {

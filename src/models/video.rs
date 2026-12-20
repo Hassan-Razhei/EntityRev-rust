@@ -143,8 +143,22 @@ impl VideoFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Video> {
         let title = fake.sentence();
         let slug = fake.unique().slug();
+        let code = format!("VD-{:04}", fake.number(1..=9_999_u32));
+        let speaker = fake.name();
+        let duration_ms = fake.number(60_000_i64..=7_200_000);
+        let format = fake.pick(&["mp4", "mkv", "webm"]).to_string();
+        let bitrate = *fake.pick(&[1_500_i32, 3_000, 6_000]);
 
-        create!(Video { title, slug })
+        create!(Video {
+            title,
+            slug,
+            code: Some(code),
+            speaker: Some(speaker),
+            duration_ms,
+            format,
+            bitrate: Some(bitrate),
+            file_size_bytes: duration_ms * 500,
+        })
     }
 
     pub fn titled(self, title: &str) -> Self {

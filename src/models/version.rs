@@ -93,10 +93,18 @@ pub struct VersionFactory;
 
 impl VersionFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Version> {
+        let title = fake.sentence();
+        let edition_number = fake.number(1..=5_i32);
+        let file_size_bytes = fake.number(1_024_000_i64..=52_428_800);
+
         create!(Version {
-            title: fake.sentence(),
+            title: Some(title),
             versionable_type: MorphType::of::<Book>(),
             versionable_id: fake.uuid(),
+            edition_number,
+            publisher: Publisher::factory(),
+            format: "pdf".to_owned(),
+            file_size_bytes,
         })
     }
 
@@ -113,9 +121,9 @@ impl VersionFactory {
     }
 
     pub fn published_by(self, publisher: &Publisher) -> Self {
-        let publisher_id = publisher.id;
+        let publisher = publisher.clone();
 
-        self.state(move |version, _| version.publisher_id(Some(publisher_id)))
+        self.state(move |version, _| version.publisher(&publisher))
     }
 
     pub fn in_language(self, language: &Language) -> Self {
@@ -128,5 +136,19 @@ impl VersionFactory {
         let shelf_id = shelf.id;
 
         self.state(move |version, _| version.shelf_id(Some(shelf_id)))
+    }
+
+    pub fn with_edition(self, edition_number: i32) -> Self {
+        self.state(move |version, _| version.edition_number(edition_number))
+    }
+
+    pub fn with_format(self, format: &str) -> Self {
+        let format = format.to_owned();
+
+        self.state(move |version, _| version.format(format.clone()))
+    }
+
+    pub fn with_file_size(self, file_size_bytes: i64) -> Self {
+        self.state(move |version, _| version.file_size_bytes(file_size_bytes))
     }
 }

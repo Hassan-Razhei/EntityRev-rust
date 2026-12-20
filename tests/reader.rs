@@ -290,6 +290,7 @@ async fn media_readers_expose_playback_fields_and_timed_segments(app: Applicatio
 
     let mut video = Video::factory().create().await?;
     update!(video {
+        duration_ms: 0,
         stream_url: Some("https://cdn.example.test/clip.mp4".to_owned()),
         file_path: None,
     })

@@ -86,11 +86,23 @@ impl AuthorFactory {
         let full_name = fake.name();
         let famous_name = fake.word();
         let slug = fake.unique().slug();
+        let birth_hijri_year = fake.number(100..=1_400_i32);
+        let death_hijri_year = fake.number(150..=1_446_i32);
+        let century_hijri = fake.number(1..=15_i16);
+        let madhab = fake.pick(&["شافعي", "مالكي", "حنفي", "حنبلي", "معتزلي"]).to_string();
+        let original_region = fake.country();
+        let bio = fake.paragraph();
 
         create!(Author {
             full_name,
             famous_name,
-            slug
+            slug,
+            birth_hijri_year: Some(birth_hijri_year),
+            death_hijri_year: Some(death_hijri_year),
+            century_hijri: Some(century_hijri),
+            madhab: Some(madhab),
+            original_region: Some(original_region),
+            bio: Some(bio),
         })
     }
 

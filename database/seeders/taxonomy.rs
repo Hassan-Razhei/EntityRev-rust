@@ -8,14 +8,47 @@ use crate::models::{Category, Series, Tag, Topic};
 /// Every row is matched by its unique slug (or title), so the seeder is safe to run again.
 #[seeder]
 pub async fn taxonomy() -> laravel::Result<()> {
-    let quran = category("علوم القرآن", "quran-sciences", None, "book-open", "#0f766e").await?;
-    category("التفسير", "tafsir", Some(&quran), "scroll-text", "#0d9488").await?;
-    category("القراءات", "qiraat", Some(&quran), "mic", "#14b8a6").await?;
+    let quran = category(
+        "علوم القرآن",
+        "quran-sciences",
+        "علوم القرآن الكريم وتفسيره وقراءاته.",
+        None,
+        "book-open",
+        "#0f766e",
+    )
+    .await?;
+    category(
+        "التفسير",
+        "tafsir",
+        "أصول التفسير ومناهجه وتفاسير السلف.",
+        Some(&quran),
+        "scroll-text",
+        "#0d9488",
+    )
+    .await?;
+    category(
+        "القراءات",
+        "qiraat",
+        "علم القراءات القرآنية ورواتها.",
+        Some(&quran),
+        "mic",
+        "#14b8a6",
+    )
+    .await?;
 
-    let hadith = category("الحديث النبوي", "hadith", None, "library", "#b45309").await?;
+    let hadith = category(
+        "الحديث النبوي",
+        "hadith",
+        "علوم الحديث النبوي وروايته ودرايته.",
+        None,
+        "library",
+        "#b45309",
+    )
+    .await?;
     category(
         "الصحيح والسنن",
         "hadith-collections",
+        "دواوين السنة الصحيحة والسنن والمصنفات.",
         Some(&hadith),
         "book-marked",
         "#d97706",
@@ -24,33 +57,94 @@ pub async fn taxonomy() -> laravel::Result<()> {
     category(
         "مصطلح الحديث",
         "hadith-terminology",
+        "مصطلح الحديث وأصول نقد الأسانيد والمتون.",
         Some(&hadith),
         "list-checks",
         "#f59e0b",
     )
     .await?;
 
-    let language = category("اللغة العربية", "arabic-language", None, "pen-tool", "#1d4ed8").await?;
-    category("النحو والصرف", "grammar", Some(&language), "spell-check", "#2563eb").await?;
-    category("البلاغة والأدب", "rhetoric", Some(&language), "feather", "#3b82f6").await?;
+    let language = category(
+        "اللغة العربية",
+        "arabic-language",
+        "علوم اللغة العربية وآدابها.",
+        None,
+        "pen-tool",
+        "#1d4ed8",
+    )
+    .await?;
+    category(
+        "النحو والصرف",
+        "grammar",
+        "النحو والصرف والمنظومات النحوية.",
+        Some(&language),
+        "spell-check",
+        "#2563eb",
+    )
+    .await?;
+    category(
+        "البلاغة والأدب",
+        "rhetoric",
+        "البلاغة والأدب والنقد.",
+        Some(&language),
+        "feather",
+        "#3b82f6",
+    )
+    .await?;
 
-    category("الفقه وأصوله", "fiqh", None, "scale", "#7e22ce").await?;
-    category("التاريخ والتراجم", "history", None, "landmark", "#a16207").await?;
-    category("التصوف والسلوك", "sufism", None, "heart", "#be123c").await?;
+    category(
+        "الفقه وأصوله",
+        "fiqh",
+        "الفقه الإسلامي وأصوله ومقارنة المذاهب.",
+        None,
+        "scale",
+        "#7e22ce",
+    )
+    .await?;
+    category(
+        "التاريخ والتراجم",
+        "history",
+        "التاريخ والتراجم والأنساب.",
+        None,
+        "landmark",
+        "#a16207",
+    )
+    .await?;
+    category(
+        "التصوف والسلوك",
+        "sufism",
+        "التصوف الإسلامي وآداب السلوك.",
+        None,
+        "heart",
+        "#be123c",
+    )
+    .await?;
 
-    let sharia = topic("العلوم الشرعية", "sharia-sciences", None).await?;
-    topic("التفسير", "tafsir-topic", Some(&sharia)).await?;
-    topic("الحديث", "hadith-topic", Some(&sharia)).await?;
-    topic("الفقه", "fiqh-topic", Some(&sharia)).await?;
-    topic("العقيدة", "aqeedah-topic", Some(&sharia)).await?;
+    let sharia = topic(
+        "العلوم الشرعية",
+        "sharia-sciences",
+        "أصول العلوم الشرعية وفروعها.",
+        None,
+    )
+    .await?;
+    topic("التفسير", "tafsir-topic", "قضايا التفسير وعلوم القرآن.", Some(&sharia)).await?;
+    topic("الحديث", "hadith-topic", "مباحث الحديث وعلومه.", Some(&sharia)).await?;
+    topic("الفقه", "fiqh-topic", "مسائل الفقه وأصوله.", Some(&sharia)).await?;
+    topic("العقيدة", "aqeedah-topic", "مسائل العقيدة والتوحيد.", Some(&sharia)).await?;
 
-    let linguistics = topic("العلوم اللغوية", "linguistic-sciences", None).await?;
-    topic("النحو", "grammar-topic", Some(&linguistics)).await?;
-    topic("البلاغة", "rhetoric-topic", Some(&linguistics)).await?;
+    let linguistics = topic(
+        "العلوم اللغوية",
+        "linguistic-sciences",
+        "علوم اللغة العربية وآدابها.",
+        None,
+    )
+    .await?;
+    topic("النحو", "grammar-topic", "قواعد النحو والصرف.", Some(&linguistics)).await?;
+    topic("البلاغة", "rhetoric-topic", "مسائل البلاغة والنقد.", Some(&linguistics)).await?;
 
-    topic("التاريخ والتراجم", "history-topic", None).await?;
-    topic("المخطوطات", "manuscripts-topic", None).await?;
-    topic("التحقيق", "editing-topic", None).await?;
+    topic("التاريخ والتراجم", "history-topic", "التاريخ والتراجم والأنساب.", None).await?;
+    topic("المخطوطات", "manuscripts-topic", "علوم المخطوطات والنسخ الخطية.", None).await?;
+    topic("التحقيق", "editing-topic", "مناهج تحقيق النصوص التراثية.", None).await?;
 
     for (name, slug, tag_type) in [
         ("تفسير", "tafsir-tag", "topic"),
@@ -93,6 +187,7 @@ pub async fn taxonomy() -> laravel::Result<()> {
 async fn category(
     name: &str,
     slug: &str,
+    description: &str,
     parent: Option<&Category>,
     icon: &str,
     color: &str,
@@ -102,6 +197,7 @@ async fn category(
         create!(Category::factory() {
             name,
             slug,
+            description: Some(description.to_owned()),
             parent_id: parent.map(|parent| parent.id),
             icon: Some(icon.to_owned()),
             color: Some(color.to_owned()),
@@ -110,12 +206,13 @@ async fn category(
     .await
 }
 
-async fn topic(name: &str, slug: &str, parent: Option<&Topic>) -> laravel::Result<Topic> {
+async fn topic(name: &str, slug: &str, description: &str, parent: Option<&Topic>) -> laravel::Result<Topic> {
     Topic::first_or_create(
         Topic::slug.eq(slug),
         create!(Topic::factory() {
             name,
             slug,
+            description: Some(description.to_owned()),
             parent_id: parent.map(|parent| parent.id),
         }),
     )

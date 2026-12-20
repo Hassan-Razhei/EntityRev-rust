@@ -131,8 +131,24 @@ impl AudioFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Audio> {
         let title = fake.sentence();
         let slug = fake.unique().slug();
+        let code = format!("AU-{:04}", fake.number(1..=9_999_u32));
+        let speaker = fake.name();
+        let duration_ms = fake.number(180_000_i64..=3_600_000);
+        let format = fake.pick(&["mp3", "wav", "aac"]).to_string();
+        let bitrate = *fake.pick(&[128_i32, 192, 320]);
+        let sample_rate = *fake.pick(&[44_100_i32, 48_000]);
 
-        create!(Audio { title, slug })
+        create!(Audio {
+            title,
+            slug,
+            code: Some(code),
+            speaker: Some(speaker),
+            duration_ms,
+            format,
+            bitrate: Some(bitrate),
+            sample_rate: Some(sample_rate),
+            file_size_bytes: duration_ms * 16,
+        })
     }
 
     pub fn titled(self, title: &str) -> Self {

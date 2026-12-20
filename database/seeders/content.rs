@@ -1,8 +1,10 @@
 use laravel::db::seeder;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::str::Uuid;
 
-use crate::models::{Audio, Book, ContentNode, ContentNodeKind, Manuscript, NodeRevision, StudioEntityType, Video};
+use crate::models::{
+    Audio, Book, ContentNode, ContentNodeKind, Manuscript, NodeRevision, StudioEntityType, User, Video,
+};
 
 /// The fields of one content node that the demo tree varies.
 struct NodeSeed<'a> {
@@ -296,6 +298,41 @@ pub async fn content() -> laravel::Result<()> {
     )
     .await?;
 
+    let itqan = Book::query().filter(Book::slug.eq("al-itqan")).first_or_fail().await?;
+    node(
+        StudioEntityType::Book,
+        itqan.id,
+        None,
+        &NodeSeed::text(
+            ContentNodeKind::Chapter,
+            "مقدمة في علوم القرآن",
+            "itqan-intro",
+            1,
+            "<p>مقدمة في علوم القرآن وأنواعه.</p>",
+            "مقدمة في علوم القرآن وبيان أنواعه وفوائده.",
+        ),
+    )
+    .await?;
+
+    let alfiyya = Book::query()
+        .filter(Book::slug.eq("alfiyyat-ibn-malik"))
+        .first_or_fail()
+        .await?;
+    node(
+        StudioEntityType::Book,
+        alfiyya.id,
+        None,
+        &NodeSeed::text(
+            ContentNodeKind::Chapter,
+            "مقدمة الألفية",
+            "alfiyya-intro",
+            1,
+            "<p>مقدمة في النحو والصرف.</p>",
+            "مقدمة في النحو والصرف وقراءة أول أبيات الألفية.",
+        ),
+    )
+    .await?;
+
     Ok(())
 }
 
@@ -305,7 +342,13 @@ async fn node(
     parent: Option<&ContentNode>,
     seed: &NodeSeed<'_>,
 ) -> laravel::Result<ContentNode> {
-    ContentNode::first_or_create(
+    let editor_id = User::query()
+        .filter(User::email.eq("editor@entityrev.test"))
+        .first_or_fail()
+        .await?
+        .id;
+
+    let node = ContentNode::first_or_create(
         ContentNode::entity_id.eq(entity_id) & ContentNode::slug.eq(seed.slug),
         create!(ContentNode::factory() {
             entity_type,
@@ -324,9 +367,22 @@ async fn node(
             folio_number: seed.folio_number,
             folio_side: seed.folio_side.map(str::to_owned),
             page_number: seed.page_number,
+            last_editor_id: Some(editor_id),
         }),
     )
-    .await
+    .await?;
+
+    if node.last_editor_id == Some(editor_id) {
+        return Ok(node);
+    }
+
+    let mut node = node;
+    update!(node {
+        last_editor_id: Some(editor_id)
+    })
+    .await?;
+
+    Ok(node)
 }
 
 async fn revision(node: &ContentNode) -> laravel::Result<()> {

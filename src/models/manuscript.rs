@@ -208,8 +208,58 @@ impl ManuscriptFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Manuscript> {
         let title = fake.sentence();
         let slug = fake.unique().slug();
+        let original_title = fake.sentence();
+        let code = format!("MS-{:04}-ZZ", fake.number(1..=9_999_u32));
+        let catalog_number = format!("{:03}/{:04}", fake.number(1..=999_u32), fake.number(1..=9_999_u32));
+        let parts = fake.number(1..=8_u32).to_string();
+        let copy_date = format!("{} هـ", fake.number(700..=1_400_u32));
+        let copy_hijri_year = fake.number(700..=1_400_i32);
+        let century = fake.number(2..=14_i32);
+        let script_type = fake.pick(&["نسخ", "كوفي", "ديواني", "رقعة", "ثلث"]).to_string();
+        let material_type = fake.pick(&["ورق", "رق", "كاغد"]).to_string();
+        let folios_count = fake.number(10..=300_i32);
+        let pages_count = fake.number(20..=600_i32);
+        let quires_count = fake.number(2..=30_i32);
+        let lines_per_page = fake.number(15..=31_i32);
+        let width_cm = fake.decimal(10..=30, 2);
+        let height_cm = fake.decimal(15..=45, 2);
+        let binding_type = fake.pick(&["جلد", "مجلد", "بدون"]).to_string();
+        let physical_condition = fake.pick(&["جيدة", "متوسطة", "رديئة"]).to_string();
+        let scribe = fake.name();
+        let repository = fake.city();
+        let shelf_mark = format!("{:02}/{}", fake.number(1..=99_u32), fake.word());
+        let collection_name = fake.sentence();
+        let country = fake.country();
+        let city = fake.city();
 
-        create!(Manuscript { title, slug })
+        create!(Manuscript {
+            title,
+            slug,
+            original_title: Some(original_title),
+            code: Some(code),
+            catalog_number: Some(catalog_number),
+            parts: Some(parts),
+            is_autograph: fake.boolean(15),
+            scribe: Some(scribe),
+            copy_date: Some(copy_date),
+            copy_hijri_year: Some(copy_hijri_year),
+            century: Some(century),
+            script_type: Some(script_type),
+            material_type: Some(material_type),
+            folios_count: Some(folios_count),
+            pages_count,
+            quires_count: Some(quires_count),
+            lines_per_page: Some(lines_per_page),
+            width_cm: Some(width_cm),
+            height_cm: Some(height_cm),
+            binding_type: Some(binding_type),
+            physical_condition: Some(physical_condition),
+            repository: Some(repository),
+            shelf_mark: Some(shelf_mark),
+            collection_name: Some(collection_name),
+            country: Some(country),
+            city: Some(city),
+        })
     }
 
     pub fn titled(self, title: &str) -> Self {
