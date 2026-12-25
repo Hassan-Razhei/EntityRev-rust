@@ -119,8 +119,7 @@ pub enum SeriableEntity {
 #[join_row(table = "seriables")]
 pub struct Seriable {
     pub entity: MorphKey<SeriableEntity>,
-    #[default]
-    pub position: i32,
+    pub position: Option<i32>,
 }
 
 /// The content entity types the `collectables` join table links to a collection.

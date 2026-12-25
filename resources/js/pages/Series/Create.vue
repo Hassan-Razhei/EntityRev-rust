@@ -40,6 +40,34 @@
                     </div>
 
                     <div class="space-y-2">
+                        <label for="parent_id" class="text-sm font-medium text-gray-300">السلسلة الأب</label>
+                        <select
+                            id="parent_id"
+                            v-model="form.parent_id"
+                            class="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white focus:border-transparent focus:ring-2 focus:ring-emerald-500/50 focus:outline-none"
+                        >
+                            <option value="">بدون سلسلة أب (جذر)</option>
+                            <option v-for="parent in parents" :key="parent.id" :value="parent.id">
+                                {{ parent.label }}
+                            </option>
+                        </select>
+                        <p v-if="form.errors.parent_id" class="text-xs text-red-400">{{ form.errors.parent_id }}</p>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label for="kind" class="text-sm font-medium text-gray-300">نوع السلسلة</label>
+                        <input
+                            id="kind"
+                            v-model="form.kind"
+                            type="text"
+                            maxlength="50"
+                            class="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-white placeholder-gray-500 focus:border-transparent focus:ring-2 focus:ring-emerald-500/50 focus:outline-none"
+                            placeholder="مثال: برنامج"
+                        />
+                        <p v-if="form.errors.kind" class="text-xs text-red-400">{{ form.errors.kind }}</p>
+                    </div>
+
+                    <div class="space-y-2">
                         <label for="order_column" class="text-sm font-medium text-gray-300">ترتيب العرض</label>
                         <input
                             id="order_column"
@@ -92,11 +120,16 @@ import { Link, useForm } from '@inertiajs/vue3';
 
 import AppLayout from '../../layouts/AppLayout.vue';
 
-defineProps<{ authors: { id: string; label: string }[] }>();
+defineProps<{
+    authors: { id: string; label: string }[];
+    parents: { id: string; label: string }[];
+}>();
 
 const form = useForm({
     title: '',
     author_id: '',
+    parent_id: '',
+    kind: '',
     order_column: 0 as string | number,
     description: '',
 });
@@ -106,6 +139,8 @@ const submit = () =>
         .transform((data) => ({
             ...data,
             author_id: data.author_id || null,
+            parent_id: data.parent_id || null,
+            kind: data.kind || null,
             order_column: Number(data.order_column || 0),
         }))
         .post('/series');

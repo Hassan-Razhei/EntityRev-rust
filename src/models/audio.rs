@@ -83,9 +83,16 @@ pub struct Audio {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     pub deleted_at: Option<Timestamp>,
+    pub base_audio_id: Option<Uuid>,
+    #[default]
+    pub keep_priority: i16,
+    pub file_last_modified_at: Option<Timestamp>,
+    pub folder: Option<String>,
 
     #[belongs_to]
     pub book: BelongsTo<Option<Book>>,
+    #[belongs_to]
+    pub base_audio: BelongsTo<Option<Audio>>,
     #[belongs_to]
     pub series: BelongsTo<Option<Series>>,
     #[morph_to_many(Authorable::authorable)]

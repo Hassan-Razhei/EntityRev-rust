@@ -59,11 +59,12 @@ import SeriesCreate from '../Create.vue';
 
 const AppLayoutStub = { name: 'AppLayout', props: ['title'], template: '<div><slot /></div>' };
 const authors = [{ id: 'author-1', label: 'ابن سينا' }];
+const parents = [{ id: 'parent-1', label: 'سلسلة أصلية' }];
 const wrappers: Array<{ unmount: () => void }> = [];
 
 const mountPage = () => {
     const wrapper = mount(SeriesCreate, {
-        props: { authors },
+        props: { authors, parents },
         global: { stubs: { AppLayout: AppLayoutStub } },
     });
     wrappers.push(wrapper);
@@ -84,6 +85,8 @@ describe('Series/Create form', () => {
         const wrapper = mountPage();
 
         await wrapper.find('#title').setValue('سلسلة التراث');
+        await wrapper.find('#parent_id').setValue('parent-1');
+        await wrapper.find('#kind').setValue('برنامج');
         await wrapper.find('#order_column').setValue('7');
         await wrapper.find('#description').setValue('وصف السلسلة');
         await wrapper.find('form').trigger('submit');
@@ -95,6 +98,8 @@ describe('Series/Create form', () => {
             expect.objectContaining({
                 title: 'سلسلة التراث',
                 author_id: null,
+                parent_id: 'parent-1',
+                kind: 'برنامج',
                 order_column: 7,
                 description: 'وصف السلسلة',
             }),
@@ -114,6 +119,8 @@ describe('Series/Create form', () => {
             expect.objectContaining({
                 title: 'سلسلة',
                 author_id: 'author-1',
+                parent_id: null,
+                kind: null,
                 order_column: 0,
             }),
         );

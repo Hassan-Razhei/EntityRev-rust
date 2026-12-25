@@ -80,6 +80,8 @@ async fn a_curator_can_create_an_audio(app: Application) -> laravel::Result<()> 
     let user = User::factory().with_role(UserRole::Cataloger).create().await?;
     let series = Series::factory().titled("Lessons").create().await?;
     let book = Book::factory().titled("Al-Shifa").create().await?;
+    let base_audio = Audio::factory().titled("Original Recording").create().await?;
+    let base_audio_id = base_audio.id.to_string();
 
     let response = app
         .post("/audios")
@@ -93,6 +95,8 @@ async fn a_curator_can_create_an_audio(app: Application) -> laravel::Result<()> 
             ("recording_date", "2024-05-01".to_owned()),
             ("series_id", series.id.to_string()),
             ("book_id", book.id.to_string()),
+            ("base_audio_id", base_audio_id),
+            ("keep_priority", "5".to_owned()),
             ("description", "A first lesson.".to_owned()),
         ])
         .await;
@@ -108,6 +112,8 @@ async fn a_curator_can_create_an_audio(app: Application) -> laravel::Result<()> 
     assert!(audio.recording_date.is_some());
     assert_eq!(audio.series_id, Some(series.id));
     assert_eq!(audio.book_id, Some(book.id));
+    assert_eq!(audio.base_audio_id, Some(base_audio.id));
+    assert_eq!(audio.keep_priority, 5);
 
     Ok(())
 }
@@ -141,10 +147,36 @@ async fn creating_an_audio_validates_its_fields(app: Application) -> laravel::Re
 
     app.post("/audios")
         .acting_as(&user)
-        .form([("title", ""), ("duration_ms", "-1")])
+        .form([
+            ("title", ""),
+            ("duration_ms", "-1"),
+            ("base_audio_id", "00000000-0000-0000-0000-000000000000"),
+            ("keep_priority", "-1"),
+        ])
         .await
         .assert_redirect()
-        .assert_invalid(&["title", "duration_ms"]);
+        .assert_invalid(&["title", "duration_ms", "base_audio_id", "keep_priority"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn audio_provenance_defaults_to_keep_priority_one_and_accepts_an_original_recording(
+    app: Application,
+) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    app.post("/audios")
+        .acting_as(&user)
+        .form([("title", "Plain Audio")])
+        .await
+        .assert_redirect();
+
+    let audio = Audio::first_where(Audio::title.eq("Plain Audio"))
+        .await?
+        .expect("the audio was stored");
+    assert_eq!(audio.keep_priority, 1);
+    assert_eq!(audio.base_audio_id, None);
 
     Ok(())
 }
@@ -201,7 +233,15 @@ async fn linking_a_missing_author_to_an_audio_is_rejected(app: Application) -> l
 #[laravel::test]
 async fn the_show_page_displays_an_audio(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let audio = Audio::factory().titled("Lesson One").create().await?;
+    let base_audio = Audio::factory().titled("Original Recording").create().await?;
+    let mut audio = Audio::factory().titled("Lesson One").create().await?;
+    update!(audio {
+        base_audio_id: Some(base_audio.id),
+        keep_priority: 7,
+        folder: Some("imports/audio/lesson".to_owned()),
+        file_last_modified_at: Some(laravel::now()),
+    })
+    .await?;
 
     app.get(format!("/audios/{}", audio.id))
         .acting_as(&user)
@@ -210,7 +250,10 @@ async fn the_show_page_displays_an_audio(app: Application) -> laravel::Result<()
         .assert_inertia()
         .component("Audios/Show")
         .equals("audio.title", "Lesson One")
-        .equals("audio.slug", audio.slug);
+        .equals("audio.slug", audio.slug)
+        .equals("audio.base_audio.title", "Original Recording")
+        .equals("audio.keep_priority", 7)
+        .equals("audio.folder", "imports/audio/lesson");
 
     Ok(())
 }
@@ -251,6 +294,7 @@ async fn the_show_page_exposes_audio_playback_fields(app: Application) -> larave
 async fn the_edit_form_is_filled_with_the_audio(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Cataloger).create().await?;
     let audio = Audio::factory().titled("Lesson One").create().await?;
+    Audio::factory().titled("Original Recording").create().await?;
 
     app.get(format!("/audios/{}/edit", audio.id))
         .acting_as(&user)
@@ -259,7 +303,9 @@ async fn the_edit_form_is_filled_with_the_audio(app: Application) -> laravel::Re
         .assert_inertia()
         .component("Audios/Edit")
         .equals("audio.title", "Lesson One")
-        .equals("statuses.0.value", "draft");
+        .equals("statuses.0.value", "draft")
+        .equals("base_audios.0.label", "Original Recording")
+        .missing("base_audios.1");
 
     Ok(())
 }
@@ -268,11 +314,19 @@ async fn the_edit_form_is_filled_with_the_audio(app: Application) -> laravel::Re
 async fn a_curator_can_update_an_audio(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Editor).create().await?;
     let audio = Audio::factory().titled("Old").create().await?;
+    let base_audio = Audio::factory().titled("Original Recording").create().await?;
+    let base_audio_id = base_audio.id.to_string();
     let original_slug = audio.slug.clone();
 
     app.patch(format!("/audios/{}", audio.id))
         .acting_as(&user)
-        .form([("title", "New"), ("status", "published"), ("is_featured", "1")])
+        .form([
+            ("title", "New"),
+            ("status", "published"),
+            ("is_featured", "1"),
+            ("base_audio_id", base_audio_id.as_str()),
+            ("keep_priority", "4"),
+        ])
         .await
         .assert_redirect_to(format!("/audios/{}", audio.id));
 
@@ -281,6 +335,16 @@ async fn a_curator_can_update_an_audio(app: Application) -> laravel::Result<()> 
     assert_eq!(updated.status, MediaStatus::Published);
     assert!(updated.is_featured);
     assert_eq!(updated.slug, original_slug);
+    assert_eq!(updated.base_audio_id, Some(base_audio.id));
+    assert_eq!(updated.keep_priority, 4);
+
+    let own_id = audio.id.to_string();
+    app.patch(format!("/audios/{}", audio.id))
+        .acting_as(&user)
+        .form([("title", "New"), ("base_audio_id", own_id.as_str())])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["base_audio_id"]);
 
     Ok(())
 }

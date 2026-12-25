@@ -249,6 +249,45 @@
                             @update:busy="thumbnailUploading = $event"
                         />
 
+                        <div class="space-y-2">
+                            <label for="base_video_id" class="text-sm font-medium text-gray-300">التسجيل الأصلي المعتمد</label>
+                            <select id="base_video_id" v-model="form.base_video_id" class="input">
+                                <option value="">بدون تسجيل أصلي</option>
+                                <option v-for="entry in base_videos" :key="entry.id" :value="entry.id">
+                                    {{ entry.label }}
+                                </option>
+                            </select>
+                            <p v-if="form.errors.base_video_id" class="text-xs text-red-400">
+                                {{ form.errors.base_video_id }}
+                            </p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="keep_priority" class="text-sm font-medium text-gray-300">أولوية البقاء</label>
+                            <input
+                                id="keep_priority"
+                                v-model="form.keep_priority"
+                                type="number"
+                                min="0"
+                                max="32767"
+                                class="input"
+                            />
+                            <p v-if="form.errors.keep_priority" class="text-xs text-red-400">
+                                {{ form.errors.keep_priority }}
+                            </p>
+                        </div>
+
+                        <FileUploadField
+                            id="animated_preview_path"
+                            v-model="form.animated_preview_path"
+                            label="المعاينة المتحركة"
+                            upload-label="رفع المعاينة المتحركة"
+                            endpoint="/uploads/thumbnails"
+                            v-bind="IMAGE_UPLOAD_RULES"
+                            :error="form.errors.animated_preview_path"
+                            @update:busy="previewUploading = $event"
+                        />
+
                         <div class="space-y-2 sm:col-span-2">
                             <label for="stream_url" class="text-sm font-medium text-gray-300">رابط البث الخارجي</label>
                             <input id="stream_url" v-model="form.stream_url" type="text" dir="ltr" class="input" />
@@ -317,7 +356,9 @@
                     </Link>
                     <button
                         type="submit"
-                        :disabled="form.processing || fileUploading || coverUploading || thumbnailUploading"
+                        :disabled="
+                            form.processing || fileUploading || coverUploading || thumbnailUploading || previewUploading
+                        "
                         class="rounded-xl bg-emerald-600 px-8 py-3 text-xs font-black text-white shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-500 active:scale-95 disabled:cursor-not-allowed disabled:opacity-70"
                     >
                         {{ form.processing ? 'جاري الحفظ...' : 'تحديث المرئية' }}
@@ -364,6 +405,11 @@ interface Video {
     content_type: string;
     speaker: string | null;
     series_id: string | null;
+    base_video_id: string | null;
+    keep_priority: number;
+    animated_preview_path: string | null;
+    file_last_modified_at?: string | null;
+    folder?: string | null;
     season_number: number | null;
     episode_number: number | null;
     event_name: string | null;
@@ -403,6 +449,7 @@ const props = defineProps<{
     books: SelectOption[];
     series: SelectOption[];
     audios: SelectOption[];
+    base_videos: SelectOption[];
 }>();
 
 const form = useForm({
@@ -414,6 +461,9 @@ const form = useForm({
     content_type: props.video.content_type,
     speaker: props.video.speaker ?? '',
     series_id: props.video.series_id ?? '',
+    base_video_id: props.video.base_video_id ?? '',
+    keep_priority: (props.video.keep_priority ?? 1) as string | number,
+    animated_preview_path: props.video.animated_preview_path ?? '',
     season_number: (props.video.season_number ?? '') as string | number,
     episode_number: (props.video.episode_number ?? '') as string | number,
     event_name: props.video.event_name ?? '',
@@ -449,6 +499,7 @@ const toNumber = (value: string | number) => (value === '' ? null : Number(value
 const fileUploading = ref(false);
 const coverUploading = ref(false);
 const thumbnailUploading = ref(false);
+const previewUploading = ref(false);
 
 const submit = () =>
     form
@@ -462,6 +513,9 @@ const submit = () =>
             height_pixels: toNumber(data.height_pixels),
             bitrate: toNumber(data.bitrate),
             series_id: data.series_id || null,
+            base_video_id: data.base_video_id || null,
+            keep_priority: data.keep_priority === '' ? 1 : Number(data.keep_priority),
+            animated_preview_path: data.animated_preview_path || null,
             audio_id: data.audio_id || null,
             book_id: data.book_id || null,
         }))

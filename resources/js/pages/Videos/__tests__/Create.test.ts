@@ -39,7 +39,7 @@ const options = {
     statuses: [{ value: 'draft', label: 'مسودة' }], transcription_statuses: [{ value: 'not_started', label: 'لم يبدأ' }],
     authors: [{ id: 'author-1', label: 'ابن سينا' }], categories: [{ id: 'category-1', label: 'فلسفة' }],
     books: [{ id: 'book-1', label: 'كتاب الشفاء' }], series: [{ id: 'series-1', label: 'سلسلة' }],
-    audios: [{ id: 'audio-1', label: 'تسجيل' }],
+    audios: [{ id: 'audio-1', label: 'تسجيل' }], base_videos: [{ id: 'video-1', label: 'الفيديو الأصلي' }],
 };
 const wrappers: Array<{ unmount: () => void }> = [];
 const mountPage = () => { const w = mount(VideosCreate, { props: options, global: { stubs: { AppLayout: AppLayoutStub } } }); wrappers.push(w); return w; };
@@ -52,6 +52,9 @@ describe('Videos/Create form', () => {
         await wrapper.find('#episode_number').setValue('');
         await wrapper.find('#duration_ms').setValue('90000');
         await wrapper.find('#series_id').setValue('series-1');
+        await wrapper.find('#base_video_id').setValue('video-1');
+        await wrapper.find('#keep_priority').setValue('10');
+        await wrapper.find('#animated_preview_path').setValue('previews/lecture.gif');
         await wrapper.find('#audio_id').setValue('');
         await wrapper.find('#book_id').setValue('book-1');
         await wrapper.find('#author_ids').setValue(['author-1']);
@@ -59,7 +62,9 @@ describe('Videos/Create form', () => {
         await wrapper.find('form').trigger('submit');
         expect(mocks.post).toHaveBeenCalledWith('/videos', expect.objectContaining({
             title: 'المحاضرة الأولى', season_number: 2, episode_number: null, duration_ms: 90000,
-            series_id: 'series-1', audio_id: null, book_id: 'book-1', author_ids: ['author-1'], category_ids: ['category-1'],
+            series_id: 'series-1', base_video_id: 'video-1', keep_priority: 10,
+            animated_preview_path: 'previews/lecture.gif', audio_id: null, book_id: 'book-1',
+            author_ids: ['author-1'], category_ids: ['category-1'],
         }));
     });
     it('uploads a video file and sends its stored path', async () => {

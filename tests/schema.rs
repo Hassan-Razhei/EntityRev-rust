@@ -100,6 +100,100 @@ async fn the_category_path_index_is_a_gist_index(_app: Application) -> laravel::
 }
 
 #[laravel::test]
+async fn media_hierarchy_schema_supports_series_tree_and_nullable_positions(_app: Application) -> laravel::Result<()> {
+    assert_column("series", "parent_id", "uuid", "YES").await?;
+    assert_column("series", "kind", "character varying", "YES").await?;
+    let kind_length = db::query!(
+        "SELECT COUNT(*) FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'series' AND column_name = 'kind'
+           AND character_maximum_length = 50"
+    )
+    .scalar::<i64>()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(kind_length, 1, "expected series.kind to be limited to 50 characters");
+    assert_constraint("series", "series_no_self_parent", &["CHECK", "parent_id", "<>"]).await?;
+    assert_constraint(
+        "series",
+        "series_parent_id_foreign",
+        &["FOREIGN KEY (parent_id)", "REFERENCES series(id)", "ON DELETE CASCADE"],
+    )
+    .await?;
+    assert_index_definition("idx_series_parent", "USING btree (parent_id)").await?;
+
+    assert_column("seriables", "position", "integer", "YES").await?;
+    let position_default = db::query!(
+        "SELECT COUNT(*) FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'seriables' AND column_name = 'position'
+           AND column_default IS NULL"
+    )
+    .scalar::<i64>()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(
+        position_default, 1,
+        "expected nullable seriables.position without default"
+    );
+
+    for (table, base_column, folder_table) in [
+        ("audios", "base_audio_id", "audios"),
+        ("videos", "base_video_id", "videos"),
+    ] {
+        assert_column(table, base_column, "uuid", "YES").await?;
+        assert_column(table, "keep_priority", "smallint", "NO").await?;
+        assert_column_default(table, "keep_priority", "1").await?;
+        assert_column(table, "file_last_modified_at", "timestamp with time zone", "YES").await?;
+        assert_column(table, "folder", "character varying", "YES").await?;
+        let folder_length = db::query!(
+            "SELECT COUNT(*) FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = {table} AND column_name = 'folder'
+               AND character_maximum_length = 1000"
+        )
+        .scalar::<i64>()
+        .await?
+        .unwrap_or_default();
+        assert_eq!(
+            folder_length, 1,
+            "expected {table}.folder to be limited to 1000 characters"
+        );
+
+        let fk_name = format!("{table}_{base_column}_fkey");
+        let expected_reference = format!("REFERENCES {folder_table}(id)");
+        let expected_column = format!("FOREIGN KEY ({base_column})");
+        assert_constraint(
+            table,
+            &fk_name,
+            &[
+                "ON DELETE SET NULL",
+                expected_reference.as_str(),
+                expected_column.as_str(),
+            ],
+        )
+        .await?;
+        let base_index = format!("idx_{table}_{base_column}");
+        let keep_index = format!("idx_{table}_keep_priority");
+        assert_index_definition(&base_index, &format!("USING btree ({base_column})")).await?;
+        assert_index_definition(&keep_index, "USING btree (keep_priority)").await?;
+    }
+
+    assert_column("videos", "animated_preview_path", "character varying", "YES").await?;
+    let preview_length = db::query!(
+        "SELECT COUNT(*) FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'videos' AND column_name = 'animated_preview_path'
+           AND character_maximum_length = 1000"
+    )
+    .scalar::<i64>()
+    .await?
+    .unwrap_or_default();
+    assert_eq!(
+        preview_length, 1,
+        "expected videos.animated_preview_path to be limited to 1000 characters"
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_categorizables_pivot_stays_unique(_app: Application) -> laravel::Result<()> {
     let definition = db::query!(
         "SELECT indexdef FROM pg_indexes
@@ -125,6 +219,62 @@ async fn assert_index_definition(name: &str, expected: &str) -> laravel::Result<
         definition.contains(expected),
         "expected index `{name}` to be defined with `{expected}`, found: {definition}"
     );
+
+    Ok(())
+}
+
+async fn assert_column(table: &str, column: &str, data_type: &str, is_nullable: &str) -> laravel::Result<()> {
+    let found = db::query!(
+        "SELECT COUNT(*) FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = {table} AND column_name = {column}
+           AND data_type = {data_type} AND is_nullable = {is_nullable}"
+    )
+    .scalar::<i64>()
+    .await?
+    .unwrap_or_default();
+
+    assert_eq!(
+        found, 1,
+        "expected {table}.{column} to be {data_type} (nullable={is_nullable})"
+    );
+
+    Ok(())
+}
+
+async fn assert_column_default(table: &str, column: &str, expected: &str) -> laravel::Result<()> {
+    let definition = db::query!(
+        "SELECT column_default FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = {table} AND column_name = {column}"
+    )
+    .scalar::<String>()
+    .await?;
+
+    let definition = definition.unwrap_or_else(|| panic!("expected a default for {table}.{column}"));
+    assert!(
+        definition.contains(expected),
+        "expected {table}.{column} default to contain `{expected}`, found: {definition}"
+    );
+
+    Ok(())
+}
+
+async fn assert_constraint(table: &str, name: &str, expected: &[&str]) -> laravel::Result<()> {
+    let definition = db::query!(
+        "SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c
+         JOIN pg_class t ON t.oid = c.conrelid
+         JOIN pg_namespace n ON n.oid = t.relnamespace
+         WHERE n.nspname = 'public' AND t.relname = {table} AND c.conname = {name}"
+    )
+    .scalar::<String>()
+    .await?;
+
+    let definition = definition.unwrap_or_else(|| panic!("expected constraint `{name}` on `{table}`"));
+    for expected in expected {
+        assert!(
+            definition.contains(expected),
+            "expected constraint `{name}` to contain `{expected}`, found: {definition}"
+        );
+    }
 
     Ok(())
 }

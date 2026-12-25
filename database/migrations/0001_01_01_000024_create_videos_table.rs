@@ -67,6 +67,11 @@ CREATE TABLE public.videos (
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at timestamp(6) with time zone,
+    base_video_id uuid,
+    keep_priority smallint DEFAULT 1 NOT NULL,
+    file_last_modified_at timestamp(6) with time zone,
+    folder character varying(1000),
+    animated_preview_path character varying(1000),
     CONSTRAINT chk_videos_status CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'transcribed'::character varying, 'verified'::character varying, 'revised'::character varying, 'curriculum'::character varying, 'published'::character varying])::text[]))),
     CONSTRAINT chk_videos_transcription CHECK (((transcription_status)::text = ANY ((ARRAY['not_started'::character varying, 'in_progress'::character varying, 'reviewed'::character varying, 'final'::character varying])::text[])))
 );
@@ -105,7 +110,14 @@ ALTER TABLE ONLY public.videos
 ALTER TABLE ONLY public.videos
     ADD CONSTRAINT videos_transcriber_id_foreign FOREIGN KEY (transcriber_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
+ALTER TABLE ONLY public.videos
+    ADD CONSTRAINT videos_base_video_id_fkey FOREIGN KEY (base_video_id) REFERENCES public.videos(id) ON DELETE SET NULL;
+
 CREATE INDEX idx_videos_audio_status ON public.videos USING btree (audio_id, status);
+
+CREATE INDEX idx_videos_base_video_id ON public.videos USING btree (base_video_id);
+
+CREATE INDEX idx_videos_keep_priority ON public.videos USING btree (keep_priority);
 
 CREATE INDEX idx_videos_book_status ON public.videos USING btree (book_id, status);
 
@@ -228,6 +240,16 @@ COMMENT ON COLUMN public.videos.created_at IS 'تاريخ الإنشاء';
 COMMENT ON COLUMN public.videos.updated_at IS 'تاريخ التحديث';
 
 COMMENT ON COLUMN public.videos.deleted_at IS 'ختم الحذف';
+
+COMMENT ON COLUMN public.videos.base_video_id IS 'التسجيل الأصل المعتمد';
+
+COMMENT ON COLUMN public.videos.keep_priority IS 'أولوية البقاء والاعتماد عند تكرار التسجيل';
+
+COMMENT ON COLUMN public.videos.file_last_modified_at IS 'تاريخ آخر تعديل لملف الميديا في نظام الملفات الأصلي';
+
+COMMENT ON COLUMN public.videos.folder IS 'مسار المجلد الحاضن في المصدر';
+
+COMMENT ON COLUMN public.videos.animated_preview_path IS 'المعاينة المتحركة';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

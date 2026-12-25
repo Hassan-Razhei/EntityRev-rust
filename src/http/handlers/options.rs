@@ -110,6 +110,22 @@ pub async fn audio_options() -> laravel::Result<Vec<SelectOption>> {
         .collect())
 }
 
+pub async fn video_options() -> laravel::Result<Vec<SelectOption>> {
+    let videos = Video::query()
+        .filter(Video::is_visible())
+        .order_by(Video::title)
+        .get()
+        .await?;
+
+    Ok(videos
+        .into_iter()
+        .map(|video| SelectOption {
+            id: video.id,
+            label: video.title,
+        })
+        .collect())
+}
+
 /// A selectable polymorphic target for a comment or note.
 #[derive(Serialize)]
 pub struct EntityOption {

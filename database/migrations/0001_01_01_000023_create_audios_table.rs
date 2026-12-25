@@ -59,6 +59,10 @@ CREATE TABLE public.audios (
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at timestamp(6) with time zone,
+    base_audio_id uuid,
+    keep_priority smallint DEFAULT 1 NOT NULL,
+    file_last_modified_at timestamp(6) with time zone,
+    folder character varying(1000),
     CONSTRAINT chk_audios_status CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'transcribed'::character varying, 'verified'::character varying, 'revised'::character varying, 'curriculum'::character varying, 'published'::character varying])::text[]))),
     CONSTRAINT chk_audios_transcription CHECK (((transcription_status)::text = ANY ((ARRAY['not_started'::character varying, 'in_progress'::character varying, 'reviewed'::character varying, 'final'::character varying])::text[])))
 );
@@ -94,7 +98,14 @@ ALTER TABLE ONLY public.audios
 ALTER TABLE ONLY public.audios
     ADD CONSTRAINT audios_transcriber_id_foreign FOREIGN KEY (transcriber_id) REFERENCES public.users(id) ON DELETE SET NULL;
 
+ALTER TABLE ONLY public.audios
+    ADD CONSTRAINT audios_base_audio_id_fkey FOREIGN KEY (base_audio_id) REFERENCES public.audios(id) ON DELETE SET NULL;
+
+CREATE INDEX idx_audios_base_audio_id ON public.audios USING btree (base_audio_id);
+
 CREATE INDEX idx_audios_book_status ON public.audios USING btree (book_id, status);
+
+CREATE INDEX idx_audios_keep_priority ON public.audios USING btree (keep_priority);
 
 CREATE INDEX idx_audios_canonical_urn ON public.audios USING btree (canonical_urn);
 
@@ -201,6 +212,14 @@ COMMENT ON COLUMN public.audios.created_at IS 'تاريخ الإنشاء';
 COMMENT ON COLUMN public.audios.updated_at IS 'تاريخ التحديث';
 
 COMMENT ON COLUMN public.audios.deleted_at IS 'ختم الحذف';
+
+COMMENT ON COLUMN public.audios.base_audio_id IS 'التسجيل الأصل المعتمد';
+
+COMMENT ON COLUMN public.audios.keep_priority IS 'أولوية البقاء والاعتماد عند تكرار التسجيل';
+
+COMMENT ON COLUMN public.audios.file_last_modified_at IS 'تاريخ آخر تعديل لملف الميديا في نظام الملفات الأصلي';
+
+COMMENT ON COLUMN public.audios.folder IS 'مسار المجلد الحاضن في المصدر';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

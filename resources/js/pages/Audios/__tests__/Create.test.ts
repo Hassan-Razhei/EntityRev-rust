@@ -68,6 +68,7 @@ const options = {
     ],
     books: [{ id: 'book-1', label: 'كتاب الشفاء' }],
     series: [{ id: 'series-1', label: 'سلسلة التراث' }],
+    base_audios: [{ id: 'audio-1', label: 'التسجيل الأصلي' }],
 };
 const wrappers: Array<{ unmount: () => void }> = [];
 
@@ -95,6 +96,8 @@ describe('Audios/Create form', () => {
 
         await wrapper.find('#title').setValue('الدرس الأول');
         await wrapper.find('#series_id').setValue('series-1');
+        await wrapper.find('#base_audio_id').setValue('audio-1');
+        await wrapper.find('#keep_priority').setValue('9');
         await wrapper.find('#episode_number').setValue('4');
         await wrapper.find('#recording_hijri_year').setValue('');
         await wrapper.find('#duration_ms').setValue('65000');
@@ -115,6 +118,8 @@ describe('Audios/Create form', () => {
             expect.objectContaining({
                 title: 'الدرس الأول',
                 series_id: 'series-1',
+                base_audio_id: 'audio-1',
+                keep_priority: 9,
                 episode_number: 4,
                 recording_hijri_year: null,
                 duration_ms: 65000,
@@ -142,6 +147,8 @@ describe('Audios/Create form', () => {
             expect.objectContaining({
                 title: 'تسجيل',
                 series_id: null,
+                base_audio_id: null,
+                keep_priority: 1,
                 book_id: 'book-1',
                 episode_number: null,
                 recording_hijri_year: null,

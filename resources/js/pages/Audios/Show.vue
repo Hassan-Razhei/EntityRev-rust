@@ -167,6 +167,33 @@
                                 {{ audio.file_path ?? '—' }}
                             </dd>
                         </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <dt class="text-gray-500">التسجيل الأصلي</dt>
+                            <dd class="max-w-[60%] truncate font-bold text-white">
+                                <Link
+                                    v-if="audio.base_audio"
+                                    :href="`/audios/${audio.base_audio.id}`"
+                                    class="text-emerald-400 transition hover:text-emerald-300"
+                                >
+                                    {{ audio.base_audio.title }}
+                                </Link>
+                                <span v-else>—</span>
+                            </dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <dt class="text-gray-500">أولوية البقاء</dt>
+                            <dd class="font-bold text-white" dir="ltr">{{ audio.keep_priority ?? 1 }}</dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <dt class="text-gray-500">المجلد المصدر</dt>
+                            <dd class="max-w-[60%] truncate font-bold text-white" dir="ltr">
+                                {{ audio.folder ?? '—' }}
+                            </dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <dt class="text-gray-500">آخر تعديل للملف</dt>
+                            <dd class="font-bold text-white" dir="ltr">{{ audio.file_last_modified_at ?? '—' }}</dd>
+                        </div>
                     </dl>
                 </div>
 
@@ -257,6 +284,10 @@ interface Audio {
     categories: { id: string; name: string }[];
     book: { id: string; title: string } | null;
     series: { id: string; title: string } | null;
+    base_audio: { id: string; title: string } | null;
+    keep_priority?: number;
+    folder?: string | null;
+    file_last_modified_at?: string | null;
 }
 
 const props = defineProps<{ audio: Audio }>();

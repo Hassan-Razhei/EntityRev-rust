@@ -80,7 +80,9 @@ describe('AttachEntityModal', () => {
             { value: 'book-1', text: 'كتاب البداية' },
             { value: 'book-2', text: 'كتاب الشفاء' },
         ]);
-        expect(wrapper.find('#attach-entity-position').exists()).toBe(true);
+        const positionInput = wrapper.find('#attach-entity-position');
+        expect(positionInput.exists()).toBe(true);
+        expect(positionInput.attributes('placeholder')).toBe('غير محسوم — اتركه فارغاً');
 
         await wrapper.find('input[name="attach-entity-type"][value="manuscript"]').setValue(true);
         const manuscriptOptions = wrapper

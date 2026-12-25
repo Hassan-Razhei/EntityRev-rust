@@ -4,11 +4,11 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::civil::Date;
-use laravel::validation::{Sometimes, Valid};
+use laravel::validation::{Sometimes, Valid, invalid};
 use serde::Serialize;
 
 use crate::http::handlers::options::{
-    audio_options, author_options, book_options, category_options, series_options, status_options,
+    audio_options, author_options, book_options, category_options, series_options, status_options, video_options,
 };
 use crate::models::{Audio, Author, Book, Category, MediaStatus, Series, TranscriptionStatus, User, UserPolicy, Video};
 
@@ -64,6 +64,7 @@ pub async fn create(user: Authenticated<User>) -> laravel::Result<Page> {
             books => book_options().await?,
             series => series_options().await?,
             audios => audio_options().await?,
+            base_videos => video_options().await?,
         },
     ))
 }
@@ -130,6 +131,13 @@ pub struct NewVideo {
     pub cover_path: Option<String>,
     #[validate(max_length(1000))]
     pub thumbnail_path: Option<String>,
+    #[validate(exists(Video::id))]
+    pub base_video_id: Option<Uuid>,
+    #[serde(default = "default_keep_priority")]
+    #[validate(min_value(0), max_value(32767))]
+    pub keep_priority: i16,
+    #[validate(max_length(1000))]
+    pub animated_preview_path: Option<String>,
     #[serde(default)]
     pub transcription_status: TranscriptionStatus,
     #[validate(exists(Audio::id))]
@@ -174,6 +182,7 @@ pub async fn show(user: Authenticated<User>, mut video: Video) -> laravel::Resul
     video
         .load((
             Video::book.query(|book| book.filter(Book::is_visible())),
+            Video::base_video.query(|base| base.filter(Video::is_visible())),
             Video::series.query(|series| series.filter(Series::is_visible())),
             Video::audio.query(|audio| audio.filter(Audio::is_visible())),
         ))
@@ -186,6 +195,11 @@ pub async fn edit(user: Authenticated<User>, mut video: Video) -> laravel::Resul
     user.authorize(UserPolicy::curate_metadata, ()).await?;
     ensure_visible(&video)?;
     video.load((Video::authors, Video::categories)).await?;
+    let base_videos: Vec<_> = video_options()
+        .await?
+        .into_iter()
+        .filter(|option| option.id != video.id)
+        .collect();
 
     Ok(inertia::render(
         "Videos/Edit",
@@ -198,6 +212,7 @@ pub async fn edit(user: Authenticated<User>, mut video: Video) -> laravel::Resul
             books => book_options().await?,
             series => series_options().await?,
             audios => audio_options().await?,
+            base_videos,
         },
     ))
 }
@@ -259,6 +274,12 @@ pub struct UpdateVideo {
     pub cover_path: Sometimes<Option<String>>,
     #[validate(max_length(1000))]
     pub thumbnail_path: Sometimes<Option<String>>,
+    #[validate(exists(Video::id))]
+    pub base_video_id: Sometimes<Option<Uuid>>,
+    #[validate(min_value(0), max_value(32767))]
+    pub keep_priority: Sometimes<i16>,
+    #[validate(max_length(1000))]
+    pub animated_preview_path: Sometimes<Option<String>>,
     pub transcription_status: Sometimes<TranscriptionStatus>,
     #[validate(exists(Audio::id))]
     pub audio_id: Sometimes<Option<Uuid>>,
@@ -277,6 +298,12 @@ pub struct UpdateVideo {
 
 pub async fn update(mut video: Video, Valid(input): Valid<UpdateVideo>) -> laravel::Result<Redirect> {
     ensure_visible(&video)?;
+
+    if let Some(Some(base_video_id)) = input.base_video_id.present()
+        && *base_video_id == video.id
+    {
+        invalid!(base_video_id => "لا يمكن أن يكون التسجيل الأصلي هو نفسه.");
+    }
 
     update!(video { ..&input }).await?;
 
@@ -316,4 +343,8 @@ fn lecture() -> String {
 
 fn mp4() -> String {
     "mp4".to_owned()
+}
+
+fn default_keep_priority() -> i16 {
+    1
 }

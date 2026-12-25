@@ -29,7 +29,7 @@ pub async fn store(mut series: Series, Valid(input): Valid<AttachEntity>) -> lar
     super::ensure_visible(&series)?;
 
     let entity_id = input.entity_id;
-    let position = input.position.unwrap_or(series.items_count + 1);
+    let position = input.position;
 
     let attached = match input.entity_type.as_str() {
         "book" => {

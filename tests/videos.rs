@@ -79,6 +79,8 @@ async fn only_curators_can_open_the_video_create_form(app: Application) -> larav
 async fn a_curator_can_create_a_video(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Cataloger).create().await?;
     let audio = Audio::factory().titled("Lesson One").create().await?;
+    let base_video = Video::factory().titled("Original Lecture").create().await?;
+    let base_video_id = base_video.id.to_string();
 
     let response = app
         .post("/videos")
@@ -92,6 +94,9 @@ async fn a_curator_can_create_a_video(app: Application) -> laravel::Result<()> {
             ("resolution", "1080p".to_owned()),
             ("recording_date", "2024-05-01".to_owned()),
             ("audio_id", audio.id.to_string()),
+            ("base_video_id", base_video_id),
+            ("keep_priority", "6".to_owned()),
+            ("animated_preview_path", "previews/lecture.gif".to_owned()),
             ("description", "A first lecture.".to_owned()),
         ])
         .await;
@@ -107,6 +112,9 @@ async fn a_curator_can_create_a_video(app: Application) -> laravel::Result<()> {
     assert_eq!(video.resolution.as_deref(), Some("1080p"));
     assert!(video.recording_date.is_some());
     assert_eq!(video.audio_id, Some(audio.id));
+    assert_eq!(video.base_video_id, Some(base_video.id));
+    assert_eq!(video.keep_priority, 6);
+    assert_eq!(video.animated_preview_path.as_deref(), Some("previews/lecture.gif"));
 
     Ok(())
 }
@@ -137,13 +145,48 @@ async fn a_repeated_video_title_gets_a_unique_slug(app: Application) -> laravel:
 #[laravel::test]
 async fn creating_a_video_validates_its_fields(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let long_preview = "p".repeat(1001);
 
     app.post("/videos")
         .acting_as(&user)
-        .form([("title", ""), ("duration_ms", "-1")])
+        .form([
+            ("title", ""),
+            ("duration_ms", "-1"),
+            ("base_video_id", "00000000-0000-0000-0000-000000000000"),
+            ("keep_priority", "-1"),
+            ("animated_preview_path", long_preview.as_str()),
+        ])
         .await
         .assert_redirect()
-        .assert_invalid(&["title", "duration_ms"]);
+        .assert_invalid(&[
+            "title",
+            "duration_ms",
+            "base_video_id",
+            "keep_priority",
+            "animated_preview_path",
+        ]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn video_provenance_defaults_to_keep_priority_one_without_an_original_recording(
+    app: Application,
+) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    app.post("/videos")
+        .acting_as(&user)
+        .form([("title", "Plain Video")])
+        .await
+        .assert_redirect();
+
+    let video = Video::first_where(Video::title.eq("Plain Video"))
+        .await?
+        .expect("the video was stored");
+    assert_eq!(video.keep_priority, 1);
+    assert_eq!(video.base_video_id, None);
+    assert_eq!(video.animated_preview_path, None);
 
     Ok(())
 }
@@ -200,7 +243,16 @@ async fn linking_a_missing_author_to_a_video_is_rejected(app: Application) -> la
 #[laravel::test]
 async fn the_show_page_displays_a_video(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let video = Video::factory().titled("Lecture One").create().await?;
+    let base_video = Video::factory().titled("Original Lecture").create().await?;
+    let mut video = Video::factory().titled("Lecture One").create().await?;
+    update!(video {
+        base_video_id: Some(base_video.id),
+        keep_priority: 8,
+        folder: Some("imports/videos/lecture".to_owned()),
+        file_last_modified_at: Some(laravel::now()),
+        animated_preview_path: Some("previews/lecture.gif".to_owned()),
+    })
+    .await?;
 
     app.get(format!("/videos/{}", video.id))
         .acting_as(&user)
@@ -209,7 +261,11 @@ async fn the_show_page_displays_a_video(app: Application) -> laravel::Result<()>
         .assert_inertia()
         .component("Videos/Show")
         .equals("video.title", "Lecture One")
-        .equals("video.slug", video.slug);
+        .equals("video.slug", video.slug)
+        .equals("video.base_video.title", "Original Lecture")
+        .equals("video.keep_priority", 8)
+        .equals("video.folder", "imports/videos/lecture")
+        .equals("video.animated_preview_path", "previews/lecture.gif");
 
     Ok(())
 }
@@ -250,6 +306,7 @@ async fn the_show_page_exposes_video_playback_fields(app: Application) -> larave
 async fn the_edit_form_is_filled_with_the_video(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Cataloger).create().await?;
     let video = Video::factory().titled("Lecture One").create().await?;
+    Video::factory().titled("Original Lecture").create().await?;
 
     app.get(format!("/videos/{}/edit", video.id))
         .acting_as(&user)
@@ -258,7 +315,9 @@ async fn the_edit_form_is_filled_with_the_video(app: Application) -> laravel::Re
         .assert_inertia()
         .component("Videos/Edit")
         .equals("video.title", "Lecture One")
-        .equals("statuses.0.value", "draft");
+        .equals("statuses.0.value", "draft")
+        .equals("base_videos.0.label", "Original Lecture")
+        .missing("base_videos.1");
 
     Ok(())
 }
@@ -267,11 +326,20 @@ async fn the_edit_form_is_filled_with_the_video(app: Application) -> laravel::Re
 async fn a_curator_can_update_a_video(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Editor).create().await?;
     let video = Video::factory().titled("Old").create().await?;
+    let base_video = Video::factory().titled("Original Lecture").create().await?;
+    let base_video_id = base_video.id.to_string();
     let original_slug = video.slug.clone();
 
     app.patch(format!("/videos/{}", video.id))
         .acting_as(&user)
-        .form([("title", "New"), ("status", "published"), ("is_featured", "1")])
+        .form([
+            ("title", "New"),
+            ("status", "published"),
+            ("is_featured", "1"),
+            ("base_video_id", base_video_id.as_str()),
+            ("keep_priority", "3"),
+            ("animated_preview_path", "previews/new.gif"),
+        ])
         .await
         .assert_redirect_to(format!("/videos/{}", video.id));
 
@@ -280,6 +348,17 @@ async fn a_curator_can_update_a_video(app: Application) -> laravel::Result<()> {
     assert_eq!(updated.status, MediaStatus::Published);
     assert!(updated.is_featured);
     assert_eq!(updated.slug, original_slug);
+    assert_eq!(updated.base_video_id, Some(base_video.id));
+    assert_eq!(updated.keep_priority, 3);
+    assert_eq!(updated.animated_preview_path.as_deref(), Some("previews/new.gif"));
+
+    let own_id = video.id.to_string();
+    app.patch(format!("/videos/{}", video.id))
+        .acting_as(&user)
+        .form([("title", "New"), ("base_video_id", own_id.as_str())])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["base_video_id"]);
 
     Ok(())
 }

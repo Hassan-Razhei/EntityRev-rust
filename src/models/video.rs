@@ -93,9 +93,17 @@ pub struct Video {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     pub deleted_at: Option<Timestamp>,
+    pub base_video_id: Option<Uuid>,
+    #[default]
+    pub keep_priority: i16,
+    pub file_last_modified_at: Option<Timestamp>,
+    pub folder: Option<String>,
+    pub animated_preview_path: Option<String>,
 
     #[belongs_to]
     pub audio: BelongsTo<Option<Audio>>,
+    #[belongs_to]
+    pub base_video: BelongsTo<Option<Video>>,
     #[belongs_to]
     pub book: BelongsTo<Option<Book>>,
     #[belongs_to]

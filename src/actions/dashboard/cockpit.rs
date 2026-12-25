@@ -1695,6 +1695,10 @@ const AUDIO_COLUMNS: &[&str] = &[
     "created_at",
     "updated_at",
     "deleted_at",
+    "base_audio_id",
+    "keep_priority",
+    "file_last_modified_at",
+    "folder",
 ];
 
 const VIDEO_COLUMNS: &[&str] = &[
@@ -1756,6 +1760,11 @@ const VIDEO_COLUMNS: &[&str] = &[
     "created_at",
     "updated_at",
     "deleted_at",
+    "base_video_id",
+    "keep_priority",
+    "file_last_modified_at",
+    "folder",
+    "animated_preview_path",
 ];
 
 const AUTHOR_COLUMNS: &[&str] = &[
@@ -1859,6 +1868,8 @@ const SERIES_COLUMNS: &[&str] = &[
     "created_at",
     "updated_at",
     "deleted_at",
+    "parent_id",
+    "kind",
 ];
 
 const TOPIC_COLUMNS: &[&str] = &[

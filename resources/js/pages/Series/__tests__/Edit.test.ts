@@ -33,11 +33,26 @@ vi.mock('@inertiajs/vue3', async () => {
 import SeriesEdit from '../Edit.vue';
 
 const AppLayoutStub = { name: 'AppLayout', props: ['title'], template: '<div><slot /></div>' };
-const series = { id: 'series-1', title: 'سلسلة التراث', author_id: 'author-1', order_column: 3, description: 'وصف' };
+const series = {
+    id: 'series-1',
+    title: 'سلسلة التراث',
+    author_id: 'author-1',
+    parent_id: 'parent-1',
+    kind: 'برنامج',
+    order_column: 3,
+    description: 'وصف',
+};
 const authors = [{ id: 'author-1', label: 'ابن سينا' }];
+const parents = [
+    { id: 'parent-1', label: 'سلسلة أصلية' },
+    { id: 'parent-2', label: 'سلسلة أخرى' },
+];
 const wrappers: Array<{ unmount: () => void }> = [];
 const mountPage = () => {
-    const wrapper = mount(SeriesEdit, { props: { series, authors }, global: { stubs: { AppLayout: AppLayoutStub } } });
+    const wrapper = mount(SeriesEdit, {
+        props: { series, authors, parents },
+        global: { stubs: { AppLayout: AppLayoutStub } },
+    });
     wrappers.push(wrapper);
     return wrapper;
 };
@@ -53,8 +68,11 @@ describe('Series/Edit form', () => {
     it('fills fields and patches the transformed series', async () => {
         const wrapper = mountPage();
         expect((wrapper.find('#title').element as HTMLInputElement).value).toBe('سلسلة التراث');
+        expect((wrapper.find('#kind').element as HTMLInputElement).value).toBe('برنامج');
         await wrapper.find('#title').setValue('سلسلة التراث الإسلامي');
         await wrapper.find('#author_id').setValue('');
+        await wrapper.find('#parent_id').setValue('parent-2');
+        await wrapper.find('#kind').setValue('');
         await wrapper.find('#order_column').setValue('0');
         await wrapper.find('form').trigger('submit');
 
@@ -64,6 +82,8 @@ describe('Series/Edit form', () => {
             expect.objectContaining({
                 title: 'سلسلة التراث الإسلامي',
                 author_id: null,
+                parent_id: 'parent-2',
+                kind: null,
                 order_column: 0,
                 description: 'وصف',
             }),

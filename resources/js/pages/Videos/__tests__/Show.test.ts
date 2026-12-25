@@ -67,6 +67,11 @@ const makeVideo = (overrides: Record<string, unknown> = {}) => ({
     book: null,
     series: null,
     audio: null,
+    base_video: null,
+    keep_priority: 1,
+    animated_preview_path: null,
+    folder: null,
+    file_last_modified_at: null,
     ...overrides,
 });
 
@@ -197,6 +202,27 @@ describe('Videos/Show player integration', () => {
 
         page.props.auth = { user: { can: { access_studio: false } } };
         expect(mountPage().text()).not.toContain('تحرير في الأستوديو');
+    });
+
+    it('shows provenance metadata and the original recording link', () => {
+        const wrapper = mountPage(
+            makeVideo({
+                base_video: { id: 'video-base', title: 'الفيديو الأصلي' },
+                keep_priority: 6,
+                animated_preview_path: 'previews/lecture.gif',
+                folder: 'imports/videos/lecture',
+                file_last_modified_at: '2026-12-01 10:00:00+00',
+            }),
+        );
+
+        const baseLink = wrapper.find('a[href="/videos/video-base"]');
+        expect(baseLink.exists()).toBe(true);
+        expect(baseLink.text()).toBe('الفيديو الأصلي');
+        expect(wrapper.text()).toContain('أولوية البقاء');
+        expect(wrapper.text()).toContain('6');
+        expect(wrapper.text()).toContain('previews/lecture.gif');
+        expect(wrapper.text()).toContain('imports/videos/lecture');
+        expect(wrapper.text()).toContain('2026-12-01 10:00:00+00');
     });
 
     it('deletes the video only after confirmation', async () => {

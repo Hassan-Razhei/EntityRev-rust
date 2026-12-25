@@ -4,10 +4,12 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::civil::Date;
-use laravel::validation::{Sometimes, Valid};
+use laravel::validation::{Sometimes, Valid, invalid};
 use serde::Serialize;
 
-use crate::http::handlers::options::{author_options, book_options, category_options, series_options, status_options};
+use crate::http::handlers::options::{
+    audio_options, author_options, book_options, category_options, series_options, status_options,
+};
 use crate::models::{Audio, Author, Book, Category, MediaStatus, Series, TranscriptionStatus, User, UserPolicy};
 
 #[laravel::query]
@@ -61,6 +63,7 @@ pub async fn create(user: Authenticated<User>) -> laravel::Result<Page> {
             categories => category_options().await?,
             books => book_options().await?,
             series => series_options().await?,
+            base_audios => audio_options().await?,
         },
     ))
 }
@@ -85,6 +88,11 @@ pub struct NewAudio {
     pub speaker: Option<String>,
     #[validate(exists(Series::id))]
     pub series_id: Option<Uuid>,
+    #[validate(exists(Audio::id))]
+    pub base_audio_id: Option<Uuid>,
+    #[serde(default = "default_keep_priority")]
+    #[validate(min_value(0), max_value(32767))]
+    pub keep_priority: i16,
     #[validate(min_value(0))]
     pub episode_number: Option<i32>,
     #[validate(max_length(255))]
@@ -160,6 +168,7 @@ pub async fn show(user: Authenticated<User>, mut audio: Audio) -> laravel::Resul
     audio
         .load((
             Audio::book.query(|book| book.filter(Book::is_visible())),
+            Audio::base_audio.query(|base| base.filter(Audio::is_visible())),
             Audio::series.query(|series| series.filter(Series::is_visible())),
         ))
         .await?;
@@ -171,6 +180,11 @@ pub async fn edit(user: Authenticated<User>, mut audio: Audio) -> laravel::Resul
     user.authorize(UserPolicy::curate_metadata, ()).await?;
     ensure_visible(&audio)?;
     audio.load((Audio::authors, Audio::categories)).await?;
+    let base_audios: Vec<_> = audio_options()
+        .await?
+        .into_iter()
+        .filter(|option| option.id != audio.id)
+        .collect();
 
     Ok(inertia::render(
         "Audios/Edit",
@@ -182,6 +196,7 @@ pub async fn edit(user: Authenticated<User>, mut audio: Audio) -> laravel::Resul
             categories => category_options().await?,
             books => book_options().await?,
             series => series_options().await?,
+            base_audios,
         },
     ))
 }
@@ -203,6 +218,10 @@ pub struct UpdateAudio {
     pub speaker: Sometimes<Option<String>>,
     #[validate(exists(Series::id))]
     pub series_id: Sometimes<Option<Uuid>>,
+    #[validate(exists(Audio::id))]
+    pub base_audio_id: Sometimes<Option<Uuid>>,
+    #[validate(min_value(0), max_value(32767))]
+    pub keep_priority: Sometimes<i16>,
     #[validate(min_value(0))]
     pub episode_number: Sometimes<Option<i32>>,
     #[validate(max_length(255))]
@@ -250,6 +269,12 @@ pub struct UpdateAudio {
 pub async fn update(mut audio: Audio, Valid(input): Valid<UpdateAudio>) -> laravel::Result<Redirect> {
     ensure_visible(&audio)?;
 
+    if let Some(Some(base_audio_id)) = input.base_audio_id.present()
+        && *base_audio_id == audio.id
+    {
+        invalid!(base_audio_id => "لا يمكن أن يكون التسجيل الأصلي هو نفسه.");
+    }
+
     update!(audio { ..&input }).await?;
 
     if let Some(author_ids) = input.author_ids.present() {
@@ -292,4 +317,8 @@ fn mp3() -> String {
 
 fn mono() -> String {
     "mono".to_owned()
+}
+
+fn default_keep_priority() -> i16 {
+    1
 }

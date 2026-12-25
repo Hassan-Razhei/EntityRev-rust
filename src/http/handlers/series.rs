@@ -3,10 +3,10 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
-use laravel::validation::{Sometimes, Valid};
+use laravel::validation::{Sometimes, Valid, invalid};
 use serde::Serialize;
 
-use crate::http::handlers::options::{author_options, content_entity_options};
+use crate::http::handlers::options::{SelectOption, author_options, content_entity_options};
 use crate::models::{Audio, Author, Book, Manuscript, Series, User, UserPolicy, Video};
 
 #[laravel::query]
@@ -38,7 +38,10 @@ pub async fn create(user: Authenticated<User>) -> laravel::Result<Page> {
 
     Ok(inertia::render(
         "Series/Create",
-        props! { authors => author_options().await? },
+        props! {
+            authors => author_options().await?,
+            parents => parent_options(None).await?,
+        },
     ))
 }
 
@@ -50,6 +53,10 @@ pub struct NewSeries {
     pub description: Option<String>,
     #[validate(exists(Author::id))]
     pub author_id: Option<Uuid>,
+    #[validate(exists(Series::id))]
+    pub parent_id: Option<Uuid>,
+    #[validate(max_length(50))]
+    pub kind: Option<String>,
     #[serde(default)]
     #[validate(min_value(0))]
     pub order_column: i32,
@@ -78,10 +85,28 @@ pub async fn show(mut series: Series) -> laravel::Result<Page> {
         ))
         .await?;
 
+    let parent = match series.parent_id {
+        Some(parent_id) => {
+            Series::query()
+                .filter(Series::id.eq(parent_id) & Series::is_visible())
+                .first()
+                .await?
+        }
+        None => None,
+    };
+    let children = Series::query()
+        .filter(Series::parent_id.eq(series.id) & Series::is_visible())
+        .order_by(Series::order_column)
+        .order_by(Series::title)
+        .get()
+        .await?;
+
     Ok(inertia::render(
         "Series/Show",
         props! {
             series,
+            parent,
+            children,
             entities => content_entity_options().await?,
         },
     ))
@@ -94,7 +119,11 @@ pub async fn edit(user: Authenticated<User>, mut series: Series) -> laravel::Res
 
     Ok(inertia::render(
         "Series/Edit",
-        props! { series, authors => author_options().await? },
+        props! {
+            series,
+            authors => author_options().await?,
+            parents => parent_options(Some(series.id)).await?,
+        },
     ))
 }
 
@@ -106,12 +135,25 @@ pub struct UpdateSeries {
     pub description: Sometimes<Option<String>>,
     #[validate(exists(Author::id))]
     pub author_id: Sometimes<Option<Uuid>>,
+    #[validate(exists(Series::id))]
+    pub parent_id: Sometimes<Option<Uuid>>,
+    #[validate(max_length(50))]
+    pub kind: Sometimes<Option<String>>,
     #[validate(min_value(0))]
     pub order_column: Sometimes<i32>,
 }
 
 pub async fn update(mut series: Series, Valid(input): Valid<UpdateSeries>) -> laravel::Result<Redirect> {
     ensure_visible(&series)?;
+
+    if let Some(Some(parent_id)) = input.parent_id.present() {
+        if *parent_id == series.id {
+            invalid!(parent_id => "لا يمكن أن تكون السلسلة تابعة لنفسها.");
+        }
+        if descends_from(*parent_id, series.id).await? {
+            invalid!(parent_id => "لا يمكن نقل السلسلة إلى أحد فروعها.");
+        }
+    }
 
     update!(series { ..input }).await?;
 
@@ -138,4 +180,62 @@ fn ensure_visible(series: &Series) -> laravel::Result<()> {
     }
 
     Ok(())
+}
+
+/// Whether `candidate` is `ancestor` itself or one of its descendants.
+async fn descends_from(candidate: Uuid, ancestor: Uuid) -> laravel::Result<bool> {
+    let mut current = Some(candidate);
+
+    for _ in 0..100 {
+        let Some(id) = current else {
+            return Ok(false);
+        };
+        if id == ancestor {
+            return Ok(true);
+        }
+
+        current = Series::find(id).await?.and_then(|series| series.parent_id);
+    }
+
+    // A tree this deep is already broken; refusing the move is the safe answer.
+    Ok(true)
+}
+
+async fn parent_options(exclude: Option<Uuid>) -> laravel::Result<Vec<SelectOption>> {
+    let series = Series::query()
+        .filter(Series::is_visible())
+        .order_by(Series::title)
+        .get()
+        .await?;
+
+    let blocked = match exclude {
+        Some(id) => {
+            let mut blocked = Vec::new();
+            let mut queue = vec![id];
+
+            while let Some(current) = queue.pop() {
+                if blocked.contains(&current) {
+                    continue;
+                }
+                blocked.push(current);
+                for candidate in &series {
+                    if candidate.parent_id == Some(current) {
+                        queue.push(candidate.id);
+                    }
+                }
+            }
+
+            blocked
+        }
+        None => Vec::new(),
+    };
+
+    Ok(series
+        .into_iter()
+        .filter(|candidate| !blocked.contains(&candidate.id))
+        .map(|series| SelectOption {
+            id: series.id,
+            label: series.title,
+        })
+        .collect())
 }

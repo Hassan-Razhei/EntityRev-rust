@@ -36,6 +36,7 @@ const makeSeries = (overrides: Record<string, unknown> = {}) => ({
     title: 'سلسلة التراث',
     slug: 'turath',
     description: 'وصف السلسلة',
+    kind: 'برنامج',
     order_column: 2,
     items_count: 4,
     author: { id: 'author-1', full_name: 'ابن سينا' },
@@ -74,9 +75,14 @@ afterEach(() => {
     document.body.innerHTML = '';
 });
 
-const mountPage = (series = makeSeries(), entities = ENTITIES) => {
+const mountPage = (
+    series = makeSeries(),
+    entities = ENTITIES,
+    parent: { id: string; title: string } | null = null,
+    children: { id: string; title: string; slug: string | null }[] = [],
+) => {
     const wrapper = mount(SeriesShow, {
-        props: { series: series as never, entities: entities as never },
+        props: { series: series as never, entities: entities as never, parent, children },
         global: { stubs: { AppLayout: AppLayoutStub } },
     });
     wrappers.push(wrapper);
@@ -113,6 +119,21 @@ describe('Series/Show contents and attach UI', () => {
         const videoLink = wrapper.find('[data-test="content-group-videos"] a');
         expect(videoLink.attributes('href')).toBe('/videos/video-1');
         expect(videoLink.text()).toContain('محاضرة مرئية');
+    });
+
+    it('shows the parent series, kind and child series', () => {
+        const wrapper = mountPage(makeSeries(), ENTITIES, { id: 'parent-1', title: 'السلسلة الأم' }, [
+            { id: 'child-1', title: 'السلسلة الفرعية', slug: 'child' },
+        ]);
+
+        expect(wrapper.text()).toContain('برنامج');
+        const parentLink = wrapper.find('a[href="/series/parent-1"]');
+        expect(parentLink.exists()).toBe(true);
+        expect(parentLink.text()).toBe('السلسلة الأم');
+        const children = wrapper.find('[data-test="series-children"]');
+        expect(children.exists()).toBe(true);
+        expect(children.text()).toContain('السلسلة الفرعية');
+        expect(children.find('a[href="/series/child-1"]').exists()).toBe(true);
     });
 
     it('opens the attach form and closes it without sending a request on cancel', async () => {

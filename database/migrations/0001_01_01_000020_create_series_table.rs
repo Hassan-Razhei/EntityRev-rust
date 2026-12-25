@@ -19,7 +19,9 @@ CREATE TABLE public.series (
     order_column integer DEFAULT 0 NOT NULL,
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    deleted_at timestamp(6) with time zone
+    deleted_at timestamp(6) with time zone,
+    parent_id uuid,
+    kind character varying(50)
 );
 
 ALTER SEQUENCE public.series_serial_number_seq OWNED BY public.series.serial_number;
@@ -38,7 +40,15 @@ ALTER TABLE ONLY public.series
 ALTER TABLE ONLY public.series
     ADD CONSTRAINT series_author_id_foreign FOREIGN KEY (author_id) REFERENCES public.authors(id) ON DELETE SET NULL;
 
+ALTER TABLE ONLY public.series
+    ADD CONSTRAINT series_no_self_parent CHECK (parent_id IS NULL OR parent_id <> id);
+
+ALTER TABLE ONLY public.series
+    ADD CONSTRAINT series_parent_id_foreign FOREIGN KEY (parent_id) REFERENCES public.series(id) ON DELETE CASCADE;
+
 CREATE INDEX idx_series_author ON public.series USING btree (author_id);
+
+CREATE INDEX idx_series_parent ON public.series USING btree (parent_id);
 
 CREATE INDEX idx_series_slug ON public.series USING btree (slug);
 
@@ -65,6 +75,10 @@ COMMENT ON COLUMN public.series.created_at IS 'تاريخ الإنشاء';
 COMMENT ON COLUMN public.series.updated_at IS 'تاريخ التحديث';
 
 COMMENT ON COLUMN public.series.deleted_at IS 'ختم الحذف';
+
+COMMENT ON COLUMN public.series.parent_id IS 'السلسلة الأب';
+
+COMMENT ON COLUMN public.series.kind IS 'نوع عقدة السلسلة (program, series, ...)';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

@@ -185,6 +185,34 @@
                             <p v-if="form.errors.book_id" class="text-xs text-red-400">{{ form.errors.book_id }}</p>
                         </div>
 
+                        <div class="space-y-2">
+                            <label for="base_audio_id" class="text-sm font-medium text-gray-300">التسجيل الأصلي المعتمد</label>
+                            <select id="base_audio_id" v-model="form.base_audio_id" class="input">
+                                <option value="">بدون تسجيل أصلي</option>
+                                <option v-for="entry in base_audios" :key="entry.id" :value="entry.id">
+                                    {{ entry.label }}
+                                </option>
+                            </select>
+                            <p v-if="form.errors.base_audio_id" class="text-xs text-red-400">
+                                {{ form.errors.base_audio_id }}
+                            </p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label for="keep_priority" class="text-sm font-medium text-gray-300">أولوية البقاء</label>
+                            <input
+                                id="keep_priority"
+                                v-model="form.keep_priority"
+                                type="number"
+                                min="0"
+                                max="32767"
+                                class="input"
+                            />
+                            <p v-if="form.errors.keep_priority" class="text-xs text-red-400">
+                                {{ form.errors.keep_priority }}
+                            </p>
+                        </div>
+
                         <FileUploadField
                             id="file_path"
                             v-model="form.file_path"
@@ -311,6 +339,7 @@ defineProps<{
     categories: SelectOption[];
     books: SelectOption[];
     series: SelectOption[];
+    base_audios: SelectOption[];
 }>();
 
 const form = useForm({
@@ -322,6 +351,8 @@ const form = useForm({
     content_type: 'lecture',
     speaker: '',
     series_id: '',
+    base_audio_id: '',
+    keep_priority: 1 as string | number,
     episode_number: '' as string | number,
     event_name: '',
     recording_date: '',
@@ -361,6 +392,8 @@ const submit = () =>
             bitrate: toNumber(data.bitrate),
             sample_rate: toNumber(data.sample_rate),
             series_id: data.series_id || null,
+            base_audio_id: data.base_audio_id || null,
+            keep_priority: data.keep_priority === '' ? 1 : Number(data.keep_priority),
             book_id: data.book_id || null,
         }))
         .post('/audios');

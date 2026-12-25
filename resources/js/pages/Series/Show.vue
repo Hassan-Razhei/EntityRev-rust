@@ -50,7 +50,43 @@
                         <dt class="text-xs text-gray-500">عدد العناصر</dt>
                         <dd class="mt-1 font-black text-white">{{ series.items_count }}</dd>
                     </div>
+                    <div class="rounded-xl border border-white/5 bg-black/20 p-4">
+                        <dt class="text-xs text-gray-500">السلسلة الأب</dt>
+                        <dd class="mt-1 font-black text-white">
+                            <Link
+                                v-if="parent"
+                                :href="`/series/${parent.id}`"
+                                class="text-emerald-400 transition hover:text-emerald-300"
+                            >
+                                {{ parent.title }}
+                            </Link>
+                            <span v-else>—</span>
+                        </dd>
+                    </div>
+                    <div class="rounded-xl border border-white/5 bg-black/20 p-4">
+                        <dt class="text-xs text-gray-500">النوع</dt>
+                        <dd class="mt-1 font-black text-white">{{ series.kind ?? '—' }}</dd>
+                    </div>
                 </dl>
+            </section>
+
+            <section
+                v-if="children.length > 0"
+                class="rounded-2xl border border-white/10 bg-white/5 p-6"
+                data-test="series-children"
+            >
+                <h2 class="mb-4 text-lg font-black text-white">السلاسل الفرعية</h2>
+                <ul class="divide-y divide-white/5">
+                    <li v-for="child in children" :key="child.id" class="flex items-center justify-between gap-4 py-3">
+                        <Link
+                            :href="`/series/${child.id}`"
+                            class="font-bold text-gray-200 transition hover:text-emerald-400"
+                        >
+                            {{ child.title }}
+                        </Link>
+                        <span class="text-xs text-gray-500">{{ child.slug ?? '' }}</span>
+                    </li>
+                </ul>
             </section>
 
             <section class="space-y-4">
@@ -141,6 +177,7 @@ interface Series {
     title: string;
     slug: string | null;
     description: string | null;
+    kind: string | null;
     order_column: number;
     items_count: number;
     author: { id: string; full_name: string } | null;
@@ -150,7 +187,12 @@ interface Series {
     videos: LinkedContent[];
 }
 
-const props = defineProps<{ series: Series; entities: EntityOption[] }>();
+const props = defineProps<{
+    series: Series;
+    entities: EntityOption[];
+    parent: { id: string; title: string } | null;
+    children: { id: string; title: string; slug: string | null }[];
+}>();
 
 const attachOpen = ref(false);
 

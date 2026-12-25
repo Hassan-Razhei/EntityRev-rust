@@ -177,6 +177,39 @@
                                 {{ video.file_path ?? '—' }}
                             </dd>
                         </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <dt class="text-gray-500">التسجيل الأصلي</dt>
+                            <dd class="max-w-[60%] truncate font-bold text-white">
+                                <Link
+                                    v-if="video.base_video"
+                                    :href="`/videos/${video.base_video.id}`"
+                                    class="text-emerald-400 transition hover:text-emerald-300"
+                                >
+                                    {{ video.base_video.title }}
+                                </Link>
+                                <span v-else>—</span>
+                            </dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <dt class="text-gray-500">أولوية البقاء</dt>
+                            <dd class="font-bold text-white" dir="ltr">{{ video.keep_priority ?? 1 }}</dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <dt class="text-gray-500">المعاينة المتحركة</dt>
+                            <dd class="max-w-[60%] truncate font-bold text-white" dir="ltr">
+                                {{ video.animated_preview_path ?? '—' }}
+                            </dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <dt class="text-gray-500">المجلد المصدر</dt>
+                            <dd class="max-w-[60%] truncate font-bold text-white" dir="ltr">
+                                {{ video.folder ?? '—' }}
+                            </dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <dt class="text-gray-500">آخر تعديل للملف</dt>
+                            <dd class="font-bold text-white" dir="ltr">{{ video.file_last_modified_at ?? '—' }}</dd>
+                        </div>
                     </dl>
                 </div>
 
@@ -276,6 +309,11 @@ interface Video {
     book: { id: string; title: string } | null;
     series: { id: string; title: string } | null;
     audio: { id: string; title: string } | null;
+    base_video: { id: string; title: string } | null;
+    keep_priority?: number;
+    animated_preview_path?: string | null;
+    folder?: string | null;
+    file_last_modified_at?: string | null;
 }
 
 const props = defineProps<{ video: Video }>();

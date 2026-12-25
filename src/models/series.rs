@@ -1,5 +1,5 @@
 use laravel::db::Condition;
-use laravel::model::{BelongsTo, Faker, IntoCreate, MorphedByMany, create, factory, model};
+use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, MorphedByMany, create, factory, model};
 use laravel::prelude::Str;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
@@ -24,9 +24,15 @@ pub struct Series {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     pub deleted_at: Option<Timestamp>,
+    pub parent_id: Option<Uuid>,
+    pub kind: Option<String>,
 
     #[belongs_to]
     pub author: BelongsTo<Option<Author>>,
+    #[belongs_to]
+    pub parent: BelongsTo<Option<Series>>,
+    #[has_many(foreign_key = "parent_id")]
+    pub children: HasMany<Series>,
     #[morphed_by_many(Seriable::entity)]
     pub books: MorphedByMany<Book, Seriable>,
     #[morphed_by_many(Seriable::entity)]

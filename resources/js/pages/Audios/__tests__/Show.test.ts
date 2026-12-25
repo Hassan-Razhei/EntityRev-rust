@@ -62,6 +62,10 @@ const makeAudio = (overrides: Record<string, unknown> = {}) => ({
     categories: [],
     book: null,
     series: null,
+    base_audio: null,
+    keep_priority: 1,
+    folder: null,
+    file_last_modified_at: null,
     ...overrides,
 });
 
@@ -173,6 +177,25 @@ describe('Audios/Show player integration', () => {
 
         page.props.auth = { user: { can: { access_studio: false } } };
         expect(mountPage().text()).not.toContain('تحرير في الأستوديو');
+    });
+
+    it('shows provenance metadata and the original recording link', () => {
+        const wrapper = mountPage(
+            makeAudio({
+                base_audio: { id: 'audio-base', title: 'التسجيل الأصلي' },
+                keep_priority: 7,
+                folder: 'imports/audio/lesson',
+                file_last_modified_at: '2026-12-01 10:00:00+00',
+            }),
+        );
+
+        const baseLink = wrapper.find('a[href="/audios/audio-base"]');
+        expect(baseLink.exists()).toBe(true);
+        expect(baseLink.text()).toBe('التسجيل الأصلي');
+        expect(wrapper.text()).toContain('أولوية البقاء');
+        expect(wrapper.text()).toContain('7');
+        expect(wrapper.text()).toContain('imports/audio/lesson');
+        expect(wrapper.text()).toContain('2026-12-01 10:00:00+00');
     });
 
     it('deletes the audio only after confirmation', async () => {
