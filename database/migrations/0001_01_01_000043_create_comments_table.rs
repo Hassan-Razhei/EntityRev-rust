@@ -14,6 +14,8 @@ const SQL: &str = r#"CREATE TABLE public.comments (
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at timestamp(6) with time zone,
+    likes_count integer DEFAULT 0 NOT NULL,
+    metadata jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT chk_comments_status CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'approved'::character varying, 'rejected'::character varying, 'flagged'::character varying])::text[])))
 );
 
@@ -57,6 +59,9 @@ COMMENT ON COLUMN public.comments.created_at IS 'تاريخ الإنشاء';
 COMMENT ON COLUMN public.comments.updated_at IS 'تاريخ التحديث';
 
 COMMENT ON COLUMN public.comments.deleted_at IS 'ختم الحذف';
+
+COMMENT ON COLUMN public.comments.likes_count IS 'عدد الإعجابات';
+COMMENT ON COLUMN public.comments.metadata IS 'البيانات الوصفية';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

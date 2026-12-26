@@ -194,6 +194,80 @@ async fn media_hierarchy_schema_supports_series_tree_and_nullable_positions(_app
 }
 
 #[laravel::test]
+async fn entity_code_columns_are_renamed_to_work_code_and_event_code(_app: Application) -> laravel::Result<()> {
+    for (table, column, expected_comment) in [
+        ("manuscripts", "work_code", "رمز المصنف"),
+        ("audios", "event_code", "رمز الحدث"),
+        ("videos", "event_code", "رمز الحدث"),
+    ] {
+        assert_column(table, column, "character varying", "YES").await?;
+
+        let length = db::query!(
+            "SELECT character_maximum_length FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = {table} AND column_name = {column}"
+        )
+        .scalar::<i32>()
+        .await?;
+        assert_eq!(length, Some(50), "expected {table}.{column} to be varchar(50)");
+
+        let old_columns = db::query!(
+            "SELECT COUNT(*) FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = {table} AND column_name = 'code'"
+        )
+        .scalar::<i64>()
+        .await?
+        .unwrap_or_default();
+        assert_eq!(old_columns, 0, "expected {table}.code to be renamed");
+
+        let unique_or_foreign = db::query!(
+            "SELECT COUNT(*) FROM pg_constraint c
+             JOIN pg_class t ON t.oid = c.conrelid
+             JOIN pg_namespace n ON n.oid = t.relnamespace
+             JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ANY(c.conkey)
+             WHERE n.nspname = 'public' AND t.relname = {table} AND a.attname = {column}
+               AND c.contype IN ('u', 'f')"
+        )
+        .scalar::<i64>()
+        .await?
+        .unwrap_or_default();
+        assert_eq!(
+            unique_or_foreign, 0,
+            "expected {table}.{column} to stay non-unique and non-FK"
+        );
+
+        let comment = db::query!(
+            "SELECT d.description FROM pg_description d
+             JOIN pg_class c ON c.oid = d.objoid
+             JOIN pg_namespace n ON n.oid = c.relnamespace
+             JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = d.objsubid
+             WHERE n.nspname = 'public' AND c.relname = {table} AND a.attname = {column}
+               AND d.classoid = 'pg_class'::regclass"
+        )
+        .scalar::<String>()
+        .await?;
+        assert_eq!(comment.as_deref(), Some(expected_comment));
+    }
+
+    for (table, column) in [
+        ("languages", "code"),
+        ("publishers", "country_code"),
+        ("videos", "video_codec"),
+        ("videos", "audio_codec"),
+    ] {
+        let untouched = db::query!(
+            "SELECT COUNT(*) FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = {table} AND column_name = {column}"
+        )
+        .scalar::<i64>()
+        .await?
+        .unwrap_or_default();
+        assert_eq!(untouched, 1, "expected {table}.{column} to remain untouched");
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_categorizables_pivot_stays_unique(_app: Application) -> laravel::Result<()> {
     let definition = db::query!(
         "SELECT indexdef FROM pg_indexes

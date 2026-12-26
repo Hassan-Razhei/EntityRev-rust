@@ -88,6 +88,7 @@ async fn a_curator_can_create_a_video(app: Application) -> laravel::Result<()> {
         .form(vec![
             ("title", "Lecture One".to_owned()),
             ("subtitle", "Introduction".to_owned()),
+            ("event_code", "EVT-VIDEO-1".to_owned()),
             ("speaker", "Ibn Sina".to_owned()),
             ("status", "verified".to_owned()),
             ("duration_ms", "90000".to_owned()),
@@ -107,6 +108,7 @@ async fn a_curator_can_create_a_video(app: Application) -> laravel::Result<()> {
 
     response.assert_redirect_to(format!("/videos/{}", video.id));
     assert_eq!(video.slug, "lecture-one");
+    assert_eq!(video.event_code.as_deref(), Some("EVT-VIDEO-1"));
     assert_eq!(video.status, MediaStatus::Verified);
     assert_eq!(video.duration_ms, 90_000);
     assert_eq!(video.resolution.as_deref(), Some("1080p"));
@@ -115,6 +117,34 @@ async fn a_curator_can_create_a_video(app: Application) -> laravel::Result<()> {
     assert_eq!(video.base_video_id, Some(base_video.id));
     assert_eq!(video.keep_priority, 6);
     assert_eq!(video.animated_preview_path.as_deref(), Some("previews/lecture.gif"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn recordings_can_share_an_event_code_and_search_by_it(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    for title in ["Session Video 1", "Session Video 2"] {
+        app.post("/videos")
+            .acting_as(&user)
+            .form([("title", title), ("event_code", "EVT-VIDEO-SHARED")])
+            .await
+            .assert_redirect();
+    }
+
+    let recordings = Video::query()
+        .filter(Video::event_code.eq("EVT-VIDEO-SHARED"))
+        .get()
+        .await?;
+    assert_eq!(recordings.len(), 2);
+
+    app.get("/videos?q=EVT-VIDEO-SHARED")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("videos.total", 2);
 
     Ok(())
 }
@@ -244,15 +274,15 @@ async fn linking_a_missing_author_to_a_video_is_rejected(app: Application) -> la
 async fn the_show_page_displays_a_video(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let base_video = Video::factory().titled("Original Lecture").create().await?;
-    let mut video = Video::factory().titled("Lecture One").create().await?;
-    update!(video {
-        base_video_id: Some(base_video.id),
-        keep_priority: 8,
-        folder: Some("imports/videos/lecture".to_owned()),
-        file_last_modified_at: Some(laravel::now()),
-        animated_preview_path: Some("previews/lecture.gif".to_owned()),
-    })
-    .await?;
+    let modified_at: laravel::time::Timestamp = "2026-12-01T10:00:00Z".parse().expect("timestamp");
+    let video = Video::factory()
+        .titled("Lecture One")
+        .based_on(&base_video)
+        .with_keep_priority(8)
+        .with_source("imports/videos/lecture", modified_at)
+        .with_animated_preview("previews/lecture.gif")
+        .create()
+        .await?;
 
     app.get(format!("/videos/{}", video.id))
         .acting_as(&user)

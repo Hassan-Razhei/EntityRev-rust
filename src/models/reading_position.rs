@@ -17,6 +17,10 @@ pub struct ReadingPosition {
     pub node_slug: Option<String>,
     pub anchor_id: Option<String>,
     pub page_number: Option<i32>,
+    pub folio_number: Option<i32>,
+    pub folio_side: Option<String>,
+    pub playback_position_ms: Option<i64>,
+    pub device_info: Option<String>,
     #[default]
     pub scroll_offset: i32,
     pub timestamp: Option<Decimal>,

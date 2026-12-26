@@ -21,6 +21,12 @@ pub struct Collection {
     pub is_public: bool,
     #[default]
     pub items_count: i32,
+    pub canonical_urn: Option<String>,
+    pub parent_id: Option<Uuid>,
+    pub cover_path: Option<String>,
+    #[default]
+    pub metadata: serde_json::Value,
+    pub created_by: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     pub deleted_at: Option<Timestamp>,

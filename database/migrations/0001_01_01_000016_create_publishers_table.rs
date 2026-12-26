@@ -23,7 +23,11 @@ CREATE TABLE public.publishers (
     metadata jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    deleted_at timestamp(6) with time zone
+    deleted_at timestamp(6) with time zone,
+    address text,
+    email character varying(255),
+    phone character varying(50),
+    created_by uuid
 );
 
 ALTER SEQUENCE public.publishers_serial_number_seq OWNED BY public.publishers.serial_number;
@@ -47,6 +51,9 @@ CREATE INDEX idx_publishers_country ON public.publishers USING btree (country_co
 CREATE INDEX idx_publishers_metadata_gin ON public.publishers USING gin (metadata);
 
 CREATE INDEX idx_publishers_slug ON public.publishers USING btree (slug);
+
+ALTER TABLE ONLY public.publishers
+    ADD CONSTRAINT publishers_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 COMMENT ON TABLE public.publishers IS 'دور النشر';
 
@@ -79,6 +86,11 @@ COMMENT ON COLUMN public.publishers.created_at IS 'تاريخ الإنشاء';
 COMMENT ON COLUMN public.publishers.updated_at IS 'تاريخ التحديث';
 
 COMMENT ON COLUMN public.publishers.deleted_at IS 'ختم الحذف';
+
+COMMENT ON COLUMN public.publishers.address IS 'العنوان';
+COMMENT ON COLUMN public.publishers.email IS 'البريد الإلكتروني';
+COMMENT ON COLUMN public.publishers.phone IS 'الهاتف';
+COMMENT ON COLUMN public.publishers.created_by IS 'أنشئ بواسطة';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

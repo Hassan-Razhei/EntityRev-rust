@@ -22,7 +22,7 @@ pub struct Audio {
     pub title: String,
     pub subtitle: Option<String>,
     pub slug: String,
-    pub code: Option<String>,
+    pub event_code: Option<String>,
     #[default]
     pub status: MediaStatus,
     #[default]
@@ -138,7 +138,7 @@ impl AudioFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Audio> {
         let title = fake.sentence();
         let slug = fake.unique().slug();
-        let code = format!("AU-{:04}", fake.number(1..=9_999_u32));
+        let event_code = format!("AU-{:04}", fake.number(1..=9_999_u32));
         let speaker = fake.name();
         let duration_ms = fake.number(180_000_i64..=3_600_000);
         let format = fake.pick(&["mp3", "wav", "aac"]).to_string();
@@ -148,7 +148,7 @@ impl AudioFactory {
         create!(Audio {
             title,
             slug,
-            code: Some(code),
+            event_code: Some(event_code),
             speaker: Some(speaker),
             duration_ms,
             format,
@@ -166,5 +166,25 @@ impl AudioFactory {
 
     pub fn with_status(self, status: MediaStatus) -> Self {
         self.state(move |audio, _| audio.status(status))
+    }
+
+    pub fn based_on(self, base: &Audio) -> Self {
+        let base_audio_id = base.id;
+
+        self.state(move |audio, _| audio.base_audio_id(Some(base_audio_id)))
+    }
+
+    pub fn with_keep_priority(self, keep_priority: i16) -> Self {
+        self.state(move |audio, _| audio.keep_priority(keep_priority))
+    }
+
+    pub fn with_source(self, folder: &str, modified_at: Timestamp) -> Self {
+        let folder = folder.to_owned();
+
+        self.state(move |audio, _| {
+            audio
+                .folder(Some(folder.clone()))
+                .file_last_modified_at(Some(modified_at))
+        })
     }
 }

@@ -34,9 +34,11 @@
                         </div>
 
                         <div class="space-y-2">
-                            <label for="code" class="text-sm font-medium text-gray-300">الرمز</label>
-                            <input id="code" v-model="form.code" type="text" dir="ltr" class="input" />
-                            <p v-if="form.errors.code" class="text-xs text-red-400">{{ form.errors.code }}</p>
+                            <label for="event_code" class="text-sm font-medium text-gray-300">رمز الحدث</label>
+                            <input id="event_code" v-model="form.event_code" type="text" dir="ltr" class="input" />
+                            <p v-if="form.errors.event_code" class="text-xs text-red-400">
+                                {{ form.errors.event_code }}
+                            </p>
                         </div>
 
                         <div class="space-y-2">
@@ -344,7 +346,7 @@ interface Audio {
     id: string;
     title: string;
     subtitle: string | null;
-    code: string | null;
+    event_code: string | null;
     status: string;
     is_restricted: boolean;
     content_type: string;
@@ -392,7 +394,7 @@ const props = defineProps<{
 const form = useForm({
     title: props.audio.title,
     subtitle: props.audio.subtitle ?? '',
-    code: props.audio.code ?? '',
+    event_code: props.audio.event_code ?? '',
     status: props.audio.status,
     is_restricted: props.audio.is_restricted,
     content_type: props.audio.content_type,

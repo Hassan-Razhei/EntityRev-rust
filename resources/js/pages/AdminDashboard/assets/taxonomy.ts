@@ -191,6 +191,8 @@ const categories: AssetTableConfig<CategoryRow> = {
     icon: '📁',
     static: true,
     clientSearch: true,
+    rowClickable: true,
+    rowHref: (row) => row.show_url,
     searchText: (row) => `${row.name} ${row.slug} ${row.serial_number}`,
     searchPlaceholder: 'ابحث بالاسم أو المعرّف أو التسلسل…',
     emptyTitle: 'لا توجد تصنيفات مفهرسة بعد',
@@ -199,6 +201,7 @@ const categories: AssetTableConfig<CategoryRow> = {
     columns: [
         ...dbColumns<CategoryRow>(categoryColumnSpecs),
         { key: 'books_count', label: 'المصنفات', field: 'books_count', align: 'end', sortField: 'books_count' },
+        { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
     ],
     cards: {
         titleField: 'name',

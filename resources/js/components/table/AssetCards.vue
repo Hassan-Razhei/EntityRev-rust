@@ -21,6 +21,7 @@ const props = withDefaults(
         selectedIds?: string[];
         selectable?: boolean;
         rowActions?: RowAction<T>[];
+        rowClickable?: boolean;
         emptyTitle?: string;
         emptyDescription?: string;
     }>(),
@@ -28,6 +29,7 @@ const props = withDefaults(
         selectedIds: () => [],
         selectable: false,
         rowActions: () => [],
+        rowClickable: false,
         emptyTitle: 'لا توجد بيانات',
         emptyDescription: '',
     },
@@ -36,6 +38,7 @@ const props = withDefaults(
 const emit = defineEmits<{
     'update:selectedIds': [ids: string[]];
     'row-action': [payload: { action: string; row: T }];
+    'row-click': [row: T];
 }>();
 
 const { allSelected, someSelected, isSelected, toggle, toggleAll } = useRowSelection<T>({
@@ -129,6 +132,27 @@ function metaItems(row: T): CardMetaItem[] {
 function onCardAction(row: T, action: string): void {
     emit('row-action', { action, row });
 }
+
+/** Ignore clicks that originate from controls nested inside the card. */
+function isInteractive(target: EventTarget | null): boolean {
+    return (
+        target instanceof Element &&
+        target.closest('a, button, input, select, textarea, label, [role="button"], [role="link"]') !== null
+    );
+}
+
+function onCardClick(event: MouseEvent, row: T): void {
+    if (!props.rowClickable || isInteractive(event.target)) return;
+    emit('row-click', row);
+}
+
+function onCardKeydown(event: KeyboardEvent, row: T): void {
+    if (!props.rowClickable || event.target !== event.currentTarget) return;
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+
+    event.preventDefault();
+    emit('row-click', row);
+}
 </script>
 
 <template>
@@ -165,12 +189,18 @@ function onCardAction(row: T, action: string): void {
                 v-for="row in rows"
                 :key="row.id"
                 class="flex min-w-0 flex-col gap-1.5 rounded-lg border bg-[var(--cockpit-surface)] p-2 transition"
-                :class="
+                :class="[
                     isSelected(row)
                         ? 'border-emerald-500/50 ring-1 ring-emerald-500/25'
-                        : 'border-white/10 hover:border-white/20'
-                "
+                        : 'border-white/10 hover:border-white/20',
+                    rowClickable
+                        ? 'cursor-pointer focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none'
+                        : '',
+                ]"
+                :tabindex="rowClickable ? 0 : undefined"
                 :data-card-id="row.id"
+                @click="onCardClick($event, row)"
+                @keydown="onCardKeydown($event, row)"
             >
                 <div class="flex items-start gap-1.5">
                     <input

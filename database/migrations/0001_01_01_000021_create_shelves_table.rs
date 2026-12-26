@@ -11,7 +11,11 @@ const SQL: &str = r#"CREATE TABLE public.shelves (
     shelf_number character varying(50),
     description text,
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    capacity integer,
+    metadata jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_by uuid,
+    deleted_at timestamp(6) with time zone
 );
 
 ALTER TABLE ONLY public.shelves
@@ -21,6 +25,11 @@ ALTER TABLE ONLY public.shelves
     ADD CONSTRAINT shelves_slug_unique UNIQUE (slug);
 
 CREATE INDEX idx_shelves_slug ON public.shelves USING btree (slug);
+
+ALTER TABLE ONLY public.shelves
+    ADD CONSTRAINT shelves_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+CREATE INDEX idx_shelves_metadata_gin ON public.shelves USING gin (metadata);
 
 COMMENT ON TABLE public.shelves IS 'الخزائن';
 
@@ -43,6 +52,11 @@ COMMENT ON COLUMN public.shelves.description IS 'الوصف';
 COMMENT ON COLUMN public.shelves.created_at IS 'تاريخ الإنشاء';
 
 COMMENT ON COLUMN public.shelves.updated_at IS 'تاريخ التحديث';
+
+COMMENT ON COLUMN public.shelves.capacity IS 'السعة';
+COMMENT ON COLUMN public.shelves.metadata IS 'البيانات الوصفية';
+COMMENT ON COLUMN public.shelves.created_by IS 'أنشئ بواسطة';
+COMMENT ON COLUMN public.shelves.deleted_at IS 'ختم الحذف';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

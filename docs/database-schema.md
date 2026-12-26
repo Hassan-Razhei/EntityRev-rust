@@ -97,7 +97,7 @@ Handwritten copies with codicological metadata; soft-deletable archive entity.
 | `slug` | `character varying(255)` | NO |  |
 | `status` | `character varying(30)` | NO | `'draft'::character varying` |
 | `is_restricted` | `boolean` | NO | `false` |
-| `code` | `character varying(50)` | YES |  |
+| `work_code` | `character varying(50)` | YES |  |
 | `catalog_number` | `character varying(100)` | YES |  |
 | `parts` | `character varying(255)` | YES |  |
 | `book_id` | `uuid` | YES |  |
@@ -194,7 +194,7 @@ Recorded audio with media/transcription metadata; soft-deletable archive entity.
 | `title` | `character varying(500)` | NO |  |
 | `subtitle` | `character varying(500)` | YES |  |
 | `slug` | `character varying(255)` | NO |  |
-| `code` | `character varying(50)` | YES |  |
+| `event_code` | `character varying(50)` | YES |  |
 | `status` | `character varying(30)` | NO | `'draft'::character varying` |
 | `is_restricted` | `boolean` | NO | `false` |
 | `content_type` | `character varying(50)` | NO | `'lecture'::character varying` |
@@ -286,7 +286,7 @@ Recorded video with media/transcription metadata; soft-deletable archive entity.
 | `title` | `character varying(500)` | NO |  |
 | `subtitle` | `character varying(500)` | YES |  |
 | `slug` | `character varying(255)` | NO |  |
-| `code` | `character varying(50)` | YES |  |
+| `event_code` | `character varying(50)` | YES |  |
 | `status` | `character varying(30)` | NO | `'draft'::character varying` |
 | `is_restricted` | `boolean` | NO | `false` |
 | `content_type` | `character varying(50)` | NO | `'lecture'::character varying` |

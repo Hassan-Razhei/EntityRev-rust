@@ -27,6 +27,10 @@ pub struct Publisher {
     pub logo_path: Option<String>,
     #[default]
     pub metadata: serde_json::Value,
+    pub address: Option<String>,
+    pub email: Option<String>,
+    pub phone: Option<String>,
+    pub created_by: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     pub deleted_at: Option<Timestamp>,

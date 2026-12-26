@@ -7,6 +7,7 @@ const mock = vi.hoisted(() => ({
     routerGet: vi.fn(),
     routerPost: vi.fn(),
     routerReload: vi.fn(),
+    routerVisit: vi.fn(),
     confirmAction: vi.fn(),
     page: {
         url: '/admin/dashboard?page=1#books',
@@ -38,6 +39,7 @@ vi.mock('@inertiajs/vue3', async () => {
             get: mock.routerGet,
             post: mock.routerPost,
             reload: mock.routerReload,
+            visit: mock.routerVisit,
         },
     };
 });
@@ -219,6 +221,26 @@ const staticCardsConfig = {
     },
 };
 
+const clickableCategoriesConfig = {
+    key: 'categories',
+    title: 'التصنيفات',
+    static: true,
+    rowClickable: true,
+    rowHref: (row: { show_url?: string | null }) => row.show_url ?? null,
+    columns: [
+        { key: 'name', label: 'الاسم', field: 'name', required: true },
+        { key: 'actions', label: 'الإجراءات', cell: 'actions', required: true },
+    ],
+    cards: { titleField: 'name' },
+};
+
+const CATEGORY_ROW = {
+    id: 'cat-1',
+    name: 'التصنيف',
+    show_url: '/categories/cat-1',
+    edit_url: '/categories/cat-1/edit',
+};
+
 const wrappers: Array<{ unmount: () => void }> = [];
 
 beforeEach(() => {
@@ -226,6 +248,7 @@ beforeEach(() => {
     mock.routerGet.mockClear();
     mock.routerPost.mockClear();
     mock.routerReload.mockClear();
+    mock.routerVisit.mockClear();
     mock.confirmAction.mockReset();
     mock.confirmAction.mockResolvedValue(true);
     mock.page.props.auth.user.can = { curate_metadata: true, soft_delete: true };
@@ -826,6 +849,52 @@ describe('AssetTable server-paginated navigation', () => {
         await headerCell(wrapper, 'الحالة').trigger('click');
         await nextTick();
         expect(mock.routerGet).toHaveBeenCalledTimes(callsBefore);
+    });
+});
+
+describe('AssetTable clickable rows', () => {
+    it('navigates from clickable table rows and cards while ignoring nested controls', async () => {
+        const wrapper = mountTable({ config: clickableCategoriesConfig, asset: { data: [CATEGORY_ROW], meta: META } });
+        await nextTick();
+
+        expect(wrapper.find('tbody a[href="/categories/cat-1"]').exists()).toBe(true);
+        expect(wrapper.find('tbody a[href="/categories/cat-1/edit"]').exists()).toBe(true);
+
+        await bodyRows(wrapper)[0].trigger('click');
+        expect(mock.routerVisit).toHaveBeenCalledWith('/categories/cat-1');
+
+        await wrapper.find('tbody a[href="/categories/cat-1"]').trigger('click');
+        expect(mock.routerVisit).toHaveBeenCalledTimes(1);
+
+        await switchToView(wrapper, 'بطاقات');
+
+        await wrapper.find('[data-card-id="cat-1"]').trigger('click');
+        expect(mock.routerVisit).toHaveBeenCalledTimes(2);
+        expect(mock.routerVisit).toHaveBeenLastCalledWith('/categories/cat-1');
+
+        await wrapper.find('[data-card-id="cat-1"] a[href="/categories/cat-1/edit"]').trigger('click');
+        expect(mock.routerVisit).toHaveBeenCalledTimes(2);
+    });
+
+    it('requires a safe row href and rowClickable before navigating', async () => {
+        const unsafe = mountTable({
+            config: {
+                ...clickableCategoriesConfig,
+                rowHref: () => 'javascript:alert(1)',
+            },
+            asset: { data: [CATEGORY_ROW], meta: META },
+        });
+        await nextTick();
+        await bodyRows(unsafe)[0].trigger('click');
+        expect(mock.routerVisit).not.toHaveBeenCalled();
+
+        const disabled = mountTable({
+            config: { ...clickableCategoriesConfig, rowClickable: false },
+            asset: { data: [CATEGORY_ROW], meta: META },
+        });
+        await nextTick();
+        await bodyRows(disabled)[0].trigger('click');
+        expect(mock.routerVisit).not.toHaveBeenCalled();
     });
 });
 

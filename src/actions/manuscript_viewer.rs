@@ -22,7 +22,7 @@ pub struct ViewerManuscript {
     pub id: Uuid,
     pub title: String,
     pub slug: String,
-    pub code: Option<String>,
+    pub work_code: Option<String>,
     pub catalog_number: Option<String>,
     pub cover_path: Option<String>,
     pub file_path: Option<String>,
@@ -35,7 +35,7 @@ impl ViewerManuscript {
             id: manuscript.id,
             title: manuscript.title.clone(),
             slug: manuscript.slug.clone(),
-            code: manuscript.code.clone(),
+            work_code: manuscript.work_code.clone(),
             catalog_number: manuscript.catalog_number.clone(),
             cover_path: manuscript.cover_path.clone(),
             file_path: manuscript.file_path.clone(),
@@ -55,17 +55,17 @@ impl ViewerManuscript {
     }
 }
 
-/// Other visible manuscripts sharing this manuscript's code, each with its pages.
+/// Other visible manuscripts sharing this manuscript's work code, each with its pages.
 pub async fn siblings_for(
     manuscript: &Manuscript,
     can_view_restricted: bool,
 ) -> laravel::Result<Vec<ViewerManuscript>> {
-    let Some(code) = manuscript.code.as_deref() else {
+    let Some(work_code) = manuscript.work_code.as_deref() else {
         return Ok(Vec::new());
     };
 
     let mut query = Manuscript::query()
-        .filter(Manuscript::is_visible() & Manuscript::id.ne(manuscript.id) & Manuscript::code.eq(code));
+        .filter(Manuscript::is_visible() & Manuscript::id.ne(manuscript.id) & Manuscript::work_code.eq(work_code));
     if !can_view_restricted {
         query = query.filter(Manuscript::is_restricted.eq(false));
     }

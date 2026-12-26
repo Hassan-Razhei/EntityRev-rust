@@ -104,11 +104,11 @@ Seeded development dataset (asserted by `tests/seeders.rs` on `db:seed`):
 | Categories | 12 | hierarchy with `quran-sciences`, `hadith`, `arabic-language`, etc. |
 | Topics | 11 | hierarchy under `sharia-sciences`, `linguistic-sciences`, etc. |
 | Tags | 15 | free tags |
-| Series | 4 | seeded series |
+| Series | 5 | hierarchy with `kind` (`tafsir-lessons` → `tafsir-fatiha`) |
 | Books | 8 | including `sahih-al-bukhari`, `al-itqan`, `alfiyyat-ibn-malik`, etc. |
-| Manuscripts | 6 | including `sahih-bukhari-manuscript` code `MS-BUKHARI-01` |
-| Audios | 6 | including `audio-grammar-intro` |
-| Videos | 5 | including `video-usul-tafsir` |
+| Manuscripts | 6 | including `sahih-bukhari-manuscript` work code `MS-BUKHARI-01` |
+| Audios | 7 | including `audio-grammar-intro` and base/revised pair (`audio-tafsir-fatiha` → `audio-tafsir-fatiha-revised`) |
+| Videos | 6 | including `video-usul-tafsir` and base/approved pair (`video-usul-tafsir` → `video-usul-tafsir-approved`) |
 | Publishers | 4 | including `risala-publishers` |
 | Versions | 8 | editions linked to works |
 | Content nodes | 15 | trees for seeded book/manuscript/audio/video entities, all with `last_editor_id` set |

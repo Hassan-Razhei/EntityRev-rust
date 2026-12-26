@@ -218,6 +218,7 @@ pub struct User {
     pub remember_token: Option<RememberToken>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
+    pub deleted_at: Option<Timestamp>,
 }
 
 impl User {

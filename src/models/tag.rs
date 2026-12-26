@@ -17,6 +17,9 @@ pub struct Tag {
     #[column("type")]
     #[default]
     pub tag_type: String,
+    #[default]
+    pub metadata: serde_json::Value,
+    pub created_by: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

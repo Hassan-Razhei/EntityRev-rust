@@ -67,6 +67,15 @@ pub struct Version {
     pub ocr_status: OcrStatus,
     #[default]
     pub metadata: serde_json::Value,
+    #[default]
+    pub edition_type: String,
+    pub publication_place: Option<String>,
+    pub barcode: Option<String>,
+    pub call_number: Option<String>,
+    #[default]
+    pub copies_count: i32,
+    pub notes: Option<String>,
+    pub created_by: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     pub deleted_at: Option<Timestamp>,

@@ -15,7 +15,9 @@ CREATE TABLE public.tags (
     slug character varying(255) NOT NULL,
     type character varying(100) DEFAULT 'general'::character varying NOT NULL,
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    metadata jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_by uuid
 );
 
 ALTER SEQUENCE public.tags_serial_number_seq OWNED BY public.tags.serial_number;
@@ -33,6 +35,11 @@ ALTER TABLE ONLY public.tags
 
 CREATE INDEX idx_tags_type ON public.tags USING btree (type);
 
+ALTER TABLE ONLY public.tags
+    ADD CONSTRAINT tags_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+CREATE INDEX idx_tags_metadata_gin ON public.tags USING gin (metadata);
+
 COMMENT ON TABLE public.tags IS 'الوسوم الحرة';
 
 COMMENT ON COLUMN public.tags.id IS 'المعرّف';
@@ -48,6 +55,9 @@ COMMENT ON COLUMN public.tags.type IS 'نمط الوسم';
 COMMENT ON COLUMN public.tags.created_at IS 'تاريخ الإنشاء';
 
 COMMENT ON COLUMN public.tags.updated_at IS 'تاريخ التحديث';
+
+COMMENT ON COLUMN public.tags.metadata IS 'البيانات الوصفية';
+COMMENT ON COLUMN public.tags.created_by IS 'أنشئ بواسطة';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

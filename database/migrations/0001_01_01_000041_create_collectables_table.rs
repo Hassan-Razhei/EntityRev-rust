@@ -6,7 +6,8 @@ const SQL: &str = r#"CREATE TABLE public.collectables (
     entity_type character varying(50) NOT NULL,
     entity_id uuid NOT NULL,
     order_column integer DEFAULT 0 NOT NULL,
-    added_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    added_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    notes text
 );
 
 ALTER TABLE ONLY public.collectables
@@ -26,6 +27,8 @@ COMMENT ON COLUMN public.collectables.entity_id IS 'معرف الكيان';
 COMMENT ON COLUMN public.collectables.order_column IS 'ترتيب الكيان';
 
 COMMENT ON COLUMN public.collectables.added_at IS 'تاريخ الإضافة';
+
+COMMENT ON COLUMN public.collectables.notes IS 'ملاحظات';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

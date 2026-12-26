@@ -38,6 +38,11 @@ pub struct Author {
     pub avatar_path: Option<String>,
     #[default]
     pub metadata: serde_json::Value,
+    #[default]
+    pub is_classical: bool,
+    pub created_by: Option<Uuid>,
+    #[default]
+    pub views_count: i32,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     pub deleted_at: Option<Timestamp>,

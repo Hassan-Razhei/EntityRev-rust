@@ -15,7 +15,7 @@ CREATE TABLE public.videos (
     title character varying(500) NOT NULL,
     subtitle character varying(500),
     slug character varying(255) NOT NULL,
-    code character varying(50),
+    event_code character varying(50),
     status character varying(30) DEFAULT 'draft'::character varying NOT NULL,
     is_restricted boolean DEFAULT false NOT NULL,
     content_type character varying(50) DEFAULT 'lecture'::character varying NOT NULL,
@@ -149,7 +149,7 @@ COMMENT ON COLUMN public.videos.subtitle IS 'العنوان الفرعي';
 
 COMMENT ON COLUMN public.videos.slug IS 'المعرف النصي';
 
-COMMENT ON COLUMN public.videos.code IS 'الرمز التحقيقي';
+COMMENT ON COLUMN public.videos.event_code IS 'رمز الحدث';
 
 COMMENT ON COLUMN public.videos.status IS 'حالة التسجيل';
 

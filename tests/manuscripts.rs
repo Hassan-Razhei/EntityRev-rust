@@ -85,6 +85,7 @@ async fn a_curator_can_create_a_manuscript(app: Application) -> laravel::Result<
         .form(vec![
             ("title", "Al-Shifa".to_owned()),
             ("original_title", "Kitab al-Shifa".to_owned()),
+            ("work_code", "SHIFA-1".to_owned()),
             ("scribe", "Ibn Sina".to_owned()),
             ("status", "collated".to_owned()),
             ("century", "5".to_owned()),
@@ -104,6 +105,7 @@ async fn a_curator_can_create_a_manuscript(app: Application) -> laravel::Result<
 
     response.assert_redirect_to(format!("/manuscripts/{}", manuscript.id));
     assert_eq!(manuscript.slug, "al-shifa");
+    assert_eq!(manuscript.work_code.as_deref(), Some("SHIFA-1"));
     assert_eq!(manuscript.status, ManuscriptStatus::Collated);
     assert_eq!(manuscript.century, Some(5));
     assert_eq!(manuscript.pages_count, 120);
@@ -112,6 +114,27 @@ async fn a_curator_can_create_a_manuscript(app: Application) -> laravel::Result<
     assert_eq!(manuscript.lines_per_page, Some(21));
     assert_eq!(manuscript.inscriptions.as_deref(), Some("وقف على المدرسة"));
     assert_eq!(manuscript.book_id, Some(book.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn manuscript_copies_can_share_a_work_code(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    for title in ["Copy One", "Copy Two"] {
+        app.post("/manuscripts")
+            .acting_as(&user)
+            .form([("title", title), ("work_code", "SHIFA-SHARED")])
+            .await
+            .assert_redirect();
+    }
+
+    let copies = Manuscript::query()
+        .filter(Manuscript::work_code.eq("SHIFA-SHARED"))
+        .get()
+        .await?;
+    assert_eq!(copies.len(), 2);
 
     Ok(())
 }
@@ -351,11 +374,13 @@ async fn a_guest_is_redirected_to_login_from_the_manuscript_viewer(app: Applicat
 }
 
 #[laravel::test]
-async fn the_manuscript_viewer_shows_ordered_pages_and_same_code_siblings(app: Application) -> laravel::Result<()> {
+async fn the_manuscript_viewer_shows_ordered_pages_and_same_work_code_siblings(
+    app: Application,
+) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Researcher).create().await?;
     let mut manuscript = Manuscript::factory().titled("Al-Shifa").create().await?;
     update!(manuscript {
-        code: Some("SHIFA-1".to_owned()),
+        work_code: Some("SHIFA-1".to_owned()),
         cover_path: Some("covers/shifa.jpg".to_owned()),
     })
     .await?;
@@ -393,7 +418,7 @@ async fn the_manuscript_viewer_shows_ordered_pages_and_same_code_siblings(app: A
 
     let mut sibling = Manuscript::factory().titled("Al-Shifa copy").create().await?;
     update!(sibling {
-        code: Some("SHIFA-1".to_owned())
+        work_code: Some("SHIFA-1".to_owned())
     })
     .await?;
     ContentNode::factory()
@@ -405,7 +430,7 @@ async fn the_manuscript_viewer_shows_ordered_pages_and_same_code_siblings(app: A
 
     let mut unrelated = Manuscript::factory().titled("Al-Qanun").create().await?;
     update!(unrelated {
-        code: Some("SHIFA-2".to_owned())
+        work_code: Some("SHIFA-2".to_owned())
     })
     .await?;
     ContentNode::factory()
@@ -421,6 +446,7 @@ async fn the_manuscript_viewer_shows_ordered_pages_and_same_code_siblings(app: A
         .assert_inertia()
         .component("Manuscripts/Viewer")
         .equals("manuscript.title", "Al-Shifa")
+        .equals("manuscript.work_code", "SHIFA-1")
         .equals("manuscript.children.0.title", "Page 1")
         .equals("manuscript.children.1.title", "Page 2")
         .equals("manuscript.children.2.title", "Page 3")
@@ -431,6 +457,7 @@ async fn the_manuscript_viewer_shows_ordered_pages_and_same_code_siblings(app: A
         )
         .equals("manuscript.children.2.image_url", "/stream/image/covers/shifa.jpg")
         .equals("siblings.0.title", "Al-Shifa copy")
+        .equals("siblings.0.work_code", "SHIFA-1")
         .equals("siblings.0.children.0.title", "Copy page 1")
         .missing("siblings.1")
         .equals("active_child_id", serde_json::Value::Null);

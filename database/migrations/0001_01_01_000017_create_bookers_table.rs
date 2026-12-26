@@ -23,6 +23,9 @@ CREATE TABLE public.bookers (
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at timestamp(6) with time zone,
+    era character varying(100),
+    city character varying(100),
+    created_by uuid,
     CONSTRAINT chk_bookers_type CHECK (((type)::text = ANY ((ARRAY['person'::character varying, 'organization'::character varying, 'committee'::character varying, 'academy'::character varying])::text[])))
 );
 
@@ -47,6 +50,9 @@ CREATE INDEX idx_bookers_metadata_gin ON public.bookers USING gin (metadata);
 CREATE INDEX idx_bookers_slug ON public.bookers USING btree (slug);
 
 CREATE INDEX idx_bookers_type ON public.bookers USING btree (type);
+
+ALTER TABLE ONLY public.bookers
+    ADD CONSTRAINT bookers_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 COMMENT ON TABLE public.bookers IS 'المحققون';
 
@@ -77,6 +83,10 @@ COMMENT ON COLUMN public.bookers.created_at IS 'تاريخ الإنشاء';
 COMMENT ON COLUMN public.bookers.updated_at IS 'تاريخ التحديث';
 
 COMMENT ON COLUMN public.bookers.deleted_at IS 'ختم الحذف';
+
+COMMENT ON COLUMN public.bookers.era IS 'العصر';
+COMMENT ON COLUMN public.bookers.city IS 'المدينة';
+COMMENT ON COLUMN public.bookers.created_by IS 'أنشئ بواسطة';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

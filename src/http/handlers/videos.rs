@@ -28,7 +28,7 @@ pub async fn index(Query(filters): Query<VideoFilters>) -> laravel::Result<Page>
         query = query.filter(
             Video::title.contains(&filters.q)
                 | Video::subtitle.contains(&filters.q)
-                | Video::code.contains(&filters.q)
+                | Video::event_code.contains(&filters.q)
                 | Video::speaker.contains(&filters.q)
                 | Video::event_name.contains(&filters.q)
                 | Video::description.contains(&filters.q),
@@ -77,7 +77,7 @@ pub struct NewVideo {
     #[validate(max_length(500))]
     pub subtitle: Option<String>,
     #[validate(max_length(50))]
-    pub code: Option<String>,
+    pub event_code: Option<String>,
     #[serde(default)]
     pub status: MediaStatus,
     #[serde(default)]
@@ -225,7 +225,7 @@ pub struct UpdateVideo {
     #[validate(max_length(500))]
     pub subtitle: Sometimes<Option<String>>,
     #[validate(max_length(50))]
-    pub code: Sometimes<Option<String>>,
+    pub event_code: Sometimes<Option<String>>,
     pub status: Sometimes<MediaStatus>,
     pub is_restricted: Sometimes<bool>,
     #[validate(max_length(50))]

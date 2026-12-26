@@ -16,7 +16,11 @@ const SQL: &str = r#"CREATE TABLE public.node_revisions (
     change_summary text,
     reason character varying(255),
     created_by uuid,
-    created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    change_type character varying(50) DEFAULT 'edit'::character varying NOT NULL,
+    patch_diff jsonb,
+    is_minor boolean DEFAULT false NOT NULL,
+    is_approved boolean DEFAULT true NOT NULL
 );
 
 ALTER TABLE ONLY public.node_revisions
@@ -65,6 +69,11 @@ COMMENT ON COLUMN public.node_revisions.change_summary IS 'ملخص التغيي
 COMMENT ON COLUMN public.node_revisions.reason IS 'سبب التعديل';
 
 COMMENT ON COLUMN public.node_revisions.created_at IS 'تاريخ المراجعة';
+
+COMMENT ON COLUMN public.node_revisions.change_type IS 'نوع التغيير';
+COMMENT ON COLUMN public.node_revisions.patch_diff IS 'فرق التعديل';
+COMMENT ON COLUMN public.node_revisions.is_minor IS 'تعديل طفيف';
+COMMENT ON COLUMN public.node_revisions.is_approved IS 'معتمد';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

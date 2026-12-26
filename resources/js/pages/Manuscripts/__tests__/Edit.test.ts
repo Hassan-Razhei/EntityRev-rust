@@ -62,7 +62,7 @@ const makeManuscript = (overrides: Record<string, unknown> = {}) => ({
     id: 'manuscript-1',
     title: 'كتاب الشفاء',
     original_title: 'الشقاء',
-    code: 'MS-1',
+    work_code: 'MS-1',
     status: 'draft',
     completeness_status: 'complete',
     is_restricted: false,

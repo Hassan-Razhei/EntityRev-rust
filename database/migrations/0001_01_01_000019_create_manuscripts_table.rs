@@ -17,7 +17,7 @@ CREATE TABLE public.manuscripts (
     slug character varying(255) NOT NULL,
     status character varying(30) DEFAULT 'draft'::character varying NOT NULL,
     is_restricted boolean DEFAULT false NOT NULL,
-    code character varying(50),
+    work_code character varying(50),
     catalog_number character varying(100),
     parts character varying(255),
     book_id uuid,
@@ -146,7 +146,7 @@ COMMENT ON COLUMN public.manuscripts.status IS 'حالة النسخة';
 
 COMMENT ON COLUMN public.manuscripts.is_restricted IS 'الكيان مقيد ويحتاج صلاحية استعراض خاصة';
 
-COMMENT ON COLUMN public.manuscripts.code IS 'الرمز التحقيقي';
+COMMENT ON COLUMN public.manuscripts.work_code IS 'رمز المصنف';
 
 COMMENT ON COLUMN public.manuscripts.catalog_number IS 'رقم الفهرس';
 

@@ -34,9 +34,9 @@
                         </div>
 
                         <div class="space-y-2">
-                            <label for="code" class="text-sm font-medium text-gray-300">الرمز</label>
-                            <input id="code" v-model="form.code" type="text" dir="ltr" class="input" />
-                            <p v-if="form.errors.code" class="text-xs text-red-400">{{ form.errors.code }}</p>
+                            <label for="work_code" class="text-sm font-medium text-gray-300">رمز المصنف</label>
+                            <input id="work_code" v-model="form.work_code" type="text" dir="ltr" class="input" />
+                            <p v-if="form.errors.work_code" class="text-xs text-red-400">{{ form.errors.work_code }}</p>
                         </div>
 
                         <div class="space-y-2">
@@ -360,7 +360,7 @@ interface Manuscript {
     id: string;
     title: string;
     original_title: string | null;
-    code: string | null;
+    work_code: string | null;
     status: string;
     completeness_status: string;
     is_restricted: boolean;
@@ -408,7 +408,7 @@ const props = defineProps<{
 const form = useForm({
     title: props.manuscript.title,
     original_title: props.manuscript.original_title ?? '',
-    code: props.manuscript.code ?? '',
+    work_code: props.manuscript.work_code ?? '',
     status: props.manuscript.status,
     completeness_status: props.manuscript.completeness_status,
     is_restricted: props.manuscript.is_restricted,

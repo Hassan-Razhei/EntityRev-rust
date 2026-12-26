@@ -3,7 +3,8 @@ use laravel::db::Transaction;
 
 const SQL: &str = r#"CREATE TABLE public.book_topic (
     book_id uuid NOT NULL,
-    topic_id uuid NOT NULL
+    topic_id uuid NOT NULL,
+    created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 ALTER TABLE ONLY public.book_topic
@@ -18,6 +19,8 @@ ALTER TABLE ONLY public.book_topic
 CREATE INDEX idx_book_topic_topic ON public.book_topic USING btree (topic_id);
 
 COMMENT ON TABLE public.book_topic IS 'جسر ربط';
+
+COMMENT ON COLUMN public.book_topic.created_at IS 'تاريخ الإنشاء';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

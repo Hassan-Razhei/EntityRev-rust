@@ -89,6 +89,7 @@ async fn a_curator_can_create_an_audio(app: Application) -> laravel::Result<()> 
         .form(vec![
             ("title", "Lesson One".to_owned()),
             ("subtitle", "Introduction".to_owned()),
+            ("event_code", "EVT-AUDIO-1".to_owned()),
             ("speaker", "Ibn Sina".to_owned()),
             ("status", "verified".to_owned()),
             ("duration_ms", "65000".to_owned()),
@@ -107,6 +108,7 @@ async fn a_curator_can_create_an_audio(app: Application) -> laravel::Result<()> 
 
     response.assert_redirect_to(format!("/audios/{}", audio.id));
     assert_eq!(audio.slug, "lesson-one");
+    assert_eq!(audio.event_code.as_deref(), Some("EVT-AUDIO-1"));
     assert_eq!(audio.status, MediaStatus::Verified);
     assert_eq!(audio.duration_ms, 65_000);
     assert!(audio.recording_date.is_some());
@@ -114,6 +116,31 @@ async fn a_curator_can_create_an_audio(app: Application) -> laravel::Result<()> 
     assert_eq!(audio.book_id, Some(book.id));
     assert_eq!(audio.base_audio_id, Some(base_audio.id));
     assert_eq!(audio.keep_priority, 5);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn recordings_can_share_an_event_code_and_search_by_it(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    for title in ["Session Part 1", "Session Part 2"] {
+        app.post("/audios")
+            .acting_as(&user)
+            .form([("title", title), ("event_code", "EVT-SHARED")])
+            .await
+            .assert_redirect();
+    }
+
+    let recordings = Audio::query().filter(Audio::event_code.eq("EVT-SHARED")).get().await?;
+    assert_eq!(recordings.len(), 2);
+
+    app.get("/audios?q=EVT-SHARED")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("audios.total", 2);
 
     Ok(())
 }
@@ -234,14 +261,14 @@ async fn linking_a_missing_author_to_an_audio_is_rejected(app: Application) -> l
 async fn the_show_page_displays_an_audio(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let base_audio = Audio::factory().titled("Original Recording").create().await?;
-    let mut audio = Audio::factory().titled("Lesson One").create().await?;
-    update!(audio {
-        base_audio_id: Some(base_audio.id),
-        keep_priority: 7,
-        folder: Some("imports/audio/lesson".to_owned()),
-        file_last_modified_at: Some(laravel::now()),
-    })
-    .await?;
+    let modified_at: laravel::time::Timestamp = "2026-12-01T10:00:00Z".parse().expect("timestamp");
+    let audio = Audio::factory()
+        .titled("Lesson One")
+        .based_on(&base_audio)
+        .with_keep_priority(7)
+        .with_source("imports/audio/lesson", modified_at)
+        .create()
+        .await?;
 
     app.get(format!("/audios/{}", audio.id))
         .acting_as(&user)

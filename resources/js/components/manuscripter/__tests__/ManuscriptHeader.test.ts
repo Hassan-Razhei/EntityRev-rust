@@ -18,7 +18,7 @@ const makeManuscript = (
 ): ManuscriptVersionData => ({
     id,
     catalog_number: catalogNumber,
-    code: catalogNumber,
+    work_code: catalogNumber,
     children: pageSlugs.map((slug, index) => ({
         id: `${id}-page-${index + 1}`,
         slug,
@@ -29,7 +29,7 @@ const makeManuscript = (
 
 const MANUSCRIPT = makeManuscript('manuscript-header', 'MS-001', ['p1', 'p2', 'p3', 'p4'], {
     title: 'ديوان المخطوط',
-    code: 'MS-001-x',
+    work_code: 'MS-001-x',
 });
 
 const SIBLING = makeManuscript('sibling-header', 'MS-002', ['s1', 's2']);

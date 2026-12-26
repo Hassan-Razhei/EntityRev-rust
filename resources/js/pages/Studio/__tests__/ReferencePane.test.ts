@@ -21,7 +21,7 @@ const MANUSCRIPT_ENTITY: StudioEntity = {
 const MANUSCRIPT: ManuscriptVersionData = {
     id: 'manuscript-1',
     title: 'المخطوطة',
-    code: 'MS-1',
+    work_code: 'MS-1',
     children: [
         { id: 'page-1', slug: 'page-1', title: 'الصفحة الأولى', image_url: '/stream/image/page-1.jpg' },
         { id: 'page-2', slug: 'page-2', title: 'الصفحة الثانية', image_url: '/stream/image/page-2.jpg' },

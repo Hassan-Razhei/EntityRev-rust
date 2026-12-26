@@ -28,6 +28,13 @@ pub struct NodeRevision {
     pub change_summary: Option<String>,
     pub reason: Option<String>,
     pub created_by: Option<Uuid>,
+    #[default]
+    pub change_type: String,
+    pub patch_diff: Option<serde_json::Value>,
+    #[default]
+    pub is_minor: bool,
+    #[default]
+    pub is_approved: bool,
     pub created_at: Timestamp,
 }
 

@@ -15,6 +15,8 @@ const SQL: &str = r#"CREATE TABLE public.notes (
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at timestamp(6) with time zone,
+    title character varying(500),
+    metadata jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT chk_notes_highlight_color CHECK (((highlight_color)::text = ANY ((ARRAY['yellow'::character varying, 'green'::character varying, 'blue'::character varying, 'pink'::character varying, 'orange'::character varying, 'purple'::character varying])::text[])))
 );
 
@@ -54,6 +56,9 @@ COMMENT ON COLUMN public.notes.created_at IS 'تاريخ الإنشاء';
 COMMENT ON COLUMN public.notes.updated_at IS 'تاريخ التحديث';
 
 COMMENT ON COLUMN public.notes.deleted_at IS 'ختم الحذف';
+
+COMMENT ON COLUMN public.notes.title IS 'العنوان';
+COMMENT ON COLUMN public.notes.metadata IS 'البيانات الوصفية';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

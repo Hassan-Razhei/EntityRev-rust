@@ -87,7 +87,7 @@ Each file holds model struct, enums/factories and (for user/comment/note) polici
 | `studio/locks.rs` | Node/document lock acquire/heartbeat/release/assert, `LockFailure`/`LockConflict`, `cleanup_expired_locks` (SQL `cleanup_orphaned_locks()` + document lock delete) |
 | `studio/segments.rs` | `create_segment`, `update_segment`, `destroy_segment` (media-only validation, time bounds, slug/order, resequencing, soft delete) |
 | `reader.rs` | `ReaderNode`, `ReaderSibling`, `hierarchy`, `manuscript_pages`, `can_read`, `position_for`, `save_position` |
-| `manuscript_viewer.rs` | `ViewerManuscript`/`ViewerPage`, `siblings_for` (same code, visibility/restriction), page image fallback/stream URL mapping |
+| `manuscript_viewer.rs` | `ViewerManuscript`/`ViewerPage`, `siblings_for` (same `work_code`, visibility/restriction), page image fallback/stream URL mapping |
 | `dashboard/stats.rs` | `stats()` flat KPI map, `status_meta()`, `asset_statuses()`, status values/helpers, studio status constants |
 | `dashboard/cockpit.rs` | `CockpitFilters`, `Cockpit` and row/page structs, filtered/paginated asset queries, search/sort/category filters, recent users/activities, deletions (retention days), taxonomy/studio/version lists, `db_columns` allow-listed raw columns |
 | `system/commands.rs` | `SystemCommand` whitelist enum (`cache:clear`, `migrate:status`, `route:list`, `db:seed`, `inspire`), parse/run, `CommandOutput`, migration status formatting, route table formatting; unit test for whitelist |

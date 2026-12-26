@@ -29,19 +29,19 @@ impl LanguageDirection {
 }
 
 /// A language of the archive's works.
-///
-/// The table carries `created_at` only, so the model declares no `updated_at`.
 #[model]
 pub struct Language {
     pub id: Uuid,
     pub code: String,
     pub name_arabic: String,
     pub name_native: String,
+    pub name_en: Option<String>,
     #[default]
     pub direction: LanguageDirection,
     #[default]
     pub is_active: bool,
     pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 
     #[has_many]
     pub versions: HasMany<Version>,

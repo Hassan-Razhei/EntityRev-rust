@@ -28,7 +28,7 @@ pub async fn index(Query(filters): Query<AudioFilters>) -> laravel::Result<Page>
         query = query.filter(
             Audio::title.contains(&filters.q)
                 | Audio::subtitle.contains(&filters.q)
-                | Audio::code.contains(&filters.q)
+                | Audio::event_code.contains(&filters.q)
                 | Audio::speaker.contains(&filters.q)
                 | Audio::event_name.contains(&filters.q)
                 | Audio::description.contains(&filters.q),
@@ -76,7 +76,7 @@ pub struct NewAudio {
     #[validate(max_length(500))]
     pub subtitle: Option<String>,
     #[validate(max_length(50))]
-    pub code: Option<String>,
+    pub event_code: Option<String>,
     #[serde(default)]
     pub status: MediaStatus,
     #[serde(default)]
@@ -209,7 +209,7 @@ pub struct UpdateAudio {
     #[validate(max_length(500))]
     pub subtitle: Sometimes<Option<String>>,
     #[validate(max_length(50))]
-    pub code: Sometimes<Option<String>>,
+    pub event_code: Sometimes<Option<String>>,
     pub status: Sometimes<MediaStatus>,
     pub is_restricted: Sometimes<bool>,
     #[validate(max_length(50))]

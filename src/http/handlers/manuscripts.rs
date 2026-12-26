@@ -27,7 +27,7 @@ pub async fn index(Query(filters): Query<ManuscriptFilters>) -> laravel::Result<
         query = query.filter(
             Manuscript::title.contains(&filters.q)
                 | Manuscript::original_title.contains(&filters.q)
-                | Manuscript::code.contains(&filters.q)
+                | Manuscript::work_code.contains(&filters.q)
                 | Manuscript::catalog_number.contains(&filters.q)
                 | Manuscript::scribe.contains(&filters.q)
                 | Manuscript::repository.contains(&filters.q)
@@ -78,7 +78,7 @@ pub struct NewManuscript {
     #[validate(max_length(500))]
     pub original_title: Option<String>,
     #[validate(max_length(50))]
-    pub code: Option<String>,
+    pub work_code: Option<String>,
     #[serde(default)]
     pub status: ManuscriptStatus,
     #[serde(default)]
@@ -213,7 +213,7 @@ pub struct UpdateManuscript {
     #[validate(max_length(500))]
     pub original_title: Sometimes<Option<String>>,
     #[validate(max_length(50))]
-    pub code: Sometimes<Option<String>>,
+    pub work_code: Sometimes<Option<String>>,
     pub status: Sometimes<ManuscriptStatus>,
     pub is_restricted: Sometimes<bool>,
     #[validate(max_length(100))]

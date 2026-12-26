@@ -401,20 +401,20 @@ async fn dashboard_search_matches_manuscripts_by_their_own_columns(app: Applicat
 }
 
 #[laravel::test]
-async fn dashboard_search_matches_media_by_title_and_code(app: Application) -> laravel::Result<()> {
+async fn dashboard_search_matches_media_by_title_and_event_code(app: Application) -> laravel::Result<()> {
     use app::models::{Audio, Video};
 
     let admin = User::factory().super_admin().create().await?;
     Audio::factory().titled("Lecture on Fiqh").create().await?;
     let mut coded_audio = Audio::factory().titled("Second audio").create().await?;
     update!(coded_audio {
-        code: Some("AUD-77".to_owned())
+        event_code: Some("AUD-77".to_owned())
     })
     .await?;
     Video::factory().titled("Lesson on Aqida").create().await?;
     let mut coded_video = Video::factory().titled("Second video").create().await?;
     update!(coded_video {
-        code: Some("VID-88".to_owned())
+        event_code: Some("VID-88".to_owned())
     })
     .await?;
 
@@ -701,7 +701,7 @@ async fn dashboard_asset_urls_stay_relative_and_never_leak_paths(app: Applicatio
     Publisher::factory().named("Dar al-Kutub").create().await?;
     Collection::factory().named("Al-Maktaba").create().await?;
     Series::factory().titled("Silsila").create().await?;
-    Category::factory().named("Philosophy").create().await?;
+    let category = Category::factory().named("Philosophy").create().await?;
     let mut removed = Book::factory().titled("Old edition").create().await?;
     update!(removed {
         deleted_at: laravel::now()
@@ -733,6 +733,8 @@ async fn dashboard_asset_urls_stay_relative_and_never_leak_paths(app: Applicatio
         "collections.0.edit_url",
         "series.0.show_url",
         "series.0.edit_url",
+        "categories.0.show_url",
+        "categories.0.edit_url",
         "deletions.0.restore_url",
     ] {
         let url = page
@@ -741,6 +743,17 @@ async fn dashboard_asset_urls_stay_relative_and_never_leak_paths(app: Applicatio
             .unwrap_or_else(|| panic!("`{path}` should be a string URL"));
         assert!(url.starts_with('/'), "`{path}` should be app-relative, got `{url}`");
     }
+
+    let expected_show = format!("/categories/{}", category.id);
+    let expected_edit = format!("/categories/{}/edit", category.id);
+    assert_eq!(
+        page.prop("categories.0.show_url").and_then(|value| value.as_str()),
+        Some(expected_show.as_str())
+    );
+    assert_eq!(
+        page.prop("categories.0.edit_url").and_then(|value| value.as_str()),
+        Some(expected_edit.as_str())
+    );
 
     // The whole props payload must stay free of server filesystem paths.
     for (key, value) in &page.page().props {
@@ -768,7 +781,7 @@ async fn dashboard_returns_null_for_every_missing_optional_value(app: Applicatio
 
     let mut manuscript = Manuscript::factory().titled("Minimal manuscript").create().await?;
     update!(manuscript {
-        code: None::<String>,
+        work_code: None::<String>,
         original_title: None::<String>,
         scribe: None::<String>,
         copy_date: None::<String>,
@@ -790,7 +803,7 @@ async fn dashboard_returns_null_for_every_missing_optional_value(app: Applicatio
 
     let mut audio = Audio::factory().titled("Minimal audio").create().await?;
     update!(audio {
-        code: None::<String>,
+        event_code: None::<String>,
         speaker: None::<String>,
         duration_ms: 0,
         format: "".to_owned(),
@@ -803,7 +816,7 @@ async fn dashboard_returns_null_for_every_missing_optional_value(app: Applicatio
 
     let mut video = Video::factory().titled("Minimal video").create().await?;
     update!(video {
-        code: None::<String>,
+        event_code: None::<String>,
         speaker: None::<String>,
         duration_ms: 0,
         format: "".to_owned(),
@@ -877,7 +890,7 @@ async fn dashboard_returns_null_for_every_missing_optional_value(app: Applicatio
         ("books.data.0.author", "author"),
         ("books.data.0.isbn", "isbn"),
         ("books.data.0.description", "description"),
-        ("manuscripts.data.0.code", "code"),
+        ("manuscripts.data.0.work_code", "work_code"),
         ("manuscripts.data.0.original_title", "original_title"),
         ("manuscripts.data.0.author", "author"),
         ("manuscripts.data.0.scribe", "scribe"),
@@ -892,7 +905,7 @@ async fn dashboard_returns_null_for_every_missing_optional_value(app: Applicatio
         ("manuscripts.data.0.condition", "condition"),
         ("manuscripts.data.0.notes", "notes"),
         ("manuscripts.data.0.description", "description"),
-        ("audios.data.0.code", "code"),
+        ("audios.data.0.event_code", "event_code"),
         ("audios.data.0.author", "author"),
         ("audios.data.0.duration", "duration"),
         ("audios.data.0.format", "format"),
@@ -900,7 +913,7 @@ async fn dashboard_returns_null_for_every_missing_optional_value(app: Applicatio
         ("audios.data.0.sample_rate", "sample_rate"),
         ("audios.data.0.file_size", "file_size"),
         ("audios.data.0.description", "description"),
-        ("videos.data.0.code", "code"),
+        ("videos.data.0.event_code", "event_code"),
         ("videos.data.0.author", "author"),
         ("videos.data.0.duration", "duration"),
         ("videos.data.0.format", "format"),
@@ -1041,7 +1054,7 @@ async fn dashboard_maps_real_asset_columns_and_derived_values(app: Application) 
 
     let mut manuscript = Manuscript::factory().titled("Real manuscript").create().await?;
     update!(manuscript {
-        code: Some("MS-REAL".to_owned()),
+        work_code: Some("MS-REAL".to_owned()),
         original_title: Some("Original title".to_owned()),
         scribe: Some("Real scribe".to_owned()),
         copy_date: Some("812 هـ".to_owned()),
@@ -1063,7 +1076,7 @@ async fn dashboard_maps_real_asset_columns_and_derived_values(app: Application) 
 
     let mut audio = Audio::factory().titled("Real audio").create().await?;
     update!(audio {
-        code: Some("AUD-REAL".to_owned()),
+        event_code: Some("AUD-REAL".to_owned()),
         speaker: Some("Speaker A".to_owned()),
         duration_ms: 3_723_000,
         format: "wav".to_owned(),
@@ -1076,7 +1089,7 @@ async fn dashboard_maps_real_asset_columns_and_derived_values(app: Application) 
 
     let mut video = Video::factory().titled("Real video").create().await?;
     update!(video {
-        code: Some("VID-REAL".to_owned()),
+        event_code: Some("VID-REAL".to_owned()),
         speaker: None::<String>,
         duration_ms: 4_500_000,
         format: "mkv".to_owned(),
@@ -1207,7 +1220,7 @@ async fn dashboard_maps_real_asset_columns_and_derived_values(app: Application) 
         .equals("books.data.0.reader_url", format!("/books/{}/reader", book.slug));
 
     page.equals("manuscripts.data.0.title", "Real manuscript")
-        .equals("manuscripts.data.0.code", "MS-REAL")
+        .equals("manuscripts.data.0.work_code", "MS-REAL")
         .equals("manuscripts.data.0.original_title", "Original title")
         .equals("manuscripts.data.0.author", "Real author")
         .equals("manuscripts.data.0.scribe", "Real scribe")
@@ -1224,7 +1237,7 @@ async fn dashboard_maps_real_asset_columns_and_derived_values(app: Application) 
         .equals("manuscripts.data.0.description", "وصف");
 
     page.equals("audios.data.0.title", "Real audio")
-        .equals("audios.data.0.code", "AUD-REAL")
+        .equals("audios.data.0.event_code", "AUD-REAL")
         .equals("audios.data.0.author", "Speaker A")
         .equals("audios.data.0.duration", "01:02:03")
         .equals("audios.data.0.format", "WAV")
@@ -1234,7 +1247,7 @@ async fn dashboard_maps_real_asset_columns_and_derived_values(app: Application) 
         .equals("audios.data.0.description", "Audio description");
 
     page.equals("videos.data.0.title", "Real video")
-        .equals("videos.data.0.code", "VID-REAL")
+        .equals("videos.data.0.event_code", "VID-REAL")
         .equals("videos.data.0.author", "Real author")
         .equals("videos.data.0.duration", "01:15:00")
         .equals("videos.data.0.format", "MKV")

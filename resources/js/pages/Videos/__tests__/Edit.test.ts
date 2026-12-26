@@ -36,7 +36,7 @@ vi.mock('../../../composables/resourceUpload', async (importOriginal) => {
 import VideosEdit from '../Edit.vue';
 const AppLayoutStub = { name: 'AppLayout', props: ['title'], template: '<div><slot /></div>' };
 const makeVideo = (overrides: Record<string, unknown> = {}) => ({
-    id: 'video-1', title: 'المحاضرة الأولى', subtitle: 'مقدمة', code: 'VD-1', status: 'published', is_restricted: false,
+    id: 'video-1', title: 'المحاضرة الأولى', subtitle: 'مقدمة', event_code: 'VD-1', status: 'published', is_restricted: false,
     content_type: 'lecture', speaker: 'ابن سينا', series_id: 'series-1', base_video_id: 'video-2', keep_priority: 4,
     animated_preview_path: 'previews/old.gif', folder: 'imports/videos/lecture',
     file_last_modified_at: '2026-12-01T10:00:00Z', season_number: 2, episode_number: 4,

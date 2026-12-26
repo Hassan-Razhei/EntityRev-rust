@@ -18,7 +18,10 @@ CREATE TABLE public.topics (
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at timestamp(6) with time zone,
-    path public.ltree
+    path public.ltree,
+    canonical_urn character varying(255),
+    metadata jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_by uuid
 );
 
 ALTER SEQUENCE public.topics_serial_number_seq OWNED BY public.topics.serial_number;
@@ -41,6 +44,14 @@ CREATE INDEX idx_topics_parent ON public.topics USING btree (parent_id);
 
 CREATE INDEX idx_topics_path_gist ON public.topics USING gist (path);
 
+ALTER TABLE ONLY public.topics
+    ADD CONSTRAINT topics_canonical_urn_key UNIQUE (canonical_urn);
+
+ALTER TABLE ONLY public.topics
+    ADD CONSTRAINT topics_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+CREATE INDEX idx_topics_metadata_gin ON public.topics USING gin (metadata);
+
 COMMENT ON TABLE public.topics IS 'الموضوعات والفنون';
 
 COMMENT ON COLUMN public.topics.id IS 'المعرّف';
@@ -62,6 +73,10 @@ COMMENT ON COLUMN public.topics.updated_at IS 'تاريخ التحديث';
 COMMENT ON COLUMN public.topics.deleted_at IS 'ختم الحذف';
 
 COMMENT ON COLUMN public.topics.path IS 'المسار الهرمي';
+
+COMMENT ON COLUMN public.topics.canonical_urn IS 'المعرف الكوني';
+COMMENT ON COLUMN public.topics.metadata IS 'البيانات الوصفية';
+COMMENT ON COLUMN public.topics.created_by IS 'أنشئ بواسطة';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

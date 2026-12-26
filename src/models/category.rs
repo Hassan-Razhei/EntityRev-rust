@@ -26,6 +26,12 @@ pub struct Category {
     pub order_index: i32,
     pub icon: Option<String>,
     pub color: Option<String>,
+    pub canonical_urn: Option<String>,
+    #[default]
+    pub is_active: bool,
+    #[default]
+    pub metadata: serde_json::Value,
+    pub created_by: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     pub deleted_at: Option<Timestamp>,

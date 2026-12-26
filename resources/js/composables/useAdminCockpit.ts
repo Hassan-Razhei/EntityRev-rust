@@ -39,7 +39,7 @@ export interface BookRow {
 export interface ManuscriptRow {
     id: string;
     serial: string;
-    code: string | null;
+    work_code: string | null;
     title: string;
     original_title: string | null;
     slug: string;
@@ -69,7 +69,7 @@ export interface ManuscriptRow {
 export interface AudioRow {
     id: string;
     serial: string;
-    code: string | null;
+    event_code: string | null;
     title: string;
     slug: string;
     author: string | null;
@@ -90,7 +90,7 @@ export interface AudioRow {
 export interface VideoRow {
     id: string;
     serial: string;
-    code: string | null;
+    event_code: string | null;
     title: string;
     slug: string;
     author: string | null;
@@ -151,6 +151,8 @@ export interface CategoryRow {
     name: string;
     slug: string;
     books_count: number;
+    show_url: string;
+    edit_url: string;
     db: Record<string, unknown>;
 }
 

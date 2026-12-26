@@ -20,6 +20,7 @@ import {
     type StatusMeta,
 } from '../../composables/useAdminCockpit';
 import {
+    internalHref,
     statusMetaKey,
     type AssetTableConfig,
     type BulkAction,
@@ -102,6 +103,17 @@ const cellSlots = computed<Record<string, Slot>>(() => {
 const rows = computed<T[]>(() => rowsOf(props.asset));
 const meta = computed(() => metaOf(props.asset));
 const total = computed<number>(() => props.stats[props.config.key] ?? meta.value.total);
+
+const rowClickable = computed<boolean>(
+    () => props.config.rowClickable === true && typeof props.config.rowHref === 'function',
+);
+
+function onRowClick(row: T): void {
+    if (!rowClickable.value) return;
+
+    const href = internalHref(props.config.rowHref?.(row));
+    if (href) router.visit(href);
+}
 
 const statusOptions = computed<string[]>(() => props.assetStatuses[props.config.key as keyof AssetStatuses] ?? []);
 
@@ -677,9 +689,11 @@ function reloadAfterAttach(): void {
             :card="activeCards"
             :selectable="Boolean(config.bulkActions?.length)"
             :row-actions="config.rowActions"
+            :row-clickable="rowClickable"
             :empty-title="config.emptyTitle"
             :empty-description="config.emptyDescription"
             @row-action="onRowAction"
+            @row-click="onRowClick"
         >
             <template #actions>
                 <button
@@ -709,9 +723,10 @@ function reloadAfterAttach(): void {
             :sort="currentSort"
             :empty-title="config.emptyTitle"
             :empty-description="config.emptyDescription"
-            :row-clickable="config.rowClickable"
+            :row-clickable="rowClickable"
             @sort="onColumnSort"
             @row-action="onRowAction"
+            @row-click="onRowClick"
         >
             <template v-for="(_, name) in cellSlots" :key="name" #[name]="slotProps">
                 <slot :name="name" v-bind="slotProps" />

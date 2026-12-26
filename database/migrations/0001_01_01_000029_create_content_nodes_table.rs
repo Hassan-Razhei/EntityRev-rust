@@ -33,6 +33,7 @@ const SQL: &str = r#"CREATE TABLE public.content_nodes (
     updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at timestamp(6) with time zone,
     path public.ltree NOT NULL,
+    confidence_score numeric(3,2),
     CONSTRAINT chk_book_no_page_row CHECK ((NOT (((entity_type)::text = 'book'::text) AND ((type)::text = 'page'::text)))),
     CONSTRAINT chk_content_node_type CHECK (((((entity_type)::text = 'book'::text) AND ((type)::text = ANY ((ARRAY['sub-book'::character varying, 'volume'::character varying, 'part'::character varying, 'bab'::character varying, 'chapter'::character varying])::text[]))) OR (((entity_type)::text = 'manuscript'::text) AND ((type)::text = ANY ((ARRAY['folio'::character varying, 'page'::character varying])::text[]))) OR (((entity_type)::text = 'audio'::text) AND ((type)::text = 'segment'::text)) OR (((entity_type)::text = 'video'::text) AND ((type)::text = ANY ((ARRAY['segment'::character varying, 'scene'::character varying])::text[]))))),
     CONSTRAINT chk_content_nodes_depth_non_negative CHECK ((depth >= 0)),
@@ -141,6 +142,8 @@ COMMENT ON COLUMN public.content_nodes.updated_at IS 'تاريخ التحديث'
 COMMENT ON COLUMN public.content_nodes.deleted_at IS 'ختم الحذف';
 
 COMMENT ON COLUMN public.content_nodes.path IS 'المسار الهرمي';
+
+COMMENT ON COLUMN public.content_nodes.confidence_score IS 'درجة الثقة';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

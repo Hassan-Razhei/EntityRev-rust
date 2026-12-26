@@ -5,7 +5,8 @@ const SQL: &str = r#"CREATE TABLE public.seriables (
     series_id uuid NOT NULL,
     entity_type character varying(50) NOT NULL,
     entity_id uuid NOT NULL,
-    "position" integer
+    "position" integer,
+    created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 ALTER TABLE ONLY public.seriables
@@ -23,6 +24,8 @@ COMMENT ON COLUMN public.seriables.entity_type IS 'نوع الكيان';
 COMMENT ON COLUMN public.seriables.entity_id IS 'معرف الكيان';
 
 COMMENT ON COLUMN public.seriables."position" IS 'ترتيب الحلقة داخل السلسلة؛ NULL يعني غير محسوم';
+
+COMMENT ON COLUMN public.seriables.created_at IS 'تاريخ الإنشاء';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

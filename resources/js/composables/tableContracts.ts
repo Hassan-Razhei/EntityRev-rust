@@ -291,7 +291,10 @@ export interface AssetTableConfig<T extends { id: string }> {
     searchText?: (row: T) => string;
     emptyTitle?: string;
     emptyDescription?: string;
+    /** Static or server lists: make rows/cards activate the resolved internal row URL. */
     rowClickable?: boolean;
+    /** Resolve a row's internal destination when `rowClickable` is enabled. */
+    rowHref?: (row: T) => string | null;
     /** Row actions rendered by the shared actions cell (ability-gated in the cell). */
     rowActions?: RowAction<T>[];
     /** Entity kind posted by the attach row action (`book`, `manuscript`, `audio`, `video`). */

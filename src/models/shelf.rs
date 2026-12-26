@@ -16,8 +16,13 @@ pub struct Shelf {
     pub cabinet_number: Option<String>,
     pub shelf_number: Option<String>,
     pub description: Option<String>,
+    pub capacity: Option<i32>,
+    #[default]
+    pub metadata: serde_json::Value,
+    pub created_by: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    pub deleted_at: Option<Timestamp>,
 
     #[has_many]
     pub versions: HasMany<Version>,

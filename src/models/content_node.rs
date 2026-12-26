@@ -219,6 +219,7 @@ pub struct ContentNode {
     #[default]
     pub is_manually_edited: bool,
     pub last_editor_id: Option<Uuid>,
+    pub confidence_score: Option<Decimal>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     pub deleted_at: Option<Timestamp>,

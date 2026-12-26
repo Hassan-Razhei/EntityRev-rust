@@ -111,7 +111,7 @@ Typical handler pattern (`src/http/handlers/`):
 - Public reader `reader::show` + authenticated `reader::book_show`; `can_read` allows non-restricted or users with `can_view_restricted()`; restricted denials return 404.
 - Per-entity search scans nodes in handler (case-insensitive substring on title/plain_text; snippet/timestamp/page); global search matches up to five titles/names per six catalog types.
 - Reading positions upsert per user/entity; only authenticated users can save.
-- Manuscript viewer builds ordered pages, sibling copies sharing `code`, page image fallback chain.
+- Manuscript viewer builds ordered pages, sibling copies sharing `work_code`, page image fallback chain.
 - `/stream/*` serves files from `MEDIA_ROOT` with path traversal/symlink guards, fallback directories, range support, long cache headers.
 - Details: [Reader and media](reader-and-media.md).
 

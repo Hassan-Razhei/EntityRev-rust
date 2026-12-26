@@ -17,11 +17,11 @@ async fn the_db_seed_command_populates_the_archive_once(_app: Application) -> la
     assert_eq!(first.categories, 12);
     assert_eq!(first.topics, 11);
     assert_eq!(first.tags, 15);
-    assert_eq!(first.series, 4);
+    assert_eq!(first.series, 5);
     assert_eq!(first.books, 8);
     assert_eq!(first.manuscripts, 6);
-    assert_eq!(first.audios, 6);
-    assert_eq!(first.videos, 5);
+    assert_eq!(first.audios, 7);
+    assert_eq!(first.videos, 6);
     assert_eq!(first.publishers, 4);
     assert_eq!(first.versions, 8);
     assert_eq!(first.content_nodes, 15);
@@ -57,7 +57,7 @@ async fn the_db_seed_command_populates_the_archive_once(_app: Application) -> la
         .filter(Manuscript::slug.eq("sahih-bukhari-manuscript"))
         .first_or_fail()
         .await?;
-    assert_eq!(manuscript.code.as_deref(), Some("MS-BUKHARI-01"));
+    assert_eq!(manuscript.work_code.as_deref(), Some("MS-BUKHARI-01"));
     assert_eq!(
         manuscript.original_title.as_deref(),
         Some("الجامع الصحيح المسند من حديث رسول الله ﷺ")
@@ -85,29 +85,83 @@ async fn the_db_seed_command_populates_the_archive_once(_app: Application) -> la
     assert!(manuscript.description.is_some());
     assert!(manuscript.notes.is_some());
 
+    let tafsir_series = Series::query()
+        .filter(Series::slug.eq("tafsir-lessons"))
+        .first_or_fail()
+        .await?;
+    assert_eq!(tafsir_series.kind.as_deref(), Some("program"));
+    assert_eq!(tafsir_series.parent_id, None);
+    let child_series = Series::query()
+        .filter(Series::slug.eq("tafsir-fatiha"))
+        .first_or_fail()
+        .await?;
+    assert_eq!(child_series.parent_id, Some(tafsir_series.id));
+    assert_eq!(child_series.kind.as_deref(), Some("series"));
+
     let audio = Audio::query()
         .filter(Audio::slug.eq("audio-grammar-intro"))
         .first_or_fail()
         .await?;
-    assert_eq!(audio.code.as_deref(), Some("AU-GRAMMAR-01"));
+    assert_eq!(audio.event_code.as_deref(), Some("AU-GRAMMAR-01"));
     assert_eq!(audio.speaker.as_deref(), Some("الأستاذة فاطمة الزهراء"));
     assert_eq!(audio.duration_ms, 2_400_000);
     assert_eq!(audio.format, "wav");
     assert_eq!(audio.bitrate, Some(320));
     assert_eq!(audio.sample_rate, Some(48_000));
     assert_eq!(audio.file_size_bytes, 96_000_000);
+    assert_eq!(audio.keep_priority, 5);
+    assert_eq!(audio.folder.as_deref(), Some("imports/audio/grammar"));
+    assert!(audio.file_last_modified_at.is_some());
+    assert_eq!(audio.base_audio_id, None);
     assert!(audio.description.is_some());
+
+    let base_audio = Audio::query()
+        .filter(Audio::slug.eq("audio-tafsir-fatiha"))
+        .first_or_fail()
+        .await?;
+    let revised_audio = Audio::query()
+        .filter(Audio::slug.eq("audio-tafsir-fatiha-revised"))
+        .first_or_fail()
+        .await?;
+    assert_eq!(revised_audio.base_audio_id, Some(base_audio.id));
+    assert_eq!(revised_audio.keep_priority, 3);
+    assert_eq!(revised_audio.folder.as_deref(), Some("imports/audio/tafsir/revised"));
+    assert!(revised_audio.file_last_modified_at.is_some());
 
     let video = Video::query()
         .filter(Video::slug.eq("video-usul-tafsir"))
         .first_or_fail()
         .await?;
-    assert_eq!(video.code.as_deref(), Some("VD-USUL-01"));
+    assert_eq!(video.event_code.as_deref(), Some("VD-USUL-01"));
     assert_eq!(video.duration_ms, 4_500_000);
     assert_eq!(video.format, "mp4");
     assert_eq!(video.bitrate, Some(3_000));
     assert_eq!(video.file_size_bytes, 1_800_000_000);
+    assert_eq!(video.keep_priority, 10);
+    assert_eq!(video.folder.as_deref(), Some("imports/videos/usul-tafsir"));
+    assert_eq!(
+        video.animated_preview_path.as_deref(),
+        Some("thumbs/previews/video-usul-tafsir.gif")
+    );
+    assert!(video.file_last_modified_at.is_some());
+    assert_eq!(video.base_video_id, None);
     assert!(video.description.is_some());
+
+    let approved_video = Video::query()
+        .filter(Video::slug.eq("video-usul-tafsir-approved"))
+        .first_or_fail()
+        .await?;
+    assert_eq!(approved_video.base_video_id, Some(video.id));
+    assert_eq!(approved_video.keep_priority, 4);
+    assert_eq!(
+        approved_video.animated_preview_path.as_deref(),
+        Some("thumbs/previews/video-usul-tafsir-approved.gif")
+    );
+    assert_eq!(
+        approved_video.folder.as_deref(),
+        Some("imports/videos/usul-tafsir/approved")
+    );
+    assert!(approved_video.file_last_modified_at.is_some());
 
     let book = Book::query()
         .filter(Book::slug.eq("sahih-al-bukhari"))

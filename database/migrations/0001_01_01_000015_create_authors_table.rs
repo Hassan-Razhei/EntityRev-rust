@@ -34,6 +34,9 @@ CREATE TABLE public.authors (
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at timestamp(6) with time zone,
+    is_classical boolean DEFAULT true NOT NULL,
+    created_by uuid,
+    views_count integer DEFAULT 0 NOT NULL,
     CONSTRAINT chk_authors_century CHECK (((century_hijri IS NULL) OR ((century_hijri >= 1) AND (century_hijri <= 15))))
 );
 
@@ -66,6 +69,9 @@ CREATE INDEX idx_authors_madhab ON public.authors USING btree (madhab);
 CREATE INDEX idx_authors_metadata_gin ON public.authors USING gin (metadata);
 
 CREATE INDEX idx_authors_viaf ON public.authors USING btree (viaf_id);
+
+ALTER TABLE ONLY public.authors
+    ADD CONSTRAINT authors_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 COMMENT ON TABLE public.authors IS 'الأعلام';
 
@@ -118,6 +124,10 @@ COMMENT ON COLUMN public.authors.created_at IS 'تاريخ الإنشاء';
 COMMENT ON COLUMN public.authors.updated_at IS 'تاريخ التحديث';
 
 COMMENT ON COLUMN public.authors.deleted_at IS 'ختم الحذف';
+
+COMMENT ON COLUMN public.authors.is_classical IS 'مؤلف تراثي';
+COMMENT ON COLUMN public.authors.created_by IS 'أنشئ بواسطة';
+COMMENT ON COLUMN public.authors.views_count IS 'عدد المشاهدات';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

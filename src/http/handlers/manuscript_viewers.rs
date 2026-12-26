@@ -14,7 +14,7 @@ pub struct ViewerParams {
     child_id: Option<String>,
 }
 
-/// The immersive manuscript viewer, with its pages and same-code sibling copies.
+/// The immersive manuscript viewer, with its pages and same-work-code sibling copies.
 pub async fn show(
     Authenticated(user): Authenticated<User>,
     manuscript: Manuscript,

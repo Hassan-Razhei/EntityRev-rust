@@ -49,6 +49,10 @@ pub struct Comment {
     pub status: CommentStatus,
     #[default]
     pub is_internal: bool,
+    #[default]
+    pub likes_count: i32,
+    #[default]
+    pub metadata: serde_json::Value,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     pub deleted_at: Option<Timestamp>,

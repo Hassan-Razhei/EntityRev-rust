@@ -61,6 +61,9 @@ pub struct Note {
     pub content: String,
     #[default]
     pub is_private: bool,
+    pub title: Option<String>,
+    #[default]
+    pub metadata: serde_json::Value,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     pub deleted_at: Option<Timestamp>,

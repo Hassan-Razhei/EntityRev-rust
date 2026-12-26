@@ -6,13 +6,13 @@ import { useManuscriptStore } from '../../composables/manuscriptStore';
 const store = useManuscriptStore();
 
 const workCode = computed(() => {
-    const code = store.manuscript?.code;
+    const workCode = store.manuscript?.work_code;
 
-    if (!code) {
+    if (!workCode) {
         return '';
     }
 
-    return code.includes('-') ? code.split('-').slice(0, -1).join('-') : code;
+    return workCode.includes('-') ? workCode.split('-').slice(0, -1).join('-') : workCode;
 });
 
 const toggleVersion = (id: string): void => {
@@ -38,7 +38,7 @@ const setVersionShotFromInput = (versionId: string, event: Event): void => {
     >
         <!-- Right section: navigation tools -->
         <div class="flex flex-1 items-center gap-4 md:flex-initial">
-            <!-- Work title & code -->
+            <!-- Work title & work code -->
             <div class="mr-2 flex flex-col text-white/90">
                 <span class="max-w-[200px] truncate text-[14px] font-bold">{{ store.manuscript?.title }}</span>
                 <span class="font-mono text-[9px] uppercase tracking-widest text-white/40">{{ workCode }}</span>

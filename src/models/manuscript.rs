@@ -95,7 +95,7 @@ pub struct Manuscript {
     pub status: ManuscriptStatus,
     #[default]
     pub is_restricted: bool,
-    pub code: Option<String>,
+    pub work_code: Option<String>,
     pub catalog_number: Option<String>,
     pub parts: Option<String>,
     pub book_id: Option<Uuid>,
@@ -209,7 +209,7 @@ impl ManuscriptFactory {
         let title = fake.sentence();
         let slug = fake.unique().slug();
         let original_title = fake.sentence();
-        let code = format!("MS-{:04}-ZZ", fake.number(1..=9_999_u32));
+        let work_code = format!("MS-{:04}-ZZ", fake.number(1..=9_999_u32));
         let catalog_number = format!("{:03}/{:04}", fake.number(1..=999_u32), fake.number(1..=9_999_u32));
         let parts = fake.number(1..=8_u32).to_string();
         let copy_date = format!("{} هـ", fake.number(700..=1_400_u32));
@@ -236,7 +236,7 @@ impl ManuscriptFactory {
             title,
             slug,
             original_title: Some(original_title),
-            code: Some(code),
+            work_code: Some(work_code),
             catalog_number: Some(catalog_number),
             parts: Some(parts),
             is_autograph: fake.boolean(15),

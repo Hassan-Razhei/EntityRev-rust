@@ -6,7 +6,8 @@ const SQL: &str = r#"CREATE TABLE public.authorables (
     authorable_type character varying(50) NOT NULL,
     authorable_id uuid NOT NULL,
     is_primary boolean DEFAULT true NOT NULL,
-    created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    order_index integer DEFAULT 0 NOT NULL
 );
 
 ALTER TABLE ONLY public.authorables
@@ -28,6 +29,8 @@ COMMENT ON COLUMN public.authorables.authorable_id IS 'معرف الأصل';
 COMMENT ON COLUMN public.authorables.is_primary IS 'المؤلف الرئيسي';
 
 COMMENT ON COLUMN public.authorables.created_at IS 'تاريخ الإنشاء';
+
+COMMENT ON COLUMN public.authorables.order_index IS 'ترتيب المؤلف';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

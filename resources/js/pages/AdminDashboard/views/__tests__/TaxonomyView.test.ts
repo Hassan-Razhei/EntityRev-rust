@@ -69,4 +69,26 @@ describe('AdminDashboard TaxonomyView', () => {
             wrapper.unmount();
         }
     });
+
+    it('wires clickable category rows to their show URLs and exposes view/edit actions', () => {
+        const wrapper = mount(TaxonomyView, {
+            props: {
+                taxonomyType: 'categories',
+                items: [{ id: 'cat-1', show_url: '/categories/cat-1', edit_url: '/categories/cat-1/edit' }] as never,
+                filters,
+                stats: {},
+            },
+            global: { stubs: { AssetTable: AssetTableStub } },
+        });
+        wrappers.push(wrapper);
+
+        const config = wrapper.findComponent(AssetTableStub).props('config') as {
+            rowClickable?: boolean;
+            rowHref?: (row: { show_url: string }) => string | null;
+            columns: { key: string; cell?: string }[];
+        };
+        expect(config.rowClickable).toBe(true);
+        expect(config.rowHref?.({ show_url: '/categories/cat-1' })).toBe('/categories/cat-1');
+        expect(config.columns.some((column) => column.key === 'actions' && column.cell === 'actions')).toBe(true);
+    });
 });

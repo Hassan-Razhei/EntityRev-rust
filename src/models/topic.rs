@@ -16,6 +16,10 @@ pub struct Topic {
     pub slug: String,
     pub description: Option<String>,
     pub parent_id: Option<Uuid>,
+    pub canonical_urn: Option<String>,
+    #[default]
+    pub metadata: serde_json::Value,
+    pub created_by: Option<Uuid>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     pub deleted_at: Option<Timestamp>,

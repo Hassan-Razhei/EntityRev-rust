@@ -36,7 +36,7 @@ vi.mock('../../../composables/resourceUpload', async (importOriginal) => {
 import AudiosEdit from '../Edit.vue';
 const AppLayoutStub = { name: 'AppLayout', props: ['title'], template: '<div><slot /></div>' };
 const makeAudio = (overrides: Record<string, unknown> = {}) => ({
-    id: 'audio-1', title: 'الدرس الأول', subtitle: 'مقدمة', code: 'AU-1', status: 'published', is_restricted: false,
+    id: 'audio-1', title: 'الدرس الأول', subtitle: 'مقدمة', event_code: 'AU-1', status: 'published', is_restricted: false,
     content_type: 'lecture', speaker: 'ابن سينا', series_id: 'series-1', base_audio_id: 'audio-2', keep_priority: 5,
     folder: 'imports/audio/lesson', file_last_modified_at: '2026-12-01T10:00:00Z', episode_number: 4, event_name: 'ندوة',
     recording_date: '2024-05-01', recording_hijri_year: 1445, recording_location: 'دمشق', recording_city: 'دمشق',

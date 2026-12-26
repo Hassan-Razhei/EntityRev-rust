@@ -304,16 +304,8 @@ async fn a_curator_can_update_a_series(app: Application) -> laravel::Result<()> 
 async fn updating_a_series_rejects_self_and_descendant_parents(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Editor).create().await?;
     let root = Series::factory().titled("Root").create().await?;
-    let mut child = Series::factory().titled("Child").create().await?;
-    update!(child {
-        parent_id: Some(root.id)
-    })
-    .await?;
-    let mut grandchild = Series::factory().titled("Grandchild").create().await?;
-    update!(grandchild {
-        parent_id: Some(child.id)
-    })
-    .await?;
+    let child = Series::factory().titled("Child").child_of(&root).create().await?;
+    let grandchild = Series::factory().titled("Grandchild").child_of(&child).create().await?;
 
     let root_id = root.id.to_string();
     app.patch(format!("/series/{}", root.id))

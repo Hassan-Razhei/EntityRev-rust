@@ -168,7 +168,7 @@ pub struct BookRow {
 pub struct ManuscriptRow {
     pub id: Uuid,
     pub serial: String,
-    pub code: Option<String>,
+    pub work_code: Option<String>,
     pub title: String,
     pub original_title: Option<String>,
     pub slug: String,
@@ -199,7 +199,7 @@ pub struct ManuscriptRow {
 pub struct AudioRow {
     pub id: Uuid,
     pub serial: String,
-    pub code: Option<String>,
+    pub event_code: Option<String>,
     pub title: String,
     pub slug: String,
     pub author: Option<String>,
@@ -221,7 +221,7 @@ pub struct AudioRow {
 pub struct VideoRow {
     pub id: Uuid,
     pub serial: String,
-    pub code: Option<String>,
+    pub event_code: Option<String>,
     pub title: String,
     pub slug: String,
     pub author: Option<String>,
@@ -299,6 +299,8 @@ pub struct CategoryRow {
     pub name: String,
     pub slug: String,
     pub books_count: i64,
+    pub show_url: String,
+    pub edit_url: String,
     pub db: Map<String, Value>,
 }
 
@@ -525,7 +527,7 @@ fn audios(filters: &CockpitFilters) -> db::Builder<Audio> {
     let mut query = Audio::query().filter(Audio::is_visible());
 
     if let Some(search) = filters.search() {
-        query = query.filter(Audio::title.contains(search) | Audio::code.contains(search));
+        query = query.filter(Audio::title.contains(search) | Audio::event_code.contains(search));
     }
 
     if let Some(statuses) = selected_statuses(filters, &MediaStatus::ALL) {
@@ -548,7 +550,7 @@ fn videos(filters: &CockpitFilters) -> db::Builder<Video> {
     let mut query = Video::query().filter(Video::is_visible());
 
     if let Some(search) = filters.search() {
-        query = query.filter(Video::title.contains(search) | Video::code.contains(search));
+        query = query.filter(Video::title.contains(search) | Video::event_code.contains(search));
     }
 
     if let Some(statuses) = selected_statuses(filters, &MediaStatus::ALL) {
@@ -802,7 +804,7 @@ fn manuscript_row(manuscript: Manuscript) -> ManuscriptRow {
     ManuscriptRow {
         id: manuscript.id,
         serial: serial(manuscript.serial_number),
-        code: optional_text(manuscript.code),
+        work_code: optional_text(manuscript.work_code),
         title: manuscript.title,
         original_title,
         slug: manuscript.slug,
@@ -845,7 +847,7 @@ fn audio_row(audio: Audio) -> AudioRow {
     AudioRow {
         id: audio.id,
         serial: serial(audio.serial_number),
-        code: optional_text(audio.code),
+        event_code: optional_text(audio.event_code),
         title: audio.title,
         slug: audio.slug,
         author,
@@ -877,7 +879,7 @@ fn video_row(video: Video) -> VideoRow {
     VideoRow {
         id: video.id,
         serial: serial(video.serial_number),
-        code: optional_text(video.code),
+        event_code: optional_text(video.event_code),
         title: video.title,
         slug: video.slug,
         author,
@@ -1185,12 +1187,17 @@ async fn categories() -> laravel::Result<Vec<CategoryRow>> {
                     .unwrap_or(Value::Null),
             );
 
+            let show_url = format!("/categories/{}", category.id);
+            let edit_url = format!("/categories/{}/edit", category.id);
+
             CategoryRow {
                 id: category.id,
                 serial_number: category.serial_number,
                 name: category.name,
                 slug: category.slug,
                 books_count: books_count.get(&category.id).copied().unwrap_or(0),
+                show_url,
+                edit_url,
                 db,
             }
         })
@@ -1589,7 +1596,7 @@ const MANUSCRIPT_COLUMNS: &[&str] = &[
     "slug",
     "status",
     "is_restricted",
-    "code",
+    "work_code",
     "catalog_number",
     "parts",
     "book_id",
@@ -1651,7 +1658,7 @@ const AUDIO_COLUMNS: &[&str] = &[
     "title",
     "subtitle",
     "slug",
-    "code",
+    "event_code",
     "status",
     "is_restricted",
     "content_type",
@@ -1708,7 +1715,7 @@ const VIDEO_COLUMNS: &[&str] = &[
     "title",
     "subtitle",
     "slug",
-    "code",
+    "event_code",
     "status",
     "is_restricted",
     "content_type",
@@ -1793,6 +1800,9 @@ const AUTHOR_COLUMNS: &[&str] = &[
     "created_at",
     "updated_at",
     "deleted_at",
+    "is_classical",
+    "created_by",
+    "views_count",
 ];
 
 const PUBLISHER_COLUMNS: &[&str] = &[
@@ -1811,6 +1821,10 @@ const PUBLISHER_COLUMNS: &[&str] = &[
     "created_at",
     "updated_at",
     "deleted_at",
+    "address",
+    "email",
+    "phone",
+    "created_by",
 ];
 
 const VERSION_COLUMNS: &[&str] = &[
@@ -1840,6 +1854,13 @@ const VERSION_COLUMNS: &[&str] = &[
     "created_at",
     "updated_at",
     "deleted_at",
+    "edition_type",
+    "publication_place",
+    "barcode",
+    "call_number",
+    "copies_count",
+    "notes",
+    "created_by",
 ];
 
 const COLLECTION_COLUMNS: &[&str] = &[
@@ -1854,6 +1875,11 @@ const COLLECTION_COLUMNS: &[&str] = &[
     "created_at",
     "updated_at",
     "deleted_at",
+    "canonical_urn",
+    "parent_id",
+    "cover_path",
+    "metadata",
+    "created_by",
 ];
 
 const SERIES_COLUMNS: &[&str] = &[
@@ -1870,6 +1896,9 @@ const SERIES_COLUMNS: &[&str] = &[
     "deleted_at",
     "parent_id",
     "kind",
+    "canonical_urn",
+    "metadata",
+    "created_by",
 ];
 
 const TOPIC_COLUMNS: &[&str] = &[
@@ -1883,6 +1912,9 @@ const TOPIC_COLUMNS: &[&str] = &[
     "updated_at",
     "deleted_at",
     "path",
+    "canonical_urn",
+    "metadata",
+    "created_by",
 ];
 
 const TAG_COLUMNS: &[&str] = &[
@@ -1893,6 +1925,8 @@ const TAG_COLUMNS: &[&str] = &[
     "type",
     "created_at",
     "updated_at",
+    "metadata",
+    "created_by",
 ];
 
 const CATEGORY_COLUMNS: &[&str] = &[
@@ -1910,6 +1944,10 @@ const CATEGORY_COLUMNS: &[&str] = &[
     "updated_at",
     "deleted_at",
     "path",
+    "canonical_urn",
+    "is_active",
+    "metadata",
+    "created_by",
 ];
 
 const USER_COLUMNS: &[&str] = &[
@@ -1925,6 +1963,7 @@ const USER_COLUMNS: &[&str] = &[
     "last_studio_child_id",
     "created_at",
     "updated_at",
+    "deleted_at",
 ];
 
 const ACTIVITY_COLUMNS: &[&str] = &[

@@ -9,6 +9,8 @@ const SQL: &str = r#"CREATE TABLE public.languages (
     direction character varying(3) DEFAULT 'rtl'::character varying NOT NULL,
     is_active boolean DEFAULT true NOT NULL,
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    name_en character varying(100),
+    updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     CONSTRAINT chk_languages_direction CHECK (((direction)::text = ANY ((ARRAY['rtl'::character varying, 'ltr'::character varying])::text[])))
 );
 
@@ -35,6 +37,9 @@ COMMENT ON COLUMN public.languages.direction IS 'اتجاه الكتابة';
 COMMENT ON COLUMN public.languages.is_active IS 'حالة التفعيل';
 
 COMMENT ON COLUMN public.languages.created_at IS 'تاريخ الإنشاء';
+
+COMMENT ON COLUMN public.languages.name_en IS 'الاسم بالإنجليزية';
+COMMENT ON COLUMN public.languages.updated_at IS 'تاريخ التحديث';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

@@ -21,6 +21,10 @@ const SQL: &str = r#"CREATE TABLE public.knowledge_links (
     verified_at timestamp(6) with time zone,
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at timestamp(6) with time zone,
+    anchor_text character varying(500),
+    status character varying(30) DEFAULT 'active'::character varying NOT NULL,
+    notes text,
+    updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     CONSTRAINT chk_klinks_source_type CHECK (((source_type)::text = ANY ((ARRAY['book'::character varying, 'manuscript'::character varying, 'audio'::character varying, 'video'::character varying, 'content_node'::character varying, 'quran_ayah'::character varying, 'matn_node'::character varying])::text[]))),
     CONSTRAINT chk_klinks_target_type CHECK (((target_type)::text = ANY ((ARRAY['book'::character varying, 'manuscript'::character varying, 'audio'::character varying, 'video'::character varying, 'content_node'::character varying, 'quran_ayah'::character varying, 'matn_node'::character varying])::text[])))
 );
@@ -81,6 +85,11 @@ COMMENT ON COLUMN public.knowledge_links.verified_at IS 'تاريخ الاعتم
 COMMENT ON COLUMN public.knowledge_links.created_at IS 'تاريخ الإنشاء';
 
 COMMENT ON COLUMN public.knowledge_links.deleted_at IS 'ختم الحذف';
+
+COMMENT ON COLUMN public.knowledge_links.anchor_text IS 'نص المرساة';
+COMMENT ON COLUMN public.knowledge_links.status IS 'الحالة';
+COMMENT ON COLUMN public.knowledge_links.notes IS 'ملاحظات';
+COMMENT ON COLUMN public.knowledge_links.updated_at IS 'تاريخ التحديث';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

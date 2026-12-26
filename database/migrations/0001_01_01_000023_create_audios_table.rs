@@ -15,7 +15,7 @@ CREATE TABLE public.audios (
     title character varying(500) NOT NULL,
     subtitle character varying(500),
     slug character varying(255) NOT NULL,
-    code character varying(50),
+    event_code character varying(50),
     status character varying(30) DEFAULT 'draft'::character varying NOT NULL,
     is_restricted boolean DEFAULT false NOT NULL,
     content_type character varying(50) DEFAULT 'lecture'::character varying NOT NULL,
@@ -135,7 +135,7 @@ COMMENT ON COLUMN public.audios.subtitle IS 'العنوان الفرعي';
 
 COMMENT ON COLUMN public.audios.slug IS 'المعرف النصي';
 
-COMMENT ON COLUMN public.audios.code IS 'الرمز التحقيقي';
+COMMENT ON COLUMN public.audios.event_code IS 'رمز الحدث';
 
 COMMENT ON COLUMN public.audios.status IS 'حالة التسجيل';
 

@@ -15,7 +15,8 @@ const SQL: &str = r#"CREATE TABLE public.users (
     last_studio_child_id character varying(255),
     remember_token character varying(100),
     created_at timestamp(6) with time zone,
-    updated_at timestamp(6) with time zone
+    updated_at timestamp(6) with time zone,
+    deleted_at timestamp(6) with time zone
 );
 
 ALTER TABLE ONLY public.users
@@ -55,6 +56,8 @@ COMMENT ON COLUMN public.users.last_studio_type IS 'الاستوديو';
 COMMENT ON COLUMN public.users.last_studio_slug IS 'الأصل';
 
 COMMENT ON COLUMN public.users.last_studio_child_id IS 'العقدة';
+
+COMMENT ON COLUMN public.users.deleted_at IS 'ختم الحذف';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

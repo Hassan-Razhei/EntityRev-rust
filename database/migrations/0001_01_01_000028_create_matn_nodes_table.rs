@@ -23,6 +23,8 @@ const SQL: &str = r#"CREATE TABLE public.matn_nodes (
     updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at timestamp(6) with time zone,
     path public.ltree,
+    created_by uuid,
+    updated_by uuid,
     CONSTRAINT chk_matn_entity_type CHECK (((matn_entity_type)::text = ANY ((ARRAY['book'::character varying, 'manuscript'::character varying])::text[]))),
     CONSTRAINT chk_matn_node_type CHECK (((type)::text = ANY ((ARRAY['sub-book'::character varying, 'bab'::character varying, 'fasl'::character varying, 'matn_sentence'::character varying, 'matn_bayt'::character varying])::text[]))),
     CONSTRAINT chk_matn_style CHECK (((matn_style)::text = ANY ((ARRAY['prose'::character varying, 'verse'::character varying])::text[])))
@@ -55,6 +57,12 @@ CREATE INDEX idx_matn_nodes_parent_order ON public.matn_nodes USING btree (paren
 CREATE INDEX idx_matn_nodes_path_gist ON public.matn_nodes USING gist (path);
 
 CREATE INDEX idx_matn_nodes_type_style ON public.matn_nodes USING btree (type, matn_style);
+
+ALTER TABLE ONLY public.matn_nodes
+    ADD CONSTRAINT matn_nodes_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
+ALTER TABLE ONLY public.matn_nodes
+    ADD CONSTRAINT matn_nodes_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 COMMENT ON TABLE public.matn_nodes IS 'المتون';
 
@@ -97,6 +105,9 @@ COMMENT ON COLUMN public.matn_nodes.updated_at IS 'تاريخ التحديث';
 COMMENT ON COLUMN public.matn_nodes.deleted_at IS 'ختم الحذف';
 
 COMMENT ON COLUMN public.matn_nodes.path IS 'المسار الهرمي';
+
+COMMENT ON COLUMN public.matn_nodes.created_by IS 'أنشئ بواسطة';
+COMMENT ON COLUMN public.matn_nodes.updated_by IS 'حُدّث بواسطة';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

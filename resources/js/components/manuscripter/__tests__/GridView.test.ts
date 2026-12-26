@@ -13,7 +13,7 @@ import GridView from '../GridView.vue';
 const makeManuscript = (id: string, catalogNumber: string, pageSlugs: string[]): ManuscriptVersionData => ({
     id,
     catalog_number: catalogNumber,
-    code: catalogNumber,
+    work_code: catalogNumber,
     children: pageSlugs.map((slug, index) => ({
         id: `${id}-page-${index + 1}`,
         slug,

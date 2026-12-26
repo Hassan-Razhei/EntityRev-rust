@@ -10,6 +10,7 @@ const SQL: &str = r#"CREATE TABLE public.node_redirects (
     node_id uuid NOT NULL,
     http_status smallint DEFAULT '301'::smallint NOT NULL,
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    metadata jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT chk_node_redirects_http_status CHECK ((http_status = ANY (ARRAY[301, 302, 308])))
 );
 
@@ -41,6 +42,8 @@ COMMENT ON COLUMN public.node_redirects.node_id IS 'معرف العقدة';
 COMMENT ON COLUMN public.node_redirects.http_status IS 'رمز التوجيه';
 
 COMMENT ON COLUMN public.node_redirects.created_at IS 'تاريخ الإنشاء';
+
+COMMENT ON COLUMN public.node_redirects.metadata IS 'البيانات الوصفية';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

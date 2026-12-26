@@ -26,6 +26,10 @@ pub struct Series {
     pub deleted_at: Option<Timestamp>,
     pub parent_id: Option<Uuid>,
     pub kind: Option<String>,
+    pub canonical_urn: Option<String>,
+    #[default]
+    pub metadata: serde_json::Value,
+    pub created_by: Option<Uuid>,
 
     #[belongs_to]
     pub author: BelongsTo<Option<Author>>,
@@ -87,5 +91,17 @@ impl SeriesFactory {
         let title = title.to_owned();
 
         self.state(move |series, _| series.title(title.clone()))
+    }
+
+    pub fn with_kind(self, kind: &str) -> Self {
+        let kind = kind.to_owned();
+
+        self.state(move |series, _| series.kind(Some(kind.clone())))
+    }
+
+    pub fn child_of(self, parent: &Series) -> Self {
+        let parent_id = parent.id;
+
+        self.state(move |series, _| series.parent_id(Some(parent_id)))
     }
 }

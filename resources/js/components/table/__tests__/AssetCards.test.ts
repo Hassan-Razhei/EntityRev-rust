@@ -96,6 +96,7 @@ function mountCards(
         selectedIds?: string[];
         selectable?: boolean;
         rowActions?: RowAction<CardRow>[];
+        rowClickable?: boolean;
         emptyTitle?: string;
         emptyDescription?: string;
         statusMeta?: Record<string, { label: string; color: string; group: string; weight: number }>;
@@ -109,6 +110,7 @@ function mountCards(
             selectedIds: options.selectedIds ?? [],
             selectable: options.selectable ?? false,
             rowActions: options.rowActions ?? [],
+            rowClickable: options.rowClickable ?? false,
             emptyTitle: options.emptyTitle,
             emptyDescription: options.emptyDescription,
         } as never,
@@ -343,6 +345,31 @@ describe('AssetCards', () => {
         expect(wrapper.text()).toContain('أضف أول كتاب إلى المكتبة.');
         expect(wrapper.find('button').text()).toBe('إضافة كتاب');
         expect(wrapper.findAll('[data-card-id]')).toHaveLength(0);
+    });
+
+    it('emits row-click for clickable cards and ignores nested controls', async () => {
+        const row = makeRow();
+        const wrapper = mountCards([row], { rowClickable: true, selectable: true });
+        const card = wrapper.find('[data-card-id="book-1"]');
+
+        expect(card.attributes('tabindex')).toBe('0');
+        expect(card.classes()).toContain('cursor-pointer');
+
+        await card.trigger('click');
+        expect(wrapper.emitted('row-click')).toEqual([[row]]);
+
+        await card.trigger('keydown', { key: 'Enter' });
+        expect(wrapper.emitted('row-click')).toEqual([[row], [row]]);
+
+        await card.find('a[href="/books/book-1/reader"]').trigger('click');
+        await card.find('input[type="checkbox"]').trigger('click');
+        expect(wrapper.emitted('row-click')).toEqual([[row], [row]]);
+
+        const readOnly = mountCards([row]);
+        expect(readOnly.find('[data-card-id="book-1"]').classes()).not.toContain('cursor-pointer');
+        expect(readOnly.find('[data-card-id="book-1"]').attributes('tabindex')).toBeUndefined();
+        await readOnly.find('[data-card-id="book-1"]').trigger('click');
+        expect(readOnly.emitted('row-click')).toBeUndefined();
     });
 
     it('forwards visible row actions with their row and honors abilities', async () => {

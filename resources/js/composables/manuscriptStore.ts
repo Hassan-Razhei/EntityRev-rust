@@ -22,7 +22,7 @@ export interface ManuscriptPageData {
 export interface ManuscriptVersionData {
     id: string;
     catalog_number?: string;
-    code?: string;
+    work_code?: string;
     title?: string;
     children?: ManuscriptPageData[];
     file_path?: string;
@@ -71,13 +71,13 @@ function createManuscriptStore() {
         return [
             {
                 id: manuscript.value.id,
-                name: manuscript.value.catalog_number || manuscript.value.code || 'الأصل',
+                name: manuscript.value.catalog_number || manuscript.value.work_code || 'الأصل',
                 manuscript: manuscript.value,
                 pages: manuscript.value.children || [],
             },
             ...(siblings.value || []).map((sibling) => ({
                 id: sibling.id,
-                name: sibling.catalog_number || sibling.code || sibling.title || 'نسخة أخرى',
+                name: sibling.catalog_number || sibling.work_code || sibling.title || 'نسخة أخرى',
                 manuscript: sibling,
                 pages: sibling.children || [],
             })),

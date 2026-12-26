@@ -23,7 +23,7 @@ pub struct Video {
     pub title: String,
     pub subtitle: Option<String>,
     pub slug: String,
-    pub code: Option<String>,
+    pub event_code: Option<String>,
     #[default]
     pub status: MediaStatus,
     #[default]
@@ -151,7 +151,7 @@ impl VideoFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Video> {
         let title = fake.sentence();
         let slug = fake.unique().slug();
-        let code = format!("VD-{:04}", fake.number(1..=9_999_u32));
+        let event_code = format!("VD-{:04}", fake.number(1..=9_999_u32));
         let speaker = fake.name();
         let duration_ms = fake.number(60_000_i64..=7_200_000);
         let format = fake.pick(&["mp4", "mkv", "webm"]).to_string();
@@ -160,7 +160,7 @@ impl VideoFactory {
         create!(Video {
             title,
             slug,
-            code: Some(code),
+            event_code: Some(event_code),
             speaker: Some(speaker),
             duration_ms,
             format,
@@ -177,5 +177,31 @@ impl VideoFactory {
 
     pub fn with_status(self, status: MediaStatus) -> Self {
         self.state(move |video, _| video.status(status))
+    }
+
+    pub fn based_on(self, base: &Video) -> Self {
+        let base_video_id = base.id;
+
+        self.state(move |video, _| video.base_video_id(Some(base_video_id)))
+    }
+
+    pub fn with_keep_priority(self, keep_priority: i16) -> Self {
+        self.state(move |video, _| video.keep_priority(keep_priority))
+    }
+
+    pub fn with_source(self, folder: &str, modified_at: Timestamp) -> Self {
+        let folder = folder.to_owned();
+
+        self.state(move |video, _| {
+            video
+                .folder(Some(folder.clone()))
+                .file_last_modified_at(Some(modified_at))
+        })
+    }
+
+    pub fn with_animated_preview(self, path: &str) -> Self {
+        let path = path.to_owned();
+
+        self.state(move |video, _| video.animated_preview_path(Some(path.clone())))
     }
 }

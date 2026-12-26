@@ -28,6 +28,13 @@ const SQL: &str = r#"CREATE TABLE public.versions (
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at timestamp(6) with time zone,
+    edition_type character varying(50) DEFAULT 'critical'::character varying NOT NULL,
+    publication_place character varying(255),
+    barcode character varying(100),
+    call_number character varying(100),
+    copies_count integer DEFAULT 1 NOT NULL,
+    notes text,
+    created_by uuid,
     CONSTRAINT chk_versions_ocr CHECK (((ocr_status)::text = ANY ((ARRAY['none'::character varying, 'in_progress'::character varying, 'completed'::character varying, 'verified'::character varying])::text[]))),
     CONSTRAINT chk_versions_type CHECK (((versionable_type)::text = ANY ((ARRAY['book'::character varying, 'manuscript'::character varying, 'audio'::character varying, 'video'::character varying])::text[])))
 );
@@ -56,6 +63,12 @@ CREATE INDEX idx_versions_isbn ON public.versions USING btree (isbn) WHERE (isbn
 CREATE INDEX idx_versions_publisher ON public.versions USING btree (publisher_id);
 
 CREATE UNIQUE INDEX uniq_versions_default ON public.versions USING btree (versionable_type, versionable_id) WHERE (is_default IS TRUE);
+
+ALTER TABLE ONLY public.versions
+    ADD CONSTRAINT versions_barcode_key UNIQUE (barcode);
+
+ALTER TABLE ONLY public.versions
+    ADD CONSTRAINT versions_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL;
 
 COMMENT ON TABLE public.versions IS 'الطبعات';
 
@@ -104,6 +117,14 @@ COMMENT ON COLUMN public.versions.created_at IS 'تاريخ الإنشاء';
 COMMENT ON COLUMN public.versions.updated_at IS 'تاريخ التحديث';
 
 COMMENT ON COLUMN public.versions.deleted_at IS 'ختم الحذف';
+
+COMMENT ON COLUMN public.versions.edition_type IS 'نوع الطبعة';
+COMMENT ON COLUMN public.versions.publication_place IS 'مكان النشر';
+COMMENT ON COLUMN public.versions.barcode IS 'الباركود';
+COMMENT ON COLUMN public.versions.call_number IS 'رقم الاستدعاء';
+COMMENT ON COLUMN public.versions.copies_count IS 'عدد النسخ';
+COMMENT ON COLUMN public.versions.notes IS 'ملاحظات';
+COMMENT ON COLUMN public.versions.created_by IS 'أنشئ بواسطة';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

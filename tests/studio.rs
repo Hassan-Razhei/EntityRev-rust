@@ -198,7 +198,7 @@ async fn the_manuscript_studio_embeds_the_manuscripter_payload(app: Application)
     let user = User::factory().with_role(UserRole::Editor).create().await?;
     let mut manuscript = Manuscript::factory().titled("Al-Shifa").create().await?;
     update!(manuscript {
-        code: Some("SHIFA-1".to_owned()),
+        work_code: Some("SHIFA-1".to_owned()),
         cover_path: Some("covers/shifa.jpg".to_owned()),
     })
     .await?;
@@ -221,7 +221,7 @@ async fn the_manuscript_studio_embeds_the_manuscripter_payload(app: Application)
 
     let mut sibling = Manuscript::factory().titled("نسخة أخرى").create().await?;
     update!(sibling {
-        code: Some("SHIFA-1".to_owned())
+        work_code: Some("SHIFA-1".to_owned())
     })
     .await?;
     ContentNode::factory()

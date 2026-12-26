@@ -51,6 +51,9 @@ pub struct Booker {
     pub death_hijri_year: Option<i32>,
     pub country: Option<String>,
     pub bio: Option<String>,
+    pub era: Option<String>,
+    pub city: Option<String>,
+    pub created_by: Option<Uuid>,
     #[default]
     pub metadata: serde_json::Value,
     pub created_at: Timestamp,

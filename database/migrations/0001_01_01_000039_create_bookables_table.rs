@@ -8,6 +8,7 @@ const SQL: &str = r#"CREATE TABLE public.bookables (
     role character varying(50) NOT NULL,
     order_index integer DEFAULT 0 NOT NULL,
     created_at timestamp(6) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    notes text,
     CONSTRAINT chk_bookables_role CHECK (((role)::text = ANY ((ARRAY['contributor'::character varying, 'investigator'::character varying, 'scribe'::character varying, 'translator'::character varying, 'reviser'::character varying, 'reader'::character varying, 'commentator'::character varying, 'preface_writer'::character varying])::text[])))
 );
 
@@ -32,6 +33,8 @@ COMMENT ON COLUMN public.bookables.role IS 'دور المساهم';
 COMMENT ON COLUMN public.bookables.order_index IS 'ترتيب المساهم';
 
 COMMENT ON COLUMN public.bookables.created_at IS 'تاريخ الإنشاء';
+
+COMMENT ON COLUMN public.bookables.notes IS 'ملاحظات';
 "#;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {

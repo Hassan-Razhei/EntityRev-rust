@@ -166,18 +166,44 @@ pub async fn taxonomy() -> laravel::Result<()> {
         tag(name, slug, tag_type).await?;
     }
 
-    series(
+    let tafsir = series(
         "دروس في التفسير",
         "tafsir-lessons",
         "سلسلة محاضرات في تفسير القرآن الكريم",
+        None,
+        "program",
     )
     .await?;
-    series("شرح صحيح البخاري", "bukhari-commentary", "مجالس في شرح صحيح البخاري").await?;
-    series("مجالس النحو", "grammar-sessions", "دروس تطبيقية في النحو العربي").await?;
+    series(
+        "شرح صحيح البخاري",
+        "bukhari-commentary",
+        "مجالس في شرح صحيح البخاري",
+        None,
+        "program",
+    )
+    .await?;
+    series(
+        "مجالس النحو",
+        "grammar-sessions",
+        "دروس تطبيقية في النحو العربي",
+        None,
+        "program",
+    )
+    .await?;
     series(
         "أعلام المذهب الحنفي",
         "hanafi-scholars",
         "تراجم لطبقات فقهاء المذهب الحنفي",
+        None,
+        "series",
+    )
+    .await?;
+    series(
+        "تفسير الفاتحة",
+        "tafsir-fatiha",
+        "سلسلة فرعية لشرح سورة الفاتحة آية آية",
+        Some(&tafsir),
+        "series",
     )
     .await?;
 
@@ -230,13 +256,20 @@ async fn tag(name: &str, slug: &str, tag_type: &str) -> laravel::Result<Tag> {
     .await
 }
 
-async fn series(title: &str, slug: &str, description: &str) -> laravel::Result<Series> {
+async fn series(
+    title: &str,
+    slug: &str,
+    description: &str,
+    parent: Option<&Series>,
+    kind: &str,
+) -> laravel::Result<Series> {
     Series::first_or_create(
         Series::title.eq(title),
-        create!(Series::factory() {
+        create!(Series::factory().with_kind(kind) {
             title,
             slug: Some(slug.to_owned()),
             description: Some(description.to_owned()),
+            parent_id: parent.map(|parent| parent.id),
         }),
     )
     .await
