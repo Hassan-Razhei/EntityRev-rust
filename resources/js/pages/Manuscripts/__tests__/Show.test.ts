@@ -144,6 +144,9 @@ describe('Manuscripts/Show actions', () => {
         const studioLink = permitted.findAll('a').find((link) => link.text() === studioLabel);
         expect(studioLink?.attributes('href')).toBe('/studio/manuscript/kitab-al-shifa');
         expect(permitted.findAll('a').some((link) => link.text() === 'قراءة')).toBe(true);
+        const viewerLink = permitted.findAll('a').find((link) => link.text() === 'العارض');
+        expect(viewerLink?.attributes('href')).toBe('/manuscripts/manuscript-1/viewer');
+        expect(viewerLink?.attributes('title')).toBe('فتح العارض ومقارنة النسخ');
         expect(permitted.findAll('a').some((link) => link.text() === 'تعديل')).toBe(true);
     });
 

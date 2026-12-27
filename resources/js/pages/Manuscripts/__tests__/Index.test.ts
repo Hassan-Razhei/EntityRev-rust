@@ -89,6 +89,7 @@ describe('Manuscripts/Index', () => {
         const hrefs = wrapper.findAll('a').map((link) => link.attributes('href'));
         expect(hrefs).toContain('/manuscripts/manuscript-1');
         expect(hrefs).toContain('/manuscripts/manuscript-1/edit');
+        expect(hrefs).toContain('/manuscripts/manuscript-1/viewer');
         expect(hrefs).toContain('/manuscripts?page=2');
     });
 

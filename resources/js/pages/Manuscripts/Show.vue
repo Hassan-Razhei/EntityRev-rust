@@ -16,6 +16,13 @@
                         قراءة
                     </Link>
                     <Link
+                        :href="`/manuscripts/${manuscript.id}/viewer`"
+                        class="rounded-xl border border-indigo-500/20 px-5 py-2.5 text-indigo-400 transition hover:border-indigo-500/50"
+                        title="فتح العارض ومقارنة النسخ"
+                    >
+                        العارض
+                    </Link>
+                    <Link
                         v-if="canAccessStudio"
                         :href="`/studio/manuscript/${manuscript.slug}`"
                         class="rounded-xl border border-amber-500/20 px-5 py-2.5 text-amber-400 transition hover:border-amber-500/50"

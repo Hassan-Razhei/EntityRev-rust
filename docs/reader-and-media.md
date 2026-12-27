@@ -82,6 +82,7 @@ Handler resolves visible entity by ID (`resolve_entity_by_id`), 404 if missing; 
    - `image_url` preference: `node.metadata["image_url"]` -> `streamed_image`, else `manuscript.cover_path`, else `manuscript.file_path`. `streamed_image` trims, returns unchanged if starts with `http://`, `https://`, `/`, `blob:`, `data:`, else prefixes `/stream/image/`.
 5. `siblings_for(manuscript, can_view_restricted)`: if manuscript has no `work_code` -> empty; else other visible manuscripts with same `work_code` ordered `title, id`; filters `is_restricted=false` when user lacks clearance; loads nodes for each and builds `ViewerManuscript` entries.
 6. Props `manuscript`, `siblings`, `active_child_id`; component `Manuscripts/Viewer.vue` renders full-screen `ManuscriptClient`.
+7. Entry points: the `/manuscripts` index row action `العارض` and the `/manuscripts/{id}` show-page action `العارض` both link to `/manuscripts/{id}/viewer` (the public `/reader/manuscript/{slug}` route is a separate text reader and does not list sibling copies).
 
 ### Manuscripter UI/store (`resources/js/components/manuscripter/`, `composables/manuscriptStore.ts`, `useManuscript.ts`)
 
