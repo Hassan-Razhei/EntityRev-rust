@@ -63,10 +63,19 @@ watch(
 );
 
 // Shot changes navigate to the page's content-node id, not its slug.
+// Only the main manuscript has route-addressable nodes: sibling copies stay
+// local to the viewer instead of moving the studio editor to a main node.
 watch(
     () => store.shotNumber,
     (newShot) => {
-        const page = store.allVersions[0]?.pages[newShot - 1];
+        const main = store.allVersions[0];
+        const viewingMain = main !== undefined && store.displayedVersions.some((version) => version.id === main.id);
+
+        if (!viewingMain) {
+            return;
+        }
+
+        const page = main.pages[newShot - 1];
         const pageId = page?._id || page?.id;
 
         // Shot 1 on first load is the default visual state, not a route change.

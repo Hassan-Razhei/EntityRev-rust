@@ -68,7 +68,7 @@ function createManuscriptStore() {
     const allVersions = computed<ManuscriptVersionEntry[]>(() => {
         if (!manuscript.value) return [];
 
-        return [
+        const entries: ManuscriptVersionEntry[] = [
             {
                 id: manuscript.value.id,
                 name: manuscript.value.catalog_number || manuscript.value.work_code || 'الأصل',
@@ -82,6 +82,36 @@ function createManuscriptStore() {
                 pages: sibling.children || [],
             })),
         ];
+
+        const labelCounts = new Map<string, number>();
+
+        for (const entry of entries) {
+            labelCounts.set(entry.name, (labelCounts.get(entry.name) ?? 0) + 1);
+        }
+
+        const usedLabels = new Map<string, number>();
+
+        return entries.map((entry) => {
+            let name = entry.name;
+
+            if ((labelCounts.get(name) ?? 0) > 1) {
+                const title = entry.manuscript.title?.trim();
+
+                if (title && title !== name) {
+                    name = `${name} (${title})`;
+                }
+            }
+
+            const seen = (usedLabels.get(name) ?? 0) + 1;
+
+            usedLabels.set(name, seen);
+
+            if (seen > 1) {
+                name = `${name} #${seen}`;
+            }
+
+            return name === entry.name ? entry : { ...entry, name };
+        });
     });
 
     // Filtered Versions for Display

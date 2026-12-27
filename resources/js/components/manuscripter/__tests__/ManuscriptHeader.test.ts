@@ -81,13 +81,12 @@ describe('ManuscriptHeader', () => {
         }
     });
 
-    it('renders the work title, stripped code and version chips', () => {
+    it('renders the work title, full work code and version chips', () => {
         const wrapper = mountHeader();
         const spans = wrapper.findAll('span').map((span) => span.text());
 
         expect(spans).toContain('ديوان المخطوط');
-        expect(spans).toContain('MS-001');
-        expect(spans).not.toContain('MS-001-x');
+        expect(spans).toContain('MS-001-x');
 
         const mainChip = versionChip(wrapper, 'MS-001');
         const siblingChip = versionChip(wrapper, 'MS-002');

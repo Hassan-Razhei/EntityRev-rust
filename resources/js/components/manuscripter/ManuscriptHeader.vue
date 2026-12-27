@@ -5,15 +5,7 @@ import { useManuscriptStore } from '../../composables/manuscriptStore';
 
 const store = useManuscriptStore();
 
-const workCode = computed(() => {
-    const workCode = store.manuscript?.work_code;
-
-    if (!workCode) {
-        return '';
-    }
-
-    return workCode.includes('-') ? workCode.split('-').slice(0, -1).join('-') : workCode;
-});
+const workCode = computed(() => store.manuscript?.work_code?.trim() ?? '');
 
 const toggleVersion = (id: string): void => {
     store.toggleVersionSelection(id);

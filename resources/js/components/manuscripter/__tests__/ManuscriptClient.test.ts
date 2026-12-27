@@ -113,6 +113,62 @@ describe('ManuscriptClient entity switching', () => {
     });
 });
 
+describe('ManuscriptClient route navigation', () => {
+    let store: ManuscriptStore;
+
+    beforeEach(() => {
+        store = useManuscriptStore();
+        store.reset();
+        store.windowWidth = 1024;
+    });
+
+    it('navigates to the main manuscript page when the main version is selected', async () => {
+        const wrapper = mountClient();
+        await nextTick();
+
+        store.setShot(2);
+        await nextTick();
+
+        expect(wrapper.emitted('navigate')).toEqual([[ENTITY_A.children?.[1]?.id]]);
+
+        wrapper.unmount();
+    });
+
+    it('keeps sibling page changes local instead of navigating the route', async () => {
+        const siblingLong = makeManuscript('sibling-long', 'A-9', ['s1', 's2', 's3', 's4']);
+        const wrapper = mountClient({ siblings: [siblingLong] });
+        await nextTick();
+
+        store.toggleVersionSelection(siblingLong.id);
+        store.setShot(3);
+        await nextTick();
+
+        expect(store.displayedVersions[0]?.id).toBe(siblingLong.id);
+        expect(store.shotNumber).toBe(3);
+        expect(wrapper.emitted('navigate')).toBeUndefined();
+
+        wrapper.unmount();
+    });
+
+    it('does not navigate when compare mode excludes the main manuscript', async () => {
+        const siblingA = makeManuscript('sibling-a', 'A-2', ['s1', 's2']);
+        const siblingB = makeManuscript('sibling-b', 'A-3', ['t1', 't2']);
+        const wrapper = mountClient({ siblings: [siblingA, siblingB] });
+        await nextTick();
+
+        store.setCompareMode(true);
+        store.toggleVersionSelection(siblingB.id);
+        store.toggleVersionSelection(ENTITY_A.id);
+        store.setShot(2);
+        await nextTick();
+
+        expect(store.selectedVersionIds).toEqual([siblingA.id, siblingB.id]);
+        expect(wrapper.emitted('navigate')).toBeUndefined();
+
+        wrapper.unmount();
+    });
+});
+
 describe('ManuscriptClient window width tracking', () => {
     let store: ManuscriptStore;
     const wrappers: Array<ReturnType<typeof mountClient>> = [];
