@@ -181,6 +181,7 @@ function createEditorStore() {
     const navigation = ref<EditorNavigation>({ prev: null, next: null });
     const contentVersion = ref(0);
     const savedContentSnapshot = ref('');
+    const savedTitleSnapshot = ref('');
     const fullContent = ref('');
     const baseContentHashes = ref<Record<string, string>>({});
     const saveGeneration = ref(0);
@@ -199,7 +200,15 @@ function createEditorStore() {
     // Getters
     const documentTitle = computed(() => currentContentNode.value?.title || 'مستند جديد');
 
-    const hasUnsavedChanges = computed(() => content.value !== savedContentSnapshot.value);
+    const hasUnsavedChanges = computed(() => {
+        if (content.value !== savedContentSnapshot.value) {
+            return true;
+        }
+
+        const node = currentContentNode.value;
+
+        return Boolean(node && node.id !== 'full' && (node.title ?? '') !== savedTitleSnapshot.value);
+    });
 
     const canUndo = computed(() => {
         void revision.value;
@@ -256,6 +265,7 @@ function createEditorStore() {
             : null;
         content.value = nodeContent;
         savedContentSnapshot.value = nodeContent;
+        savedTitleSnapshot.value = contentNode?.id === 'full' ? '' : (contentNode?.title ?? '');
         if (contentNode?.id === 'full') {
             fullContent.value = nodeContent;
             setBaseContentHashes(nodeContent);
@@ -358,6 +368,7 @@ function createEditorStore() {
         const generation = saveGeneration.value;
         const nodeSnapshot = node;
         const childId = node.id === 'full' ? 'full' : node._id || node.id;
+        const title = node.title ?? '';
         const saveMode: SaveMode = options.mode === 'milestone' ? 'milestone' : 'autosave';
         const lockToken = lockState.lockToken.value;
         const lockNodeId = lockState.nodeId.value;
@@ -414,7 +425,7 @@ function createEditorStore() {
                     ...(strippedJson ? { json: strippedJson } : {}),
                     ...(snapshot.text ? { text: snapshot.text } : {}),
                 },
-                title: node.title || '',
+                title,
                 save_mode: saveMode,
             };
 
@@ -510,7 +521,8 @@ function createEditorStore() {
                 loaded.html_content = content.value;
             }
 
-            savedContentSnapshot.value = content.value;
+            savedContentSnapshot.value = html;
+            savedTitleSnapshot.value = title;
 
             // Also update node in currentEntity.children
             if (entity.children && childId !== 'full') {
@@ -519,7 +531,7 @@ function createEditorStore() {
                 );
 
                 if (targetChild) {
-                    targetChild.title = node.title;
+                    targetChild.title = loaded?.title ?? title;
                     targetChild.content = content.value;
                     targetChild.content_html = content.value;
                     targetChild.html_content = content.value;
@@ -608,6 +620,7 @@ function createEditorStore() {
         navigation,
         contentVersion,
         savedContentSnapshot,
+        savedTitleSnapshot,
         fullContent,
         baseContentHashes,
         saveGeneration,

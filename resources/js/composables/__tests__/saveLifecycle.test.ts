@@ -774,3 +774,49 @@ describe('editor store save lifecycle', () => {
         expect(store().lastSaveIsError).toBe(false);
     });
 });
+
+describe('editor dirty tracking regressions', () => {
+    it('marks title-only edits dirty and clears them after a successful save', async () => {
+        expect(store().hasUnsavedChanges).toBe(false);
+
+        store().setTitle('عنوان جديد');
+        expect(store().hasUnsavedChanges).toBe(true);
+
+        fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'ok', last_saved: SAVED_AT }));
+
+        await expect(store().save({ mode: 'milestone' })).resolves.toBe(true);
+
+        expect(sentBody().title).toBe('عنوان جديد');
+        expect(store().hasUnsavedChanges).toBe(false);
+    });
+
+    it('keeps content edits made while a save is in flight dirty', async () => {
+        store().updateContent('<p>first</p>');
+        const request = deferred();
+        fetchMock.mockReturnValueOnce(request.promise);
+
+        const saving = store().save({ mode: 'milestone' });
+        store().updateContent('<p>second</p>');
+        request.resolve(jsonResponse({ message: 'ok', last_saved: SAVED_AT }));
+
+        await expect(saving).resolves.toBe(true);
+        expect(store().savedContentSnapshot).toBe('<p>first</p>');
+        expect(store().content).toBe('<p>second</p>');
+        expect(store().hasUnsavedChanges).toBe(true);
+    });
+
+    it('keeps a title edit made while a save is in flight dirty', async () => {
+        store().updateContent('<p>first</p>');
+        const request = deferred();
+        fetchMock.mockReturnValueOnce(request.promise);
+
+        const saving = store().save({ mode: 'milestone' });
+        store().setTitle('عنوان لاحق');
+        request.resolve(jsonResponse({ message: 'ok', last_saved: SAVED_AT }));
+
+        await expect(saving).resolves.toBe(true);
+        expect(store().savedTitleSnapshot).toBe('فصل');
+        expect(store().currentContentNode?.title).toBe('عنوان لاحق');
+        expect(store().hasUnsavedChanges).toBe(true);
+    });
+});

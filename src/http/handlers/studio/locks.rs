@@ -2,11 +2,11 @@ use laravel::auth::Authenticated;
 use laravel::prelude::*;
 use laravel::str::Uuid;
 
-use crate::actions::studio::editor::resolve_entity_by_id;
+use crate::actions::studio::editor::resolve_entity_by_id_for;
 use crate::actions::studio::locks::{self, LockFailure};
 use crate::http::handlers::studio::editor::parse_entity_type;
 use crate::http::handlers::studio::responses::lock_conflict;
-use crate::models::{StudioEntityType, User};
+use crate::models::{ContentNode, StudioEntityType, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -32,6 +32,20 @@ pub async fn acquire_studio_lock(
     Authenticated(user): Authenticated<User>,
     Valid(input): Valid<AcquireStudioLock>,
 ) -> laravel::Result<Response> {
+    let Some(node) = ContentNode::query()
+        .filter(ContentNode::is_visible() & ContentNode::id.eq(input.node_id))
+        .first()
+        .await?
+    else {
+        laravel::abort!(404, "عقدة المحتوى غير موجودة.");
+    };
+    if resolve_entity_by_id_for(node.entity_type, node.entity_id, &user)
+        .await?
+        .is_none()
+    {
+        laravel::abort!(404, "الكيان المطلوب غير موجود.");
+    }
+
     match locks::acquire_studio_lock(input.node_id, user.id).await {
         Ok(payload) => Ok(Json(payload).into_response()),
         Err(LockFailure::Conflict(conflict)) => Ok(lock_conflict(conflict)),
@@ -67,7 +81,7 @@ pub async fn acquire_document_lock(
     Authenticated(user): Authenticated<User>,
     Valid(input): Valid<AcquireDocumentLock>,
 ) -> laravel::Result<Response> {
-    if resolve_entity_by_id(input.entity_type, input.entity_id)
+    if resolve_entity_by_id_for(input.entity_type, input.entity_id, &user)
         .await?
         .is_none()
     {
@@ -88,7 +102,7 @@ pub async fn heartbeat_document_lock(
 ) -> laravel::Result<Response> {
     let (entity_type, entity_id) = document_scope(&entity_type, &entity_id)?;
 
-    if resolve_entity_by_id(entity_type, entity_id).await?.is_none() {
+    if resolve_entity_by_id_for(entity_type, entity_id, &user).await?.is_none() {
         laravel::abort!(404, "الكيان المطلوب غير موجود.");
     }
 

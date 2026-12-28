@@ -15,7 +15,7 @@ pub struct UploadAttachment {
         required,
         file,
         max_kilobytes(10240),
-        extensions("jpg", "jpeg", "png", "webp", "gif", "pdf", "docx")
+        mimes("jpg", "jpeg", "png", "webp", "gif", "pdf", "docx")
     )]
     pub file: UploadedFile,
 }

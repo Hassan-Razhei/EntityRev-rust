@@ -47,6 +47,10 @@ export function useEditorSave({ autoStart = false }: UseEditorSaveOptions = {}) 
     };
 
     const flush = async (): Promise<boolean> => {
+        if (store.inFlightSave) {
+            await store.inFlightSave;
+        }
+
         if (!store.hasUnsavedChanges || store.isSaving) {
             return false;
         }
@@ -62,9 +66,6 @@ export function useEditorSave({ autoStart = false }: UseEditorSaveOptions = {}) 
 
     if (getCurrentScope()) {
         onScopeDispose(() => {
-            // Best-effort flush before the editor is destroyed. The store's mutex
-            // makes this a no-op when another save is already in flight.
-            void flush();
             stopAutoSave();
         });
     }

@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 use crate::actions::manuscript_viewer::{ViewerManuscript, siblings_for};
 use crate::actions::studio::editor::{
     SaveFailure, SaveMode, SavePayload, StudioEntity, StudioEntityProps, VersionSummary, aggregate_content,
-    branch_content, count_versions, find_node, find_version, nodes_for, resolve_entity_or_fail, restore_payload,
-    save_node, version_summaries,
+    branch_content, count_versions, find_node, find_version, nodes_for, resolve_entity_or_fail_for, restore_payload,
+    sanitize_html, save_node, version_summaries,
 };
 use crate::actions::studio::full_save::{self, FullSaveFailure, FullSavePayload, SegmentPayload};
 use crate::http::handlers::studio::responses::{lock_conflict, status_json};
@@ -165,7 +165,7 @@ pub async fn show(
     Params((entity_type, slug, child_id)): Params<(String, String, Option<String>)>,
 ) -> laravel::Result<Page> {
     let entity_type = parse_entity_type(&entity_type)?;
-    let entity = resolve_entity_or_fail(entity_type, &slug).await?;
+    let entity = resolve_entity_or_fail_for(entity_type, &slug, &user).await?;
     let nodes = nodes_for(&entity).await?;
 
     let (manuscript, siblings) = match &entity {
@@ -188,10 +188,20 @@ pub async fn show(
     };
 
     let is_full_view = requested.is_none();
-    let content_node = if is_full_view { None } else { active.clone() };
+    let content_node = if is_full_view {
+        None
+    } else {
+        active.clone().map(|mut node| {
+            if let Some(html) = node.content_html.as_deref() {
+                node.content_html = Some(sanitize_html(html));
+            }
+
+            node
+        })
+    };
     let full_content = aggregate_content(&nodes, entity_type);
     let editor_content = match &content_node {
-        Some(node) if entity_type.is_media() => node.content().to_owned(),
+        Some(node) if entity_type.is_media() => sanitize_html(node.content()),
         Some(node) => branch_content(&nodes, node.id),
         None => full_content.clone(),
     };
@@ -236,11 +246,11 @@ pub async fn save(
     Valid(input): Valid<SaveNodeInput>,
 ) -> laravel::Result<Response> {
     if child_id == "full" {
-        return save_full_document(user.id, &entity_type, &slug, input).await;
+        return save_full_document(&user, &entity_type, &slug, input).await;
     }
 
     let entity_type = parse_entity_type(&entity_type)?;
-    let entity = resolve_entity_or_fail(entity_type, &slug).await?;
+    let entity = resolve_entity_or_fail_for(entity_type, &slug, &user).await?;
     let nodes = nodes_for(&entity).await?;
     let Some(node) = find_node(&nodes, &child_id).cloned() else {
         laravel::abort!(404, "عقدة المحتوى غير موجودة.");
@@ -280,18 +290,19 @@ pub async fn save_full(
     Params((entity_type, slug)): Params<(String, String)>,
     Valid(input): Valid<SaveNodeInput>,
 ) -> laravel::Result<Response> {
-    save_full_document(user.id, &entity_type, &slug, input).await
+    save_full_document(&user, &entity_type, &slug, input).await
 }
 
 /// The shared body of every full-view save, reached with or without a `full` child id.
 async fn save_full_document(
-    user_id: Uuid,
+    user: &User,
     entity_type: &str,
     slug: &str,
     input: SaveNodeInput,
 ) -> laravel::Result<Response> {
     let entity_type = parse_entity_type(entity_type)?;
-    let entity = resolve_entity_or_fail(entity_type, slug).await?;
+    let entity = resolve_entity_or_fail_for(entity_type, slug, user).await?;
+    let user_id = user.id;
     let nodes = nodes_for(&entity).await?;
 
     let payload = FullSavePayload {
@@ -367,9 +378,10 @@ async fn save_full_document(
 
 /// List an node's revision summaries as JSON.
 pub async fn versions(
+    Authenticated(user): Authenticated<User>,
     Params((entity_type, slug, child_id)): Params<(String, String, String)>,
 ) -> laravel::Result<Json<Value>> {
-    let node = resolve_node(&entity_type, &slug, &child_id).await?;
+    let node = resolve_node(&entity_type, &slug, &child_id, &user).await?;
 
     Ok(Json(json!({
         "contentVersions": version_summaries(node.id).await?,
@@ -379,9 +391,10 @@ pub async fn versions(
 
 /// Return one revision by its stable version number.
 pub async fn show_version(
+    Authenticated(user): Authenticated<User>,
     Params((entity_type, slug, child_id, version_number)): Params<(String, String, String, i32)>,
 ) -> laravel::Result<Json<Value>> {
-    let node = resolve_node(&entity_type, &slug, &child_id).await?;
+    let node = resolve_node(&entity_type, &slug, &child_id, &user).await?;
     let Some(revision) = find_version(node.id, version_number).await? else {
         laravel::abort!(404, "الإصدار المطلوب غير موجود.");
     };
@@ -406,7 +419,7 @@ pub async fn restore(
     Params((entity_type, slug, child_id, version_number)): Params<(String, String, String, i32)>,
     Valid(input): Valid<RestoreVersionInput>,
 ) -> laravel::Result<Response> {
-    let node = resolve_node(&entity_type, &slug, &child_id).await?;
+    let node = resolve_node(&entity_type, &slug, &child_id, &user).await?;
     let Some(revision) = find_version(node.id, version_number).await? else {
         laravel::abort!(404, "الإصدار المطلوب غير موجود.");
     };
@@ -415,7 +428,7 @@ pub async fn restore(
         node,
         restore_payload(&revision),
         input.lock_token.clone(),
-        SaveMode::Autosave,
+        SaveMode::Milestone,
         Some(user.id),
         true,
     )
@@ -433,9 +446,9 @@ pub async fn restore(
     }
 }
 
-async fn resolve_node(entity_type: &str, slug: &str, child_id: &str) -> laravel::Result<ContentNode> {
+async fn resolve_node(entity_type: &str, slug: &str, child_id: &str, user: &User) -> laravel::Result<ContentNode> {
     let entity_type = parse_entity_type(entity_type)?;
-    let entity = resolve_entity_or_fail(entity_type, slug).await?;
+    let entity = resolve_entity_or_fail_for(entity_type, slug, user).await?;
     let nodes = nodes_for(&entity).await?;
 
     match find_node(&nodes, child_id) {

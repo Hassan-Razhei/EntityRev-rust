@@ -1,3 +1,4 @@
+use laravel::db;
 use laravel::model::{create, update};
 use laravel::prelude::OrAbort;
 use laravel::str::Uuid;
@@ -13,35 +14,38 @@ pub async fn create_segment(
     start_time: Option<f64>,
     end_time: Option<f64>,
 ) -> laravel::Result<ContentNode> {
-    let entity = media_entity(entity_type, entity_id).await?;
+    db::transaction(async |_| {
+        let entity = media_entity(entity_type, entity_id).await?;
 
-    let start_ms = milliseconds(start_time.unwrap_or(0.0));
-    let end_ms = end_time.map(milliseconds).unwrap_or(start_ms + 10_000);
-    ensure_within_duration(&entity, start_ms)?;
-    ensure_within_duration(&entity, end_ms)?;
-    ensure_ordered(start_ms, end_ms)?;
+        let start_ms = milliseconds(start_time.unwrap_or(0.0));
+        let end_ms = end_time.map(milliseconds).unwrap_or(start_ms + 10_000);
+        ensure_within_duration(&entity, start_ms)?;
+        ensure_within_duration(&entity, end_ms)?;
+        ensure_ordered(start_ms, end_ms)?;
 
-    let nodes = nodes_for(&entity).await?;
-    let order = nodes.iter().map(|node| node.order).max().unwrap_or(0) + 1;
-    let slug = ContentNode::unique_slug(entity.id(), title).await?;
+        let nodes = nodes_for(&entity).await?;
+        let order = nodes.iter().map(|node| node.order).max().unwrap_or(0) + 1;
+        let slug = ContentNode::unique_slug(entity.id(), title).await?;
 
-    let node = create!(ContentNode {
-        entity_type: entity.entity_type(),
-        entity_id: entity.id(),
-        node_type: entity.entity_type().default_node_type(),
-        title,
-        slug,
-        order,
-        start_ms,
-        end_ms,
-        content_html: "<p></p>",
-        plain_text: "",
+        let node = create!(ContentNode {
+            entity_type: entity.entity_type(),
+            entity_id: entity.id(),
+            node_type: entity.entity_type().default_node_type(),
+            title,
+            slug,
+            order,
+            start_ms,
+            end_ms,
+            content_html: "<p></p>",
+            plain_text: "",
+        })
+        .await?;
+
+        resequence(entity.id()).await?;
+
+        Ok::<_, laravel::Error>(node)
     })
-    .await?;
-
-    resequence(entity.id()).await?;
-
-    Ok(node)
+    .await
 }
 
 /// Rename a segment or move its start time, keeping the tree in recording order.
@@ -53,56 +57,64 @@ pub async fn update_segment(
     start_time: Option<f64>,
     end_time: Option<f64>,
 ) -> laravel::Result<ContentNode> {
-    let entity = media_entity(entity_type, entity_id).await?;
-    let mut node = segment_node(id, entity.id()).await?;
+    db::transaction(async |_| {
+        let entity = media_entity(entity_type, entity_id).await?;
+        let mut node = segment_node(id, entity_type, entity.id()).await?;
 
-    if let Some(title) = title
-        && title != node.title
-    {
-        update!(node { title }).await?;
-    }
+        let start_ms = start_time.map(milliseconds).or(node.start_ms);
+        let end_ms = end_time.map(milliseconds).or(node.end_ms);
 
-    let start_ms = start_time.map(milliseconds).or(node.start_ms);
-    let end_ms = end_time.map(milliseconds).or(node.end_ms);
+        if let (Some(start_ms), Some(end_ms)) = (start_ms, end_ms) {
+            ensure_ordered(start_ms, end_ms)?;
+        }
+        if let Some(start_ms) = start_time.map(milliseconds) {
+            ensure_within_duration(&entity, start_ms)?;
+        }
+        if let Some(end_ms) = end_time.map(milliseconds) {
+            ensure_within_duration(&entity, end_ms)?;
+        }
 
-    if let (Some(start_ms), Some(end_ms)) = (start_ms, end_ms) {
-        ensure_ordered(start_ms, end_ms)?;
-    }
+        if let Some(title) = title
+            && title != node.title
+        {
+            update!(node { title }).await?;
+        }
 
-    if let Some(start_ms) = start_time.map(milliseconds) {
-        ensure_within_duration(&entity, start_ms)?;
-
-        if node.start_ms.is_none_or(|old| (old - start_ms).abs() > 100) {
+        if let Some(start_ms) = start_time.map(milliseconds)
+            && node.start_ms.is_none_or(|old| (old - start_ms).abs() > 100)
+        {
             update!(node { start_ms }).await?;
         }
-    }
 
-    if let Some(end_ms) = end_time.map(milliseconds) {
-        ensure_within_duration(&entity, end_ms)?;
-
-        if node.end_ms != Some(end_ms) {
+        if let Some(end_ms) = end_time.map(milliseconds)
+            && node.end_ms != Some(end_ms)
+        {
             update!(node { end_ms }).await?;
         }
-    }
 
-    resequence(entity.id()).await?;
+        resequence(entity.id()).await?;
 
-    node.refresh().await?;
+        node.refresh().await?;
 
-    Ok(node)
+        Ok::<_, laravel::Error>(node)
+    })
+    .await
 }
 
 /// Soft-delete a segment and close the gap in its order.
 pub async fn destroy_segment(id: Uuid, entity_type: StudioEntityType, entity_id: Uuid) -> laravel::Result<()> {
-    let entity = media_entity(entity_type, entity_id).await?;
-    let mut node = segment_node(id, entity.id()).await?;
+    db::transaction(async |_| {
+        let entity = media_entity(entity_type, entity_id).await?;
+        let mut node = segment_node(id, entity_type, entity.id()).await?;
 
-    update!(node {
-        deleted_at: laravel::now()
+        update!(node {
+            deleted_at: laravel::now()
+        })
+        .await?;
+
+        resequence(entity.id()).await
     })
-    .await?;
-
-    resequence(entity.id()).await
+    .await
 }
 
 /// Resolve a media entity, refusing book and manuscript types.
@@ -114,9 +126,14 @@ async fn media_entity(entity_type: StudioEntityType, entity_id: Uuid) -> laravel
     resolve_entity_by_id(entity_type, entity_id).await?.or_abort(404)
 }
 
-async fn segment_node(id: Uuid, entity_id: Uuid) -> laravel::Result<ContentNode> {
+async fn segment_node(id: Uuid, entity_type: StudioEntityType, entity_id: Uuid) -> laravel::Result<ContentNode> {
     ContentNode::query()
-        .filter(ContentNode::is_visible() & ContentNode::id.eq(id) & ContentNode::entity_id.eq(entity_id))
+        .filter(
+            ContentNode::is_visible()
+                & ContentNode::id.eq(id)
+                & ContentNode::entity_type.eq(entity_type)
+                & ContentNode::entity_id.eq(entity_id),
+        )
         .first()
         .await?
         .or_abort(404)

@@ -349,9 +349,18 @@ watch(
 watch(
     () => props.content_node?.title,
     (newTitle) => {
-        if (newTitle && store.currentContentNode && store.currentContentNode.title !== newTitle) {
-            store.currentContentNode.title = newTitle;
+        if (!newTitle || !store.currentContentNode || store.currentContentNode.title === newTitle) {
+            return;
         }
+
+        if (store.hasUnsavedChanges) {
+            console.warn('[StudioLayout] Ignoring server title sync while local edits are unsaved');
+
+            return;
+        }
+
+        store.currentContentNode.title = newTitle;
+        store.savedTitleSnapshot = newTitle;
     },
 );
 
@@ -372,6 +381,7 @@ watch(
 
         if (store.currentContentNode) {
             store.currentContentNode.content = newContent;
+            store.currentContentNode.content_html = newContent;
         }
 
         store.savedContentSnapshot = newContent;
@@ -550,12 +560,24 @@ const handleGlobalKeydown = (event: KeyboardEvent): void => {
 
 // ─── Navigation ─────────────────────────────────────────────────────────
 
-const flushBeforeNavigation = async (): Promise<boolean> => {
+const flushPendingSave = async (): Promise<boolean> => {
+    if (store.inFlightSave) {
+        await store.inFlightSave;
+    }
+
     if (!store.hasUnsavedChanges) {
         return true;
     }
 
-    const saved = await store.save({ mode: 'autosave', silent: true });
+    return await store.save({ mode: 'autosave', silent: true });
+};
+
+const flushBeforeNavigation = async (): Promise<boolean> => {
+    if (!store.hasUnsavedChanges && !store.inFlightSave) {
+        return true;
+    }
+
+    const saved = await flushPendingSave();
 
     if (saved) {
         return true;
@@ -570,6 +592,7 @@ const flushBeforeNavigation = async (): Promise<boolean> => {
     if (discard) {
         // Accept the loss locally so the incoming node props are allowed to load.
         store.savedContentSnapshot = store.content;
+        store.savedTitleSnapshot = store.currentContentNode?.title ?? '';
     }
 
     return discard;
@@ -830,16 +853,25 @@ onMounted(() => {
 
 onUnmounted(() => {
     isStudioUnmounted = true;
-    void releaseStudioLock({ keepalive: true }).then((released) => {
-        if (!released) {
-            console.warn('[StudioLayout] Failed to release the studio lock during teardown.');
-        }
-    });
-    stopStudioLockHeartbeat();
-    stopDocumentLockHeartbeat();
-    void releaseDocumentLock({ keepalive: true });
-    store.setDocumentLockToken(null);
     window.removeEventListener('keydown', handleGlobalKeydown);
+
+    // Flush while the leases are still held, then release the leases after the save settles.
+    void (async () => {
+        try {
+            await flushPendingSave();
+        } finally {
+            const released = await releaseStudioLock({ keepalive: true });
+
+            if (!released) {
+                console.warn('[StudioLayout] Failed to release the studio lock during teardown.');
+            }
+
+            stopStudioLockHeartbeat();
+            await releaseDocumentLock({ keepalive: true });
+            stopDocumentLockHeartbeat();
+            store.setDocumentLockToken(null);
+        }
+    })();
 });
 </script>
 

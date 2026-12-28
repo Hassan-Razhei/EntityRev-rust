@@ -1,11 +1,14 @@
+use laravel::auth::Authenticated;
 use laravel::model::create;
 use laravel::prelude::*;
 use laravel::str::Uuid;
-use serde_json::{Value, json};
+use serde_json::json;
 
-use crate::actions::studio::editor::{nodes_for, resolve_entity_or_fail};
+use crate::actions::studio::editor::{nodes_for, resolve_entity_or_fail_for};
+use crate::actions::studio::locks::{LockFailure, ensure_document_writable_by};
 use crate::http::handlers::studio::editor::parse_entity_type;
-use crate::models::{ContentNode, ContentNodeKind};
+use crate::http::handlers::studio::responses::lock_conflict;
+use crate::models::{ContentNode, ContentNodeKind, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -20,9 +23,10 @@ pub struct NewContentNode {
 
 /// Add a node to an entity's content tree.
 pub async fn store(
+    Authenticated(user): Authenticated<User>,
     Params((entity_type, slug)): Params<(String, String)>,
     Valid(input): Valid<NewContentNode>,
-) -> laravel::Result<Json<Value>> {
+) -> laravel::Result<Response> {
     let entity_type = parse_entity_type(&entity_type)?;
 
     if !entity_type.allowed_node_types().contains(&input.node_type) {
@@ -38,7 +42,13 @@ pub async fn store(
         );
     }
 
-    let entity = resolve_entity_or_fail(entity_type, &slug).await?;
+    let entity = resolve_entity_or_fail_for(entity_type, &slug, &user).await?;
+    if let Err(failure) = ensure_document_writable_by(entity_type, entity.id(), Some(user.id)).await {
+        return match failure {
+            LockFailure::Conflict(conflict) => Ok(lock_conflict(conflict)),
+            LockFailure::Error(error) => Err(error),
+        };
+    }
     let nodes = nodes_for(&entity).await?;
 
     if let Some(parent_id) = input.parent_id
@@ -48,8 +58,10 @@ pub async fn store(
     }
 
     let start_ms = input.time.map(|time| (time.max(0.0) * 1000.0).round() as i64);
-    if let (Some(start_ms), Some(duration)) = (start_ms, entity.duration_ms())
-        && start_ms > duration
+    let end_ms = start_ms.map(|start| start + 10_000);
+    if let Some(duration) = entity.duration_ms()
+        && let Some(end_ms) = end_ms
+        && end_ms > duration
     {
         laravel::abort!(
             422,
@@ -70,7 +82,7 @@ pub async fn store(
         slug,
         order,
         start_ms,
-        end_ms: start_ms.map(|start| start + 10_000),
+        end_ms,
         content_html: "<p></p>",
         plain_text: "",
     })
@@ -80,5 +92,6 @@ pub async fn store(
         "message": "تمت إضافة العنصر بنجاح",
         "node": node,
         "redirect": format!("/studio/{}/{}/{}", entity_type.value(), entity.slug(), node.id),
-    })))
+    }))
+    .into_response())
 }

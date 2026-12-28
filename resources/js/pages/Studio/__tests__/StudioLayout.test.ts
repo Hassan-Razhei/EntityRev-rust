@@ -744,4 +744,37 @@ describe('StudioLayout', () => {
 
         expect(store.resourceData?.visual_map).toEqual(updatedMap);
     });
+
+    it('flushes dirty content before releasing locks during teardown', async () => {
+        const wrapper = mountLayout();
+        wrappers.push(wrapper);
+        await flushPromises();
+
+        const store = useEditorStore();
+        store.updateContent('<p>dirty on teardown</p>');
+
+        let resolveSave: (value: boolean) => void = () => {};
+        const save = vi.spyOn(store, 'save').mockImplementation(
+            () =>
+                new Promise<boolean>((resolve) => {
+                    resolveSave = resolve;
+                }),
+        );
+        h.releaseStudio.mockClear();
+        h.releaseDocument.mockClear();
+
+        wrappers.pop();
+        wrapper.unmount();
+        await flushPromises();
+
+        expect(save).toHaveBeenCalledWith({ mode: 'autosave', silent: true });
+        expect(h.releaseStudio).not.toHaveBeenCalled();
+        expect(h.releaseDocument).not.toHaveBeenCalled();
+
+        resolveSave(true);
+        await flushPromises();
+
+        expect(h.releaseStudio).toHaveBeenCalledWith({ keepalive: true });
+        expect(h.releaseDocument).toHaveBeenCalledWith({ keepalive: true });
+    });
 });

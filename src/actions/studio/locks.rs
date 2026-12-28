@@ -214,6 +214,53 @@ pub async fn release_studio_lock(node_id: Uuid, user_id: Uuid, lock_token: &str)
     )
 }
 
+/// Refuse a save while another user holds an active document lock on the entity.
+pub async fn ensure_document_writable_by(
+    entity_type: StudioEntityType,
+    entity_id: Uuid,
+    user_id: Option<Uuid>,
+) -> Result<(), LockFailure> {
+    let Some(lock) = DocumentLock::query()
+        .filter(DocumentLock::entity_type.eq(entity_type) & DocumentLock::entity_id.eq(entity_id))
+        .first()
+        .await
+        .map_err(LockFailure::Error)?
+    else {
+        return Ok(());
+    };
+
+    if lock.expires_at > Timestamp::from(laravel::now()) && Some(lock.user_id) != user_id {
+        return Err(LockFailure::Conflict(LockConflict {
+            message: "المستند محجوز لمستخدم آخر حالياً.".to_owned(),
+            locked_by: Some(lock.user_id),
+            expires_at: Some(lock.expires_at),
+        }));
+    }
+
+    Ok(())
+}
+
+/// Refuse a save that did not present the token of an active node lock held by another user.
+pub async fn ensure_node_writable_by(node_id: Uuid, user_id: Option<Uuid>) -> Result<(), LockFailure> {
+    let Some(lock) = StudioLock::query()
+        .filter(StudioLock::node_id.eq(node_id))
+        .first()
+        .await
+        .map_err(LockFailure::Error)?
+    else {
+        return Ok(());
+    };
+
+    if lock.expires_at > Timestamp::from(laravel::now()) && Some(lock.user_id) != user_id {
+        return Err(LockFailure::Conflict(LockConflict::held_by(
+            lock.user_id,
+            lock.expires_at,
+        )));
+    }
+
+    Ok(())
+}
+
 /// Check that `user_id` still holds an unexpired lock on `node_id`.
 ///
 /// Meant to be called inside the save transaction, so the checked row stays locked until commit.

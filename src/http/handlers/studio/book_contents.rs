@@ -4,7 +4,8 @@ use laravel::str::Uuid;
 use serde_json::{Value, json};
 
 use crate::actions::studio::editor::{
-    SaveFailure, SaveMode, SavePayload, find_version, latest_version, restore_payload, save_node,
+    SaveFailure, SaveMode, SavePayload, find_version, latest_version, resolve_entity_by_id_for, restore_payload,
+    save_node,
 };
 use crate::http::handlers::studio::responses::lock_conflict;
 use crate::models::{ContentNode, User};
@@ -42,6 +43,12 @@ pub async fn save(
     Valid(input): Valid<SaveBookChild>,
 ) -> laravel::Result<Response> {
     let node = resolve_child(&id).await?;
+    if resolve_entity_by_id_for(node.entity_type, node.entity_id, &user)
+        .await?
+        .is_none()
+    {
+        laravel::abort!(404, "الكيان المطلوب غير موجود.");
+    }
 
     let payload = SavePayload {
         title: input.title.clone(),
@@ -80,6 +87,12 @@ pub async fn restore(
     Valid(input): Valid<RestoreBookChild>,
 ) -> laravel::Result<Response> {
     let node = resolve_child(&id).await?;
+    if resolve_entity_by_id_for(node.entity_type, node.entity_id, &user)
+        .await?
+        .is_none()
+    {
+        laravel::abort!(404, "الكيان المطلوب غير موجود.");
+    }
     let version = match version.or(input.version) {
         Some(version) => find_version(node.id, version).await?,
         None => latest_version(node.id).await?,
@@ -93,7 +106,7 @@ pub async fn restore(
         node,
         restore_payload(&revision),
         input.lock_token.clone(),
-        SaveMode::Autosave,
+        SaveMode::Milestone,
         Some(user.id),
         true,
     )

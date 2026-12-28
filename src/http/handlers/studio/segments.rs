@@ -1,9 +1,13 @@
+use laravel::auth::Authenticated;
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use serde_json::json;
 
+use crate::actions::studio::editor::resolve_entity_by_id_for;
+use crate::actions::studio::locks::{LockFailure, ensure_document_writable_by, ensure_node_writable_by};
 use crate::actions::studio::segments;
-use crate::models::StudioEntityType;
+use crate::http::handlers::studio::responses::lock_conflict;
+use crate::models::{StudioEntityType, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -39,7 +43,19 @@ pub struct DeleteSegment {
 }
 
 /// Create a transcription segment for a media entity.
-pub async fn store(Valid(input): Valid<NewSegment>) -> laravel::Result<Response> {
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    Valid(input): Valid<NewSegment>,
+) -> laravel::Result<Response> {
+    if resolve_entity_by_id_for(input.entity_type, input.entity_id, &user)
+        .await?
+        .is_none()
+    {
+        laravel::abort!(404, "الكيان المطلوب غير موجود.");
+    }
+    if let Err(failure) = ensure_document_writable_by(input.entity_type, input.entity_id, Some(user.id)).await {
+        return lock_failure_response(failure);
+    }
     let segment = segments::create_segment(
         input.entity_type,
         input.entity_id,
@@ -60,8 +76,24 @@ pub async fn store(Valid(input): Valid<NewSegment>) -> laravel::Result<Response>
 }
 
 /// Rename a segment or move its start.
-pub async fn update(Params(id): Params<String>, Valid(input): Valid<UpdateSegment>) -> laravel::Result<Response> {
+pub async fn update(
+    Authenticated(user): Authenticated<User>,
+    Params(id): Params<String>,
+    Valid(input): Valid<UpdateSegment>,
+) -> laravel::Result<Response> {
+    if resolve_entity_by_id_for(input.entity_type, input.entity_id, &user)
+        .await?
+        .is_none()
+    {
+        laravel::abort!(404, "الكيان المطلوب غير موجود.");
+    }
     let id = segment_id(&id)?;
+    if let Err(failure) = ensure_document_writable_by(input.entity_type, input.entity_id, Some(user.id)).await {
+        return lock_failure_response(failure);
+    }
+    if let Err(failure) = ensure_node_writable_by(id, Some(user.id)).await {
+        return lock_failure_response(failure);
+    }
     let segment = segments::update_segment(
         id,
         input.entity_type,
@@ -80,14 +112,37 @@ pub async fn update(Params(id): Params<String>, Valid(input): Valid<UpdateSegmen
 }
 
 /// Soft-delete a segment.
-pub async fn destroy(Params(id): Params<String>, Valid(input): Valid<DeleteSegment>) -> laravel::Result<Response> {
+pub async fn destroy(
+    Authenticated(user): Authenticated<User>,
+    Params(id): Params<String>,
+    Valid(input): Valid<DeleteSegment>,
+) -> laravel::Result<Response> {
+    if resolve_entity_by_id_for(input.entity_type, input.entity_id, &user)
+        .await?
+        .is_none()
+    {
+        laravel::abort!(404, "الكيان المطلوب غير موجود.");
+    }
     let id = segment_id(&id)?;
+    if let Err(failure) = ensure_document_writable_by(input.entity_type, input.entity_id, Some(user.id)).await {
+        return lock_failure_response(failure);
+    }
+    if let Err(failure) = ensure_node_writable_by(id, Some(user.id)).await {
+        return lock_failure_response(failure);
+    }
     segments::destroy_segment(id, input.entity_type, input.entity_id).await?;
 
     Ok(Json(json!({
         "message": "تم حذف المقطع بنجاح",
     }))
     .into_response())
+}
+
+fn lock_failure_response(failure: LockFailure) -> laravel::Result<Response> {
+    match failure {
+        LockFailure::Conflict(conflict) => Ok(lock_conflict(conflict)),
+        LockFailure::Error(error) => Err(error),
+    }
 }
 
 fn segment_id(id: &str) -> laravel::Result<Uuid> {

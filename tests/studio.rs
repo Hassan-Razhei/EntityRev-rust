@@ -1109,3 +1109,360 @@ async fn only_studio_roles_may_reach_the_editor_apis(app: Application) -> larave
 
     Ok(())
 }
+
+#[laravel::test]
+async fn malicious_html_is_sanitized_on_save_and_when_rendering_legacy_content(
+    app: Application,
+) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .titled("فصل")
+        .create()
+        .await?;
+    let token = acquire_node_lock(&app, &user, &node).await;
+
+    app.post(format!("{}/save", node_url("book", &book.slug, &node)))
+        .acting_as(&user)
+        .json(json!({
+            "content": {
+                "html": "<p onclick=\"alert(1)\">ok</p><script>alert(2)</script><a href=\"javascript:alert(3)\">bad</a><img src=\"x\" onerror=\"alert(4)\">"
+            },
+            "lock_token": token,
+        }))
+        .await
+        .assert_ok();
+
+    let saved = ContentNode::find(node.id).await?.expect("the node exists");
+    assert_eq!(
+        saved.content_html.as_deref(),
+        Some("<p>ok</p><a>bad</a><img src=\"x\">")
+    );
+
+    let mut legacy = node.clone();
+    update!(legacy {
+        content_html: Some("<p>legacy<script>alert(1)</script><img src=\"x\" onerror=\"alert(2)\"></p>".to_owned())
+    })
+    .await?;
+
+    app.get(format!("/reader/book/{}/{}", book.slug, legacy.slug))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("html_content", "<p>legacy<img src=\"x\"></p>");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn restricted_entities_are_closed_to_studio_staff_without_clearance(app: Application) -> laravel::Result<()> {
+    let mut book = Book::factory().create().await?;
+    update!(book { is_restricted: true }).await?;
+    let node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .create()
+        .await?;
+    let transcriber = User::factory().with_role(UserRole::Transcriber).create().await?;
+    let editor = User::factory().with_role(UserRole::Editor).create().await?;
+    let url = studio_url("book", &book.slug);
+
+    app.get(&url).acting_as(&transcriber).await.assert_status(403);
+    app.get(format!("{}/{}", url, node.id))
+        .acting_as(&transcriber)
+        .await
+        .assert_status(403);
+    app.post(format!("{}/nodes", url))
+        .acting_as(&transcriber)
+        .json(json!({ "type": "chapter", "title": "فصل" }))
+        .await
+        .assert_status(403);
+    app.get(format!("{}/{}/versions", url, node.id))
+        .acting_as(&transcriber)
+        .await
+        .assert_status(403);
+    app.post(format!("{}/{}/save", url, node.id))
+        .acting_as(&transcriber)
+        .json(json!({ "content": { "html": "<p>x</p>" } }))
+        .await
+        .assert_status(403);
+    app.post("/api/studio/locks")
+        .acting_as(&transcriber)
+        .json(json!({ "node_id": node.id }))
+        .await
+        .assert_status(403);
+    app.post("/api/document-locks")
+        .acting_as(&transcriber)
+        .json(json!({ "entity_type": "book", "entity_id": book.id }))
+        .await
+        .assert_status(403);
+
+    app.get(&url).acting_as(&editor).await.assert_ok().assert_inertia();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn studio_uploads_reject_active_content_disguised_as_an_image(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    storage::fake("public")?;
+
+    app.post("/studio/uploads")
+        .acting_as(&user)
+        .attach(
+            "file",
+            Attachment::from_data(b"<html><script>alert(1)</script></html>".to_vec(), "diagram.jpg"),
+        )
+        .await
+        .assert_redirect()
+        .assert_invalid(&["file"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn restoring_a_revision_restores_title_footnotes_and_records_a_milestone(
+    app: Application,
+) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .create()
+        .await?;
+    let token = acquire_node_lock(&app, &user, &node).await;
+    let save_url = format!("{}/save", node_url("book", &book.slug, &node));
+    let first_footnotes = json!({
+        "f1": { "type": "comment", "preview": "first", "content_json": { "type": "doc", "content": [] } }
+    });
+    let second_footnotes = json!({
+        "f2": { "type": "comment", "preview": "second", "content_json": { "type": "doc", "content": [] } }
+    });
+
+    for (title, html, footnotes) in [
+        ("الأول", "<p>first</p>", first_footnotes.clone()),
+        ("الثاني", "<p>second</p>", second_footnotes),
+    ] {
+        app.post(&save_url)
+            .acting_as(&user)
+            .json(json!({
+                "title": title,
+                "content": { "html": html },
+                "footnotes": footnotes,
+                "save_mode": "milestone",
+                "lock_token": token,
+            }))
+            .await
+            .assert_ok();
+    }
+
+    let versions_url = format!("{}/versions", node_url("book", &book.slug, &node));
+    app.post(format!("{versions_url}/1/restore"))
+        .acting_as(&user)
+        .json(json!({ "lock_token": token }))
+        .await
+        .assert_ok();
+
+    let restored = ContentNode::find(node.id).await?.expect("the node exists");
+    assert_eq!(restored.title, "الأول");
+    assert_eq!(restored.content_html.as_deref(), Some("<p>first</p>"));
+    assert_eq!(restored.metadata["footnotes"], first_footnotes);
+    assert_eq!(
+        NodeRevision::query()
+            .filter(NodeRevision::is_content_revision() & NodeRevision::node_id.eq(node.id))
+            .get()
+            .await?
+            .len(),
+        3
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_single_node_save_is_blocked_by_another_users_document_lock(app: Application) -> laravel::Result<()> {
+    let node_holder = User::factory().with_role(UserRole::Editor).create().await?;
+    let document_holder = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .create()
+        .await?;
+    let node_token = acquire_node_lock(&app, &node_holder, &node).await;
+    let document_token = acquire_document_lock(&app, &document_holder, "book", book.id).await;
+    let save_url = format!("{}/save", node_url("book", &book.slug, &node));
+
+    app.post(&save_url)
+        .acting_as(&node_holder)
+        .json(json!({
+            "content": { "html": "<p>blocked</p>" },
+            "lock_token": node_token,
+        }))
+        .await
+        .assert_status(423)
+        .assert_json_path("locked_by", document_holder.id.to_string());
+
+    app.delete(format!("/api/document-locks/book/{}", book.id))
+        .acting_as(&document_holder)
+        .json(json!({ "lock_token": document_token }))
+        .await
+        .assert_no_content();
+
+    app.post(&save_url)
+        .acting_as(&node_holder)
+        .json(json!({
+            "content": { "html": "<p>allowed</p>" },
+            "lock_token": node_token,
+        }))
+        .await
+        .assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_full_save_is_blocked_by_another_users_node_lock(app: Application) -> laravel::Result<()> {
+    let full_view_editor = User::factory().with_role(UserRole::Editor).create().await?;
+    let node_editor = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .create()
+        .await?;
+    let document_token = acquire_document_lock(&app, &full_view_editor, "book", book.id).await;
+    let node_token = acquire_node_lock(&app, &node_editor, &node).await;
+    let url = format!("/studio/book/{}/save", book.slug);
+
+    app.post(&url)
+        .acting_as(&full_view_editor)
+        .json(json!({
+            "content": { "html": "<p>blocked</p>" },
+            "document_lock_token": document_token,
+        }))
+        .await
+        .assert_status(423)
+        .assert_json_path("locked_by", node_editor.id.to_string());
+    assert_ne!(
+        ContentNode::find(node.id)
+            .await?
+            .and_then(|node| node.content_html)
+            .as_deref(),
+        Some("<p>blocked</p>")
+    );
+
+    app.delete(format!("/api/studio/locks/{}", node.id))
+        .acting_as(&node_editor)
+        .json(json!({ "lock_token": node_token }))
+        .await
+        .assert_no_content();
+
+    app.post(&url)
+        .acting_as(&full_view_editor)
+        .json(json!({
+            "content": { "html": "<p>allowed</p>" },
+            "document_lock_token": document_token,
+        }))
+        .await
+        .assert_ok()
+        .assert_json_path("updated_count", 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_full_save_rechecks_stale_hashes_inside_the_transaction(app: Application) -> laravel::Result<()> {
+    use std::collections::HashMap;
+
+    use app::actions::studio::editor::{SaveMode, StudioEntity};
+    use app::actions::studio::full_save::{FullSaveFailure, FullSavePayload, save_full};
+
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .create()
+        .await?;
+    let document_token = acquire_document_lock(&app, &user, "book", book.id).await;
+
+    let mut stale_children = node.clone();
+    stale_children.content_hash = Some("old-hash".to_owned());
+    let mut current = node.clone();
+    update!(current {
+        content_hash: Some("new-hash".to_owned()),
+        content_html: Some("<p>changed elsewhere</p>".to_owned()),
+    })
+    .await?;
+
+    let payload = FullSavePayload {
+        html: Some("<p>overwrite</p>".to_owned()),
+        document_lock_token: document_token,
+        base_content_hashes: HashMap::from([(node.id.to_string(), Some("old-hash".to_owned()))]),
+        save_mode: SaveMode::Autosave,
+        ..FullSavePayload::default()
+    };
+    let result = save_full(&StudioEntity::Book(book.clone()), &[stale_children], payload, user.id).await;
+
+    match result {
+        Err(FullSaveFailure::Rejected {
+            status,
+            code,
+            stale_nodes,
+            ..
+        }) => {
+            assert_eq!(status, 409);
+            assert_eq!(code, "stale_content");
+            assert_eq!(stale_nodes, vec![node.id]);
+        }
+        _ => panic!("expected a stale_content rejection"),
+    }
+    assert_eq!(
+        ContentNode::find(node.id)
+            .await?
+            .and_then(|node| node.content_html)
+            .as_deref(),
+        Some("<p>changed elsewhere</p>")
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn title_only_milestone_saves_are_versioned(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .create()
+        .await?;
+    let token = acquire_node_lock(&app, &user, &node).await;
+    let save_url = format!("{}/save", node_url("book", &book.slug, &node));
+
+    app.post(&save_url)
+        .acting_as(&user)
+        .json(json!({
+            "title": "العنوان الأول",
+            "content": { "html": "<p>نص ثابت</p>" },
+            "save_mode": "milestone",
+            "lock_token": token,
+        }))
+        .await
+        .assert_ok();
+    app.post(&save_url)
+        .acting_as(&user)
+        .json(json!({
+            "title": "العنوان الثاني",
+            "save_mode": "milestone",
+            "lock_token": token,
+        }))
+        .await
+        .assert_ok();
+
+    app.get(format!("{}/versions", node_url("book", &book.slug, &node)))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_json_path("contentVersionsCount", 2)
+        .assert_json_path("contentVersions.0.title", "العنوان الثاني");
+
+    Ok(())
+}

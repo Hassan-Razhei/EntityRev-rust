@@ -6,8 +6,12 @@ use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::Serialize;
 
-use crate::actions::studio::locks::{LockConflict, LockFailure, assert_studio_lock};
-use crate::models::{Audio, Book, ContentNode, ContentNodeKind, Manuscript, NodeRevision, StudioEntityType, Video};
+use crate::actions::studio::locks::{
+    LockConflict, LockFailure, assert_studio_lock, ensure_document_writable_by, ensure_node_writable_by,
+};
+use crate::models::{
+    Audio, Book, ContentNode, ContentNodeKind, Manuscript, NodeRevision, StudioEntityType, User, Video,
+};
 
 /// One of the four archivable entities the studio edits.
 #[derive(Clone, Debug)]
@@ -180,6 +184,38 @@ pub async fn resolve_entity_or_fail(entity_type: StudioEntityType, slug: &str) -
     resolve_entity(entity_type, slug).await?.or_abort(404)
 }
 
+pub fn ensure_entity_readable(entity: &StudioEntity, user: &User) -> laravel::Result<()> {
+    if entity.is_restricted() && !user.can_view_restricted() {
+        laravel::abort!(403, "هذا الكيان مقيّد الوصول.");
+    }
+
+    Ok(())
+}
+
+pub async fn resolve_entity_or_fail_for(
+    entity_type: StudioEntityType,
+    slug: &str,
+    user: &User,
+) -> laravel::Result<StudioEntity> {
+    let entity = resolve_entity_or_fail(entity_type, slug).await?;
+    ensure_entity_readable(&entity, user)?;
+
+    Ok(entity)
+}
+
+pub async fn resolve_entity_by_id_for(
+    entity_type: StudioEntityType,
+    id: Uuid,
+    user: &User,
+) -> laravel::Result<Option<StudioEntity>> {
+    let Some(entity) = resolve_entity_by_id(entity_type, id).await? else {
+        return Ok(None);
+    };
+    ensure_entity_readable(&entity, user)?;
+
+    Ok(Some(entity))
+}
+
 /// Every visible content node of an entity, in reading order.
 pub async fn nodes_for(entity: &StudioEntity) -> laravel::Result<Vec<ContentNode>> {
     let mut nodes = ContentNode::query()
@@ -234,7 +270,7 @@ pub fn render_node(node: &ContentNode) -> String {
     html.push('>');
     html.push_str(&escape_html(&node.title));
     html.push_str(&format!("</{tag}>"));
-    html.push_str(node.content());
+    html.push_str(&sanitize_html(node.content()));
     html.push_str("<p><br/></p>");
 
     html
@@ -343,12 +379,16 @@ impl SaveFailure {
 /// record a milestone revision when asked.
 pub async fn save_node(
     node: ContentNode,
-    payload: SavePayload,
+    mut payload: SavePayload,
     lock_token: Option<String>,
     save_mode: SaveMode,
     user_id: Option<Uuid>,
     require_lock: bool,
 ) -> Result<SaveResult, SaveFailure> {
+    if let Some(html) = payload.content_html.as_deref() {
+        payload.content_html = Some(sanitize_html(html));
+    }
+
     SaveFailure::classify(
         db::transaction(async |_| {
             let mut locked = ContentNode::query()
@@ -369,6 +409,12 @@ pub async fn save_node(
                 ));
             }
 
+            match ensure_document_writable_by(locked.entity_type, locked.entity_id, user_id).await {
+                Ok(()) => {}
+                Err(LockFailure::Conflict(conflict)) => return Err(laravel::Error::new(423, conflict)),
+                Err(LockFailure::Error(error)) => return Err(error),
+            }
+
             if let Some(token) = lock_token.as_deref() {
                 let Some(user_id) = user_id else {
                     return Err(laravel::Error::new(
@@ -382,6 +428,12 @@ pub async fn save_node(
                 };
 
                 match assert_studio_lock(locked.id, user_id, token).await {
+                    Ok(()) => {}
+                    Err(LockFailure::Conflict(conflict)) => return Err(laravel::Error::new(423, conflict)),
+                    Err(LockFailure::Error(error)) => return Err(error),
+                }
+            } else {
+                match ensure_node_writable_by(locked.id, user_id).await {
                     Ok(()) => {}
                     Err(LockFailure::Conflict(conflict)) => return Err(laravel::Error::new(423, conflict)),
                     Err(LockFailure::Error(error)) => return Err(error),
@@ -458,7 +510,7 @@ pub async fn create_milestone(
         .first()
         .await?;
 
-    if last.is_some_and(|revision| revision.content_hash == content_hash) {
+    if last.is_some_and(|revision| revision.content_hash == content_hash && revision.title == node.title) {
         return Ok(None);
     }
 
@@ -474,6 +526,12 @@ pub async fn create_milestone(
         char_count: node.char_count,
         change_summary: summary.map(str::to_owned),
         created_by: user_id,
+        patch_diff: node
+            .metadata
+            .get("footnotes")
+            .filter(|value| !value.is_null())
+            .cloned()
+            .map(|footnotes| serde_json::json!({ "footnotes": footnotes })),
     })
     .await?;
 
@@ -548,11 +606,407 @@ pub async fn latest_version(node_id: Uuid) -> laravel::Result<Option<NodeRevisio
 /// The save payload that restores a revision's snapshot.
 pub fn restore_payload(revision: &NodeRevision) -> SavePayload {
     SavePayload {
+        title: Some(revision.title.clone()),
         content_html: revision.content_html.clone(),
         content_json: revision.content_json.clone(),
         plain_text: revision.plain_text.clone(),
+        footnotes: revision
+            .patch_diff
+            .as_ref()
+            .and_then(|value| value.get("footnotes"))
+            .cloned(),
         summary: Some(format!("استرجاع الإصدار {}", revision.version_number)),
-        ..SavePayload::default()
+    }
+}
+
+const ALLOWED_HTML_TAGS: &[&str] = &[
+    "a",
+    "b",
+    "blockquote",
+    "br",
+    "code",
+    "div",
+    "em",
+    "figcaption",
+    "figure",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "hr",
+    "i",
+    "img",
+    "li",
+    "mark",
+    "ol",
+    "p",
+    "pre",
+    "s",
+    "span",
+    "strong",
+    "sub",
+    "sup",
+    "table",
+    "tbody",
+    "td",
+    "th",
+    "thead",
+    "tr",
+    "u",
+    "ul",
+];
+const VOID_HTML_TAGS: &[&str] = &["br", "hr", "img"];
+const DROP_CONTENT_HTML_TAGS: &[&str] = &[
+    "script", "style", "iframe", "object", "embed", "svg", "math", "template", "noscript", "textarea", "title",
+];
+
+/// Strip unsafe markup while keeping the editor's formatting and structure markers.
+pub fn sanitize_html(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut output = String::with_capacity(input.len());
+    let mut index = 0;
+
+    while index < bytes.len() {
+        if bytes[index] != b'<' {
+            let start = index;
+            while index < bytes.len() && bytes[index] != b'<' {
+                index += 1;
+            }
+            output.push_str(&input[start..index]);
+            continue;
+        }
+
+        if input[index..].starts_with("<!--") {
+            index = input[index + 4..]
+                .find("-->")
+                .map_or(bytes.len(), |offset| index + 4 + offset + 3);
+            continue;
+        }
+
+        if matches!(bytes.get(index + 1), Some(b'!') | Some(b'?')) {
+            index = input[index + 1..]
+                .find('>')
+                .map_or(bytes.len(), |offset| index + 1 + offset + 1);
+            continue;
+        }
+
+        let Some(parsed) = parse_html_tag(input, index) else {
+            output.push_str("&lt;");
+            index += 1;
+            continue;
+        };
+        let ParsedHtmlTag {
+            closing,
+            name,
+            attributes,
+            self_closing,
+            next,
+        } = parsed;
+
+        index = next;
+
+        if DROP_CONTENT_HTML_TAGS.contains(&name.as_str()) {
+            if !closing && !self_closing {
+                index = skip_html_element(input, index, &name);
+            }
+            continue;
+        }
+
+        if !ALLOWED_HTML_TAGS.contains(&name.as_str()) {
+            continue;
+        }
+
+        if closing {
+            if !VOID_HTML_TAGS.contains(&name.as_str()) {
+                output.push_str("</");
+                output.push_str(&name);
+                output.push('>');
+            }
+            continue;
+        }
+
+        let mut tag = String::new();
+        tag.push('<');
+        tag.push_str(&name);
+        for (key, raw_value) in attributes {
+            let Some(value) = safe_html_attribute(&name, &key, &raw_value) else {
+                continue;
+            };
+            tag.push(' ');
+            tag.push_str(&key);
+            tag.push_str("=\"");
+            push_escaped_attribute(&mut tag, &value);
+            tag.push('"');
+        }
+        tag.push('>');
+        output.push_str(&tag);
+    }
+
+    output
+}
+
+struct ParsedHtmlTag {
+    closing: bool,
+    name: String,
+    attributes: Vec<(String, String)>,
+    self_closing: bool,
+    next: usize,
+}
+
+fn parse_html_tag(input: &str, start: usize) -> Option<ParsedHtmlTag> {
+    let bytes = input.as_bytes();
+    let mut index = start + 1;
+    let closing = bytes.get(index) == Some(&b'/');
+    if closing {
+        index += 1;
+    }
+
+    let name_start = index;
+    while index < bytes.len() && (bytes[index].is_ascii_alphanumeric() || bytes[index] == b'-') {
+        index += 1;
+    }
+    if index == name_start {
+        return None;
+    }
+    let name = input[name_start..index].to_ascii_lowercase();
+
+    let mut attributes = Vec::new();
+    let mut self_closing = false;
+
+    loop {
+        while index < bytes.len() && bytes[index].is_ascii_whitespace() {
+            index += 1;
+        }
+        if index >= bytes.len() {
+            return None;
+        }
+        if bytes[index] == b'>' {
+            return Some(ParsedHtmlTag {
+                closing,
+                name,
+                attributes,
+                self_closing,
+                next: index + 1,
+            });
+        }
+        if bytes[index] == b'/' && bytes.get(index + 1) == Some(&b'>') {
+            self_closing = true;
+            return Some(ParsedHtmlTag {
+                closing,
+                name,
+                attributes,
+                self_closing,
+                next: index + 2,
+            });
+        }
+
+        let attr_start = index;
+        while index < bytes.len() && !bytes[index].is_ascii_whitespace() && !matches!(bytes[index], b'=' | b'>' | b'/')
+        {
+            index += 1;
+        }
+        if index == attr_start {
+            index += 1;
+            continue;
+        }
+        let key = input[attr_start..index].to_ascii_lowercase();
+        while index < bytes.len() && bytes[index].is_ascii_whitespace() {
+            index += 1;
+        }
+
+        let mut value = String::new();
+        if bytes.get(index) == Some(&b'=') {
+            index += 1;
+            while index < bytes.len() && bytes[index].is_ascii_whitespace() {
+                index += 1;
+            }
+            if let Some(quote @ (b'"' | b'\'')) = bytes.get(index).copied() {
+                index += 1;
+                let value_start = index;
+                while index < bytes.len() && bytes[index] != quote {
+                    index += 1;
+                }
+                if index >= bytes.len() {
+                    return None;
+                }
+                value = input[value_start..index].to_owned();
+                index += 1;
+            } else {
+                let value_start = index;
+                while index < bytes.len() && !bytes[index].is_ascii_whitespace() && bytes[index] != b'>' {
+                    index += 1;
+                }
+                value = input[value_start..index].to_owned();
+            }
+        }
+
+        if !closing {
+            attributes.push((key, value));
+        }
+    }
+}
+
+fn skip_html_element(input: &str, start: usize, tag: &str) -> usize {
+    let lower = input.to_ascii_lowercase();
+    let closing = format!("</{tag}");
+    let mut index = start;
+    while let Some(offset) = lower[index..].find(&closing) {
+        let candidate = index + offset;
+        let after_name = lower.as_bytes().get(candidate + closing.len()).copied();
+        if matches!(
+            after_name,
+            Some(b'>') | Some(b' ') | Some(b'\t') | Some(b'\r') | Some(b'\n')
+        ) {
+            return input[candidate..]
+                .find('>')
+                .map_or(input.len(), |end| candidate + end + 1);
+        }
+        index = candidate + closing.len();
+    }
+    input.len()
+}
+
+fn safe_html_attribute(tag: &str, key: &str, raw_value: &str) -> Option<String> {
+    if key.starts_with("on") {
+        return None;
+    }
+
+    let value = decode_basic_html_entities(raw_value);
+    match key {
+        "href" if tag == "a" => safe_url(&value, true).then_some(value),
+        "src" if tag == "img" => safe_url(&value, false).then_some(value),
+        "alt" | "width" | "height" if tag == "img" => Some(value),
+        "colspan" | "rowspan" if matches!(tag, "td" | "th") => value
+            .chars()
+            .all(|character| character.is_ascii_digit())
+            .then_some(value),
+        "class" | "title" | "dir" | "lang" => Some(value),
+        "data-segment-link" | "data-id" | "data-content-hash" | "data-type" | "data-start-time"
+            if tag.starts_with('h') =>
+        {
+            Some(value)
+        }
+        key if key.starts_with("data-") && key.len() > 5 => {
+            if key[5..]
+                .chars()
+                .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_'))
+            {
+                Some(value)
+            } else {
+                None
+            }
+        }
+        "style" => safe_style(&value).then_some(value),
+        _ => None,
+    }
+}
+
+fn safe_url(value: &str, allow_mailto: bool) -> bool {
+    let compact: String = value
+        .chars()
+        .filter(|character| !character.is_control() && !character.is_whitespace())
+        .collect();
+    let lower = compact.to_ascii_lowercase();
+
+    if lower.starts_with("javascript:")
+        || lower.starts_with("vbscript:")
+        || lower.starts_with("data:")
+        || lower.contains("javascript:")
+    {
+        return false;
+    }
+
+    if compact.starts_with('/') || compact.starts_with('#') {
+        return true;
+    }
+
+    if let Some(colon) = compact.find(':') {
+        let scheme = &compact[..colon];
+        if scheme
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '+' | '-' | '.'))
+        {
+            return lower.starts_with("http://")
+                || lower.starts_with("https://")
+                || (allow_mailto && lower.starts_with("mailto:"));
+        }
+    } else {
+        return true;
+    }
+
+    false
+}
+
+fn safe_style(value: &str) -> bool {
+    let declarations: Vec<&str> = value
+        .split(';')
+        .map(str::trim)
+        .filter(|part| !part.is_empty())
+        .collect();
+    if declarations.is_empty() {
+        return false;
+    }
+    declarations.iter().all(|declaration| {
+        let Some((property, raw)) = declaration.split_once(':') else {
+            return false;
+        };
+        if !property.trim().eq_ignore_ascii_case("text-align") {
+            return false;
+        }
+        matches!(
+            raw.trim().to_ascii_lowercase().as_str(),
+            "left" | "right" | "center" | "justify" | "start" | "end"
+        )
+    })
+}
+
+fn decode_basic_html_entities(value: &str) -> String {
+    let mut output = String::with_capacity(value.len());
+    let mut rest = value;
+    while let Some(entity_start) = rest.find('&') {
+        output.push_str(&rest[..entity_start]);
+        let after = &rest[entity_start..];
+        let Some(end) = after.find(';') else {
+            output.push('&');
+            rest = &after[1..];
+            continue;
+        };
+        let entity = &after[1..end];
+        let decoded = match entity.to_ascii_lowercase().as_str() {
+            "colon" => Some(':'),
+            "tab" => Some('\t'),
+            "newline" => Some('\n'),
+            _ => entity.strip_prefix('#').and_then(|number| {
+                if let Some(hex) = number.strip_prefix('x').or_else(|| number.strip_prefix('X')) {
+                    u32::from_str_radix(hex, 16).ok().and_then(char::from_u32)
+                } else {
+                    number.parse::<u32>().ok().and_then(char::from_u32)
+                }
+            }),
+        };
+        if let Some(character) = decoded {
+            output.push(character);
+            rest = &after[end + 1..];
+        } else {
+            output.push('&');
+            rest = &after[1..];
+        }
+    }
+    output.push_str(rest);
+    output
+}
+
+fn push_escaped_attribute(output: &mut String, value: &str) {
+    for character in value.chars() {
+        match character {
+            '&' => output.push_str("&amp;"),
+            '"' => output.push_str("&quot;"),
+            '<' => output.push_str("&lt;"),
+            '>' => output.push_str("&gt;"),
+            _ => output.push(character),
+        }
     }
 }
 

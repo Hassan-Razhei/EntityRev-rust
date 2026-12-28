@@ -409,3 +409,120 @@ async fn segments_are_scoped_to_their_entity_for_updates_and_deletes(app: Applic
 
     Ok(())
 }
+
+#[laravel::test]
+async fn an_invalid_segment_update_rolls_back_the_title_change(app: Application) -> laravel::Result<()> {
+    let (user, audio) = editor_and_audio().await?;
+
+    let created = app
+        .post("/api/segments")
+        .acting_as(&user)
+        .json(json!({
+            "entity_id": audio.id,
+            "entity_type": "audio",
+            "title": "الأصلي",
+            "start_time": 10,
+            "end_time": 20,
+        }))
+        .await
+        .assert_created()
+        .json();
+    let id = created["segment"]["id"].as_str().expect("the segment id").to_owned();
+
+    app.put(format!("/api/segments/{id}"))
+        .acting_as(&user)
+        .json(json!({
+            "entity_id": audio.id,
+            "entity_type": "audio",
+            "title": "عنوان يجب التراجع عنه",
+            "end_time": 5,
+        }))
+        .await
+        .assert_status(422);
+
+    let unchanged = ContentNode::find(id.parse::<laravel::str::Uuid>().expect("a uuid"))
+        .await?
+        .expect("the segment exists");
+    assert_eq!(unchanged.title, "الأصلي");
+    assert_eq!(unchanged.end_ms, Some(20_000));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn another_users_segment_or_document_lock_blocks_segment_mutations(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().with_role(UserRole::Editor).create().await?;
+    let other = User::factory().with_role(UserRole::Editor).create().await?;
+    let audio = Audio::factory().create().await?;
+
+    let created = app
+        .post("/api/segments")
+        .acting_as(&owner)
+        .json(json!({
+            "entity_id": audio.id,
+            "entity_type": "audio",
+            "title": "مقطع",
+            "start_time": 10,
+        }))
+        .await
+        .assert_created()
+        .json();
+    let id = created["segment"]["id"].as_str().expect("the segment id").to_owned();
+
+    let lock = app
+        .post("/api/studio/locks")
+        .acting_as(&other)
+        .json(json!({ "node_id": id }))
+        .await
+        .assert_ok()
+        .json();
+    let lock_token = lock["lock_token"].as_str().expect("lock token");
+
+    app.put(format!("/api/segments/{id}"))
+        .acting_as(&owner)
+        .json(json!({ "entity_id": audio.id, "entity_type": "audio", "title": "ممنوع" }))
+        .await
+        .assert_status(423)
+        .assert_json_path("locked_by", other.id.to_string());
+    app.delete(format!("/api/segments/{id}"))
+        .acting_as(&owner)
+        .json(json!({ "entity_id": audio.id, "entity_type": "audio" }))
+        .await
+        .assert_status(423);
+
+    app.delete(format!("/api/studio/locks/{id}"))
+        .acting_as(&other)
+        .json(json!({ "lock_token": lock_token }))
+        .await
+        .assert_no_content();
+
+    let document = app
+        .post("/api/document-locks")
+        .acting_as(&other)
+        .json(json!({ "entity_type": "audio", "entity_id": audio.id }))
+        .await
+        .assert_ok()
+        .json();
+    let document_token = document["lock_token"].as_str().expect("document token");
+
+    app.put(format!("/api/segments/{id}"))
+        .acting_as(&owner)
+        .json(json!({ "entity_id": audio.id, "entity_type": "audio", "title": "ممنوع" }))
+        .await
+        .assert_status(423)
+        .assert_json_path("locked_by", other.id.to_string());
+
+    app.delete(format!("/api/document-locks/audio/{}", audio.id))
+        .acting_as(&other)
+        .json(json!({ "lock_token": document_token }))
+        .await
+        .assert_no_content();
+
+    app.put(format!("/api/segments/{id}"))
+        .acting_as(&owner)
+        .json(json!({ "entity_id": audio.id, "entity_type": "audio", "title": "مسموح" }))
+        .await
+        .assert_ok();
+
+    Ok(())
+}

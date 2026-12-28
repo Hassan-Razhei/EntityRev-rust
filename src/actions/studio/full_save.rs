@@ -59,6 +59,43 @@ impl FullSaveFailure {
     }
 }
 
+#[derive(Clone, Debug)]
+struct SaveRejection {
+    status: u16,
+    message: String,
+    code: &'static str,
+    stale_nodes: Vec<Uuid>,
+}
+
+impl std::fmt::Display for SaveRejection {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for SaveRejection {}
+
+fn stale_child_ids(children: &[ContentNode], base_hashes: &HashMap<String, Option<String>>) -> Vec<Uuid> {
+    children
+        .iter()
+        .filter(|child| {
+            let expected = base_hashes.get(&child.id.to_string()).and_then(|hash| hash.as_deref());
+
+            expected.is_some_and(|expected| !expected.is_empty() && child.content_hash.as_deref() != Some(expected))
+        })
+        .map(|child| child.id)
+        .collect()
+}
+
+fn stale_rejection(stale_nodes: Vec<Uuid>) -> SaveRejection {
+    SaveRejection {
+        status: 409,
+        message: "تم تعديل المحتوى من جلسة أخرى. أعد تحميل الصفحة قبل الحفظ.".to_owned(),
+        code: "stale_content",
+        stale_nodes,
+    }
+}
+
 /// Split a full document back into its nodes and save each changed node.
 ///
 /// The document lock is asserted for the whole rewrite, stale hashes are refused, and a node lock
@@ -92,21 +129,7 @@ pub async fn save_full(
         ));
     }
 
-    let mut stale_nodes = Vec::new();
-    for child in children {
-        let expected = payload
-            .base_content_hashes
-            .get(&child.id.to_string())
-            .and_then(|hash| hash.as_deref());
-
-        if let Some(expected) = expected
-            && !expected.is_empty()
-            && child.content_hash.as_deref() != Some(expected)
-        {
-            stale_nodes.push(child.id);
-        }
-    }
-
+    let stale_nodes = stale_child_ids(children, &payload.base_content_hashes);
     if !stale_nodes.is_empty() {
         return Err(FullSaveFailure::Rejected {
             status: 409,
@@ -160,6 +183,7 @@ pub async fn save_full(
     let lock_token = payload.lock_token.clone();
     let lock_node_id = payload.lock_node_id;
     let save_mode = payload.save_mode;
+    let base_content_hashes = payload.base_content_hashes.clone();
 
     let result = db::transaction(async |_| {
         match assert_document_lock(entity_type, entity_id, user_id, &document_lock_token).await {
@@ -168,10 +192,30 @@ pub async fn save_full(
             Err(LockFailure::Error(error)) => return Err(error),
         }
 
+        // Re-read and lock the rows inside the save transaction so a concurrent node save cannot
+        // slip between the stale-hash check and the writes.
+        let mut fresh_children = Vec::with_capacity(children.len());
+        for child in children {
+            let Some(fresh) = ContentNode::query()
+                .filter(ContentNode::is_visible() & ContentNode::id.eq(child.id))
+                .lock_for_update()
+                .first()
+                .await?
+            else {
+                return Err(laravel::Error::new(409, stale_rejection(vec![child.id])));
+            };
+            fresh_children.push(fresh);
+        }
+
+        let stale_nodes = stale_child_ids(&fresh_children, &base_content_hashes);
+        if !stale_nodes.is_empty() {
+            return Err(laravel::Error::new(409, stale_rejection(stale_nodes)));
+        }
+
         let mut revisions = Vec::new();
         let mut updated_count = 0;
 
-        for child in children {
+        for child in &fresh_children {
             let id = child.id;
             let front = frontend.get(&id);
             let marker = html_map.get(&id);
@@ -230,10 +274,19 @@ pub async fn save_full(
     let (updated_count, revisions) = match result {
         Ok(result) => result,
         Err(error) => {
-            return Err(match error.downcast_ref::<LockConflict>() {
-                Some(conflict) => FullSaveFailure::Lock(conflict.clone()),
-                None => FullSaveFailure::Error(error),
-            });
+            if let Some(conflict) = error.downcast_ref::<LockConflict>() {
+                return Err(FullSaveFailure::Lock(conflict.clone()));
+            }
+            if let Some(rejection) = error.downcast_ref::<SaveRejection>() {
+                return Err(FullSaveFailure::Rejected {
+                    status: rejection.status,
+                    message: rejection.message.clone(),
+                    code: rejection.code,
+                    stale_nodes: rejection.stale_nodes.clone(),
+                });
+            }
+
+            return Err(FullSaveFailure::Error(error));
         }
     };
 
