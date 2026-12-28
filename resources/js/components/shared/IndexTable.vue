@@ -1,24 +1,16 @@
 <template>
-    <div class="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-        <table class="w-full text-right text-sm">
+    <div class="overflow-x-auto rounded-2xl border border-white/10 bg-white/5">
+        <table class="w-full min-w-[48rem] text-right text-sm">
             <thead class="border-b border-white/10 bg-black/20 text-xs tracking-wider text-gray-500 uppercase">
                 <tr>
-                    <th
-                        v-for="column in columns"
-                        :key="column.key"
-                        :class="column.headerClass ?? 'px-5 py-4'"
-                    >
+                    <th v-for="column in columns" :key="column.key" :class="column.headerClass ?? 'px-5 py-4'">
                         <slot :name="`header-${column.key}`">{{ column.label }}</slot>
                     </th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-white/5">
                 <tr v-for="row in rows" :key="row.id" class="transition hover:bg-white/5">
-                    <td
-                        v-for="column in columns"
-                        :key="column.key"
-                        :class="column.cellClass ?? 'px-5 py-4'"
-                    >
+                    <td v-for="column in columns" :key="column.key" :class="column.cellClass ?? 'px-5 py-4'">
                         <slot :name="`cell-${column.key}`" :row="row">
                             {{ cellValue(row, column.key) }}
                         </slot>

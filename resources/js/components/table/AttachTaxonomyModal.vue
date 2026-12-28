@@ -5,9 +5,10 @@
 // goes to the existing `/collections/{id}/entities` and
 // `/series/{id}/entities` JSON endpoints with the shared CSRF-aware client.
 
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import type { AttachEntityType, AttachTargetOption, AttachTargetType } from '../../composables/tableContracts';
+import { getFocusableElements, inertBackgroundOf, trapFocus } from '../../composables/keyboard';
 import { failureMessage, request } from '../../composables/useHttp';
 
 interface AttachRow {
@@ -51,6 +52,33 @@ const position = ref('');
 const isSubmitting = ref(false);
 const successMessage = ref('');
 const errorMessage = ref('');
+const modalRoot = ref<HTMLElement | null>(null);
+let releaseInert: (() => void) | null = null;
+let previouslyFocused: HTMLElement | null = null;
+
+function activateModal(): void {
+    if (!props.open) return;
+
+    previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    void nextTick(() => {
+        if (!props.open || !modalRoot.value || releaseInert) return;
+
+        releaseInert = inertBackgroundOf(modalRoot.value);
+        (getFocusableElements(modalRoot.value)[0] ?? modalRoot.value).focus();
+    });
+}
+
+function deactivateModal(): void {
+    releaseInert?.();
+    releaseInert = null;
+
+    if (previouslyFocused?.isConnected) {
+        previouslyFocused.focus();
+    }
+
+    previouslyFocused = null;
+}
 
 const entityLabel = computed<string>(() => {
     const row = props.row;
@@ -89,6 +117,17 @@ watch(
         if (open) reset();
     },
     { immediate: true },
+);
+
+watch(
+    () => props.open,
+    (open) => {
+        if (open) {
+            activateModal();
+        } else {
+            deactivateModal();
+        }
+    },
 );
 
 watch(targetType, () => {
@@ -175,16 +214,32 @@ async function submit(): Promise<void> {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && props.open) close();
+    if (!props.open) return;
+
+    if (event.key === 'Escape') {
+        close();
+
+        return;
+    }
+
+    trapFocus(event, modalRoot.value);
 }
 
-onMounted(() => window.addEventListener('keydown', onKeydown));
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
+onMounted(() => {
+    window.addEventListener('keydown', onKeydown);
+
+    if (props.open) activateModal();
+});
+onBeforeUnmount(() => {
+    window.removeEventListener('keydown', onKeydown);
+    deactivateModal();
+});
 </script>
 
 <template>
     <div
         v-if="open"
+        ref="modalRoot"
         class="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
         dir="rtl"
         role="dialog"

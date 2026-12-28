@@ -1,8 +1,11 @@
 <template>
     <aside
         id="appSidebar"
+        ref="sidebarRef"
         data-test="app-sidebar"
         :data-open="String(isOpen)"
+        :inert="isMobileHidden ? true : undefined"
+        :aria-hidden="isMobileHidden ? 'true' : undefined"
         :class="[
             'fixed inset-y-0 right-0 z-50 flex flex-col border-l border-gray-200 bg-white transition-all duration-300 ease-out dark:border-white/10 dark:bg-[#0d0d10]',
             isOpen ? 'w-64' : 'w-64 lg:w-20',
@@ -138,6 +141,8 @@
                     :id="`nav-group-items-${group.id}`"
                     class="grid transition-all duration-300 ease-out"
                     :class="isGroupOpen(group.id) ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
+                    :inert="!isGroupOpen(group.id) ? true : undefined"
+                    :aria-hidden="!isGroupOpen(group.id) ? 'true' : undefined"
                 >
                     <div class="overflow-hidden">
                         <ul class="space-y-0.5 pt-0.5">
@@ -180,7 +185,7 @@
 
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import { buildNavigation, type SharedPageProps } from './navigation';
 
@@ -198,6 +203,58 @@ const navigationGroups = computed(() => buildNavigation(page.props.auth));
 const currentPath = computed(() => (page.url ?? '').split('?')[0]);
 
 const collapsedGroups = ref(new Set<string>());
+const sidebarRef = ref<HTMLElement | null>(null);
+const isDesktop = ref(typeof window === 'undefined' ? true : window.innerWidth >= 1024);
+const isMobileHidden = computed(() => !props.isMobileOpen && !isDesktop.value);
+
+function updateViewport(): void {
+    isDesktop.value = window.innerWidth >= 1024;
+}
+
+function onWindowKeydown(event: KeyboardEvent): void {
+    if (!props.isMobileOpen) return;
+
+    if (event.key === 'Escape') {
+        emit('closeMobile');
+
+        return;
+    }
+
+    if (event.key === 'Tab' && sidebarRef.value) {
+        const items = Array.from(
+            sidebarRef.value.querySelectorAll<HTMLElement>(
+                'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+            ),
+        ).filter((item) => !item.hasAttribute('inert') && item.getAttribute('aria-hidden') !== 'true');
+
+        if (items.length === 0) {
+            event.preventDefault();
+
+            return;
+        }
+
+        const first = items[0]!;
+        const last = items[items.length - 1]!;
+
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+        }
+    }
+}
+
+onMounted(() => {
+    window.addEventListener('resize', updateViewport);
+    window.addEventListener('keydown', onWindowKeydown);
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('resize', updateViewport);
+    window.removeEventListener('keydown', onWindowKeydown);
+});
 
 function isActive(href: string): boolean {
     return currentPath.value === href || currentPath.value.startsWith(`${href}/`);

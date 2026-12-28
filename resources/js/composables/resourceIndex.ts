@@ -3,6 +3,9 @@
 // pages. Paginator labels arrive as HTML from the framework; they are reduced
 // to plain text before rendering so page templates never need `v-html`.
 
+import { usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
+
 export interface PaginatorLink {
     url: string | null;
     label: string;
@@ -49,4 +52,25 @@ export interface IndexColumn {
     label: string;
     headerClass?: string;
     cellClass?: string;
+}
+
+export interface ResourceAuthUser {
+    id?: string;
+    role?: string;
+    can?: {
+        curate_metadata?: boolean;
+        soft_delete?: boolean;
+        access_studio?: boolean;
+        [key: string]: boolean | undefined;
+    };
+}
+
+/** Auth helpers shared by the resource CRUD screens. */
+export function useResourceAuth() {
+    const page = usePage<{ auth?: { user?: ResourceAuthUser | null } }>();
+    const user = computed<ResourceAuthUser | null>(() => page.props.auth?.user ?? null);
+    const canCurate = computed(() => user.value?.can?.curate_metadata !== false);
+    const canSoftDelete = computed(() => user.value?.can?.soft_delete === true);
+
+    return { user, canCurate, canSoftDelete };
 }

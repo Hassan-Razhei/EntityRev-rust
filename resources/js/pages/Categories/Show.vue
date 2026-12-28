@@ -16,12 +16,14 @@
 
                 <div class="flex items-center gap-2 text-xs font-bold">
                     <Link
+                        v-if="canCurate"
                         :href="`/categories/${category.id}/edit`"
                         class="rounded-xl border border-emerald-500/20 px-5 py-2.5 text-emerald-400 transition hover:border-emerald-500/50"
                     >
                         تعديل
                     </Link>
                     <button
+                        v-if="canSoftDelete"
                         type="button"
                         class="rounded-xl border border-red-500/20 px-5 py-2.5 text-red-400 transition hover:border-red-500/50"
                         @click="destroy"
@@ -153,6 +155,7 @@ import { Link, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 import { confirmAction } from '../../composables/confirmDialog';
+import { useResourceAuth } from '../../composables/resourceIndex';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface LinkedContent {
@@ -182,9 +185,12 @@ interface Category {
 
 const props = defineProps<{
     category: Category;
+
     parent: Category | null;
     children: Category[];
 }>();
+
+const { canCurate, canSoftDelete } = useResourceAuth();
 
 const totalContent = computed(
     () =>

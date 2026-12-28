@@ -2,8 +2,17 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-const mocks = vi.hoisted(() => ({ delete: vi.fn(), confirmAction: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+    page: {
+        props: {
+            auth: { user: { id: 'user-1', role: 'super_admin', can: { curate_metadata: true, soft_delete: true } } },
+        },
+    },
+    delete: vi.fn(),
+    confirmAction: vi.fn(),
+}));
 vi.mock('@inertiajs/vue3', () => ({
+    usePage: () => mocks.page,
     Link: { name: 'Link', props: ['href'], template: '<a :href="href"><slot /></a>' },
     router: { delete: mocks.delete },
 }));
@@ -20,7 +29,14 @@ const shelf = {
     cabinet_number: 'C-12',
     shelf_number: 'S-04',
     description: 'وصف الرف',
-    versions: [{ id: 'version-1', title: 'نسخة مطبوعة', edition_number: 2, publisher: { id: 'publisher-1', name: 'دار المعرفة' } }],
+    versions: [
+        {
+            id: 'version-1',
+            title: 'نسخة مطبوعة',
+            edition_number: 2,
+            publisher: { id: 'publisher-1', name: 'دار المعرفة' },
+        },
+    ],
 };
 const wrappers: Array<{ unmount: () => void }> = [];
 const mountPage = () => {
@@ -48,7 +64,10 @@ describe('Shelves/Show', () => {
     it('confirms before deleting', async () => {
         mocks.confirmAction.mockResolvedValueOnce(true);
         const wrapper = mountPage();
-        await wrapper.findAll('button').find((button) => button.text().trim() === 'حذف')!.trigger('click');
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text().trim() === 'حذف')!
+            .trigger('click');
         await flushPromises();
         expect(mocks.delete).toHaveBeenCalledWith('/shelves/shelf-1');
     });

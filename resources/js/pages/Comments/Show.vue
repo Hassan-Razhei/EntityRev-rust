@@ -10,12 +10,14 @@
 
                 <div class="flex items-center gap-2 text-xs font-bold">
                     <Link
+                        v-if="canManage"
                         :href="`/comments/${comment.id}/edit`"
                         class="rounded-xl border border-emerald-500/20 px-5 py-2.5 text-emerald-400 transition hover:border-emerald-500/50"
                     >
                         تعديل
                     </Link>
                     <button
+                        v-if="canManage"
                         type="button"
                         class="rounded-xl border border-red-500/20 px-5 py-2.5 text-red-400 transition hover:border-red-500/50"
                         @click="destroy"
@@ -97,8 +99,10 @@
 
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
+import { computed } from 'vue';
 
 import { confirmAction } from '../../composables/confirmDialog';
+import { useResourceAuth } from '../../composables/resourceIndex';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface CommentRow {
@@ -106,6 +110,7 @@ interface CommentRow {
     content: string;
     status: string;
     is_internal: boolean;
+    user_id?: string;
     anchor_id: string | null;
     created_at: string;
 }
@@ -118,6 +123,13 @@ interface Comment extends CommentRow {
 }
 
 const props = defineProps<{ comment: Comment }>();
+
+const { user } = useResourceAuth();
+const canManage = computed(
+    () =>
+        Boolean(user.value?.id && props.comment.user_id && user.value.id === props.comment.user_id) ||
+        user.value?.role === 'super_admin',
+);
 
 const labels: Record<string, string> = {
     pending: 'قيد المراجعة',

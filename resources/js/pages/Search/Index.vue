@@ -63,7 +63,7 @@
 
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import AppLayout from '../../layouts/AppLayout.vue';
 
@@ -87,6 +87,13 @@ const props = defineProps<{
 }>();
 
 const query = ref(props.term);
+
+watch(
+    () => props.term,
+    (term) => {
+        query.value = term;
+    },
+);
 
 const submit = () => router.get('/search', { q: query.value });
 

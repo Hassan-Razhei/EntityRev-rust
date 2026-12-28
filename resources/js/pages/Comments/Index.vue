@@ -23,6 +23,7 @@
                 class="min-w-64 flex-1 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder-gray-500 focus:border-transparent focus:ring-2 focus:ring-emerald-500/50 focus:outline-none"
             />
             <select
+                @change="search"
                 v-model="status"
                 class="w-56 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white focus:border-transparent focus:ring-2 focus:ring-emerald-500/50 focus:outline-none"
             >
@@ -32,6 +33,12 @@
                 <option value="rejected">مرفوض</option>
                 <option value="flagged">مبلّغ عنه</option>
             </select>
+            <button
+                type="submit"
+                class="rounded-xl bg-emerald-600 px-5 py-3 text-xs font-black text-white transition hover:bg-emerald-500 active:scale-95"
+            >
+                بحث
+            </button>
         </form>
 
         <div class="space-y-3">
@@ -84,12 +91,14 @@
                             عرض
                         </Link>
                         <Link
+                            v-if="canManage(comment)"
                             :href="`/comments/${comment.id}/edit`"
                             class="rounded-lg border border-emerald-500/20 px-3 py-1.5 text-emerald-400 transition hover:border-emerald-500/50"
                         >
                             تعديل
                         </Link>
                         <button
+                            v-if="canManage(comment)"
                             type="button"
                             class="rounded-lg border border-red-500/20 px-3 py-1.5 text-red-400 transition hover:border-red-500/50"
                             @click="destroy(comment.id)"
@@ -114,11 +123,11 @@
 
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import { confirmAction } from '../../composables/confirmDialog';
 import IndexPagination from '../../components/shared/IndexPagination.vue';
-import type { Paginator } from '../../composables/resourceIndex';
+import { useResourceAuth, type Paginator } from '../../composables/resourceIndex';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface CommentRow {
@@ -126,16 +135,20 @@ interface CommentRow {
     content: string;
     status: string;
     is_internal: boolean;
+    user_id: string;
     created_at: string;
     user: { name: string } | null;
     entity: { title: string } | null;
 }
 
-
 const props = defineProps<{
     comments: Paginator<CommentRow>;
     filters: { q: string; status: string | null };
 }>();
+
+const { user } = useResourceAuth();
+const canManage = (row: CommentRow): boolean =>
+    Boolean(row && user.value?.id && row.user_id === user.value.id) || user.value?.role === 'super_admin';
 
 const term = ref(props.filters.q);
 const status = ref(props.filters.status ?? '');

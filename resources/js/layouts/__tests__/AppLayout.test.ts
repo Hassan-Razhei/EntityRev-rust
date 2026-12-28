@@ -321,6 +321,25 @@ describe('AppLayout grouped sidebar', () => {
         expect(mobileToggle.attributes('aria-expanded')).toBe('false');
         expect(wrapper.find('[data-test="sidebar-overlay"]').exists()).toBe(false);
     });
+
+    it('marks the closed mobile sidebar inert and restores it when opened', async () => {
+        const originalWidth = window.innerWidth;
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: 500 });
+        window.dispatchEvent(new Event('resize'));
+        const wrapper = mountLayout();
+        await nextTick();
+
+        const sidebar = wrapper.find('[data-test="app-sidebar"]');
+        expect(sidebar.attributes('inert')).toBeDefined();
+        expect(sidebar.attributes('aria-hidden')).toBe('true');
+
+        await wrapper.find('[data-test="mobile-menu-toggle"]').trigger('click');
+        expect(sidebar.attributes('inert')).toBeUndefined();
+        expect(sidebar.attributes('aria-hidden')).toBeUndefined();
+
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
+        window.dispatchEvent(new Event('resize'));
+    });
 });
 
 describe('AppLayout user menu', () => {

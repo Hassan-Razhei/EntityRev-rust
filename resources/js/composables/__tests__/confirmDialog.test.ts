@@ -88,3 +88,41 @@ describe('confirmAction', () => {
         await expect(promise).resolves.toBe(false);
     });
 });
+
+describe('confirmAction focus containment', () => {
+    it('marks background elements inert while open and restores them on close', async () => {
+        const background = document.createElement('div');
+        background.textContent = 'background';
+        document.body.append(background);
+
+        const promise = confirmAction({ message: 'تأكيد' });
+
+        expect(background.hasAttribute('inert')).toBe(true);
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+        await expect(promise).resolves.toBe(false);
+        expect(background.hasAttribute('inert')).toBe(false);
+    });
+
+    it('wraps Tab focus inside the dialog buttons', async () => {
+        const promise = confirmAction({ message: 'تأكيد', cancelLabel: 'لا', confirmLabel: 'نعم' });
+        const overlay = getOverlay()!;
+        const buttons = Array.from(overlay.querySelectorAll('button')) as HTMLButtonElement[];
+        const [cancel, confirm] = buttons;
+
+        confirm.focus();
+        const forward = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+        document.dispatchEvent(forward);
+        expect(forward.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(cancel);
+
+        cancel.focus();
+        const backward = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true });
+        document.dispatchEvent(backward);
+        expect(backward.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(confirm);
+
+        cancel.click();
+        await expect(promise).resolves.toBe(false);
+    });
+});

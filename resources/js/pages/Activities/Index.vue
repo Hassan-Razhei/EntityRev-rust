@@ -22,30 +22,48 @@
                 placeholder="نوع النشاط (created, updated...)"
                 class="w-64 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder-gray-500 focus:border-transparent focus:ring-2 focus:ring-emerald-500/50 focus:outline-none"
             />
+            <button
+                type="submit"
+                class="rounded-xl bg-emerald-600 px-5 py-3 text-xs font-black text-white transition hover:bg-emerald-500 active:scale-95"
+            >
+                بحث
+            </button>
         </form>
 
         <ol class="relative space-y-3 border-r border-white/10 pr-6">
             <li v-for="activity in activities.data" :key="activity.id" class="relative">
-                <span class="absolute top-7 -right-[31px] h-3 w-3 rounded-full border-2 border-[#0a0a0a] bg-emerald-500" />
-                <article class="rounded-2xl border border-white/10 bg-white/5 p-5 transition hover:border-emerald-500/20">
+                <span
+                    class="absolute top-7 -right-[31px] h-3 w-3 rounded-full border-2 border-[#0a0a0a] bg-emerald-500"
+                />
+                <article
+                    class="rounded-2xl border border-white/10 bg-white/5 p-5 transition hover:border-emerald-500/20"
+                >
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div class="flex items-center gap-3">
-                            <span class="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/10 text-xs font-black text-emerald-400">
+                            <span
+                                class="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/10 text-xs font-black text-emerald-400"
+                            >
                                 {{ activity.user?.name?.slice(0, 1) ?? 'ن' }}
                             </span>
                             <div>
-                                <p class="text-sm font-black text-white">{{ activity.user?.name ?? 'النظام التلقائي' }}</p>
+                                <p class="text-sm font-black text-white">
+                                    {{ activity.user?.name ?? 'النظام التلقائي' }}
+                                </p>
                                 <p class="text-xs text-gray-500">{{ formatDate(activity.created_at) }}</p>
                             </div>
                         </div>
-                        <span class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400">
+                        <span
+                            class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400"
+                        >
                             {{ activity.activity_type }}
                         </span>
                     </div>
 
                     <p v-if="activity.description" class="mt-3 text-sm text-gray-300">{{ activity.description }}</p>
 
-                    <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-3 text-xs text-gray-500">
+                    <div
+                        class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-3 text-xs text-gray-500"
+                    >
                         <span>
                             {{ entityLabel(activity.entity_type) }}:
                             <span class="font-mono text-gray-400">{{ activity.entity_id }}</span>
@@ -60,7 +78,10 @@
                 </article>
             </li>
 
-            <li v-if="activities.data.length === 0" class="rounded-2xl border border-white/10 bg-white/5 px-5 py-12 text-center text-gray-500">
+            <li
+                v-if="activities.data.length === 0"
+                class="rounded-2xl border border-white/10 bg-white/5 px-5 py-12 text-center text-gray-500"
+            >
                 لا توجد نشاطات مطابقة.
             </li>
         </ol>
@@ -86,7 +107,6 @@ interface ActivityRow {
     created_at: string;
     user: { name: string } | null;
 }
-
 
 const props = defineProps<{
     activities: Paginator<ActivityRow>;

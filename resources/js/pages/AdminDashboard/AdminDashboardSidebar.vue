@@ -1,6 +1,9 @@
 <template>
     <aside
         id="adminCockpitSidebar"
+        ref="sidebarRef"
+        :inert="isMobileHidden ? true : undefined"
+        :aria-hidden="isMobileHidden ? 'true' : undefined"
         class="fixed inset-y-0 right-0 z-50 flex w-[280px] flex-col border-l border-white/10 bg-[var(--cockpit-surface)] shadow-2xl shadow-black/40 transition-all duration-300 ease-out"
         :class="[
             isCollapsed ? 'lg:w-[76px]' : 'lg:w-[280px]',
@@ -132,6 +135,8 @@
                     :id="`cockpit-group-${group.id}`"
                     class="grid transition-all duration-300 ease-out"
                     :class="isGroupOpen(group.id) ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'"
+                    :inert="!isGroupOpen(group.id) ? true : undefined"
+                    :aria-hidden="!isGroupOpen(group.id) ? 'true' : undefined"
                 >
                     <div class="overflow-hidden">
                         <div class="space-y-0.5 pt-0.5">
@@ -180,6 +185,9 @@
 </template>
 
 <script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+
+import { trapFocus } from '../../composables/keyboard';
 import { viewCatalog, viewGroups, type CockpitStats, type ViewKey } from '../../composables/useAdminCockpit';
 
 const props = defineProps<{
@@ -199,6 +207,38 @@ const emit = defineEmits<{
     collapseAll: [];
     close: [];
 }>();
+
+const sidebarRef = ref<HTMLElement | null>(null);
+const isDesktop = ref(typeof window === 'undefined' ? true : window.innerWidth >= 1024);
+const isMobileHidden = computed(() => !props.isMobileOpen && !isDesktop.value);
+
+function updateViewport(): void {
+    isDesktop.value = window.innerWidth >= 1024;
+}
+
+function onWindowKeydown(event: KeyboardEvent): void {
+    if (!props.isMobileOpen) return;
+
+    if (event.key === 'Escape') {
+        emit('close');
+
+        return;
+    }
+
+    if (event.key === 'Tab') {
+        trapFocus(event, sidebarRef.value);
+    }
+}
+
+onMounted(() => {
+    window.addEventListener('resize', updateViewport);
+    window.addEventListener('keydown', onWindowKeydown);
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('resize', updateViewport);
+    window.removeEventListener('keydown', onWindowKeydown);
+});
 
 const viewIcons: Record<ViewKey, string> = {
     books: 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253',

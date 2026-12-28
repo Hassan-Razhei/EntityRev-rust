@@ -8,6 +8,7 @@
                 </p>
             </div>
             <Link
+                v-if="canCreate"
                 href="/notes/create"
                 class="rounded-xl bg-emerald-600 px-6 py-3 text-xs font-black text-white shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-500 active:scale-95"
             >
@@ -23,6 +24,7 @@
                 class="min-w-64 flex-1 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder-gray-500 focus:border-transparent focus:ring-2 focus:ring-emerald-500/50 focus:outline-none"
             />
             <select
+                @change="search"
                 v-model="color"
                 class="w-56 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white focus:border-transparent focus:ring-2 focus:ring-emerald-500/50 focus:outline-none"
             >
@@ -31,6 +33,12 @@
                     {{ option.label }}
                 </option>
             </select>
+            <button
+                type="submit"
+                class="rounded-xl bg-emerald-600 px-5 py-3 text-xs font-black text-white transition hover:bg-emerald-500 active:scale-95"
+            >
+                بحث
+            </button>
         </form>
 
         <div class="space-y-3">
@@ -93,12 +101,14 @@
                             عرض
                         </Link>
                         <Link
+                            v-if="canManage(note)"
                             :href="`/notes/${note.id}/edit`"
                             class="rounded-lg border border-emerald-500/20 px-3 py-1.5 text-emerald-400 transition hover:border-emerald-500/50"
                         >
                             تعديل
                         </Link>
                         <button
+                            v-if="canManage(note)"
                             type="button"
                             class="rounded-lg border border-red-500/20 px-3 py-1.5 text-red-400 transition hover:border-red-500/50"
                             @click="destroy(note.id)"
@@ -123,11 +133,11 @@
 
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import { confirmAction } from '../../composables/confirmDialog';
 import IndexPagination from '../../components/shared/IndexPagination.vue';
-import type { Paginator } from '../../composables/resourceIndex';
+import { useResourceAuth, type Paginator } from '../../composables/resourceIndex';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface NoteRow {
@@ -136,11 +146,11 @@ interface NoteRow {
     highlight_text: string | null;
     highlight_color: string;
     is_private: boolean;
+    user_id: string;
     created_at: string;
     user: { name: string } | null;
     entity: { title: string } | null;
 }
-
 
 const props = defineProps<{
     notes: Paginator<NoteRow>;
@@ -167,6 +177,11 @@ const colorHex = (value: string) =>
     })[value] ?? '#9ca3af';
 
 const colorLabel = (value: string) => colorOptions.find((option) => option.value === value)?.label ?? value;
+
+const { user } = useResourceAuth();
+const canManage = (row: NoteRow): boolean =>
+    Boolean(row && user.value?.id && row.user_id === user.value.id) || user.value?.role === 'super_admin';
+const canCreate = computed(() => user.value?.role !== 'guest');
 
 const term = ref(props.filters.q);
 const color = ref(props.filters.highlight_color ?? '');

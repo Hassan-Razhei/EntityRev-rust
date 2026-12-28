@@ -19,6 +19,7 @@
                 'flex min-h-screen flex-col transition-[margin] duration-300 ease-out',
                 isSidebarOpen ? 'lg:mr-64' : 'lg:mr-20',
             ]"
+            :inert="isMobileOpen ? true : undefined"
         >
             <AppNavbar
                 :title="title"
@@ -34,6 +35,8 @@
                 >
                     <div
                         v-if="status"
+                        role="status"
+                        aria-live="polite"
                         class="mb-6 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-5 py-3 text-sm text-emerald-300"
                     >
                         {{ status }}

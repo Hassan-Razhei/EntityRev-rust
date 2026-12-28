@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
     get: vi.fn(),
     delete: vi.fn(),
     confirmAction: vi.fn(),
-    page: { props: { auth: { user: { can: { soft_delete: false, access_studio: false } } } } },
+    page: { props: { auth: { user: { can: { curate_metadata: true, soft_delete: true, access_studio: false } } } } },
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -65,7 +65,7 @@ afterEach(() => {
     mocks.get.mockReset();
     mocks.delete.mockReset();
     mocks.confirmAction.mockReset();
-    mocks.page.props.auth = { user: { can: { soft_delete: false, access_studio: false } } };
+    mocks.page.props.auth = { user: { can: { curate_metadata: true, soft_delete: true, access_studio: false } } };
     document.body.innerHTML = '';
 });
 
@@ -121,13 +121,24 @@ describe('Books/Index', () => {
         expect(mocks.delete).toHaveBeenCalledWith('/books/book-1');
     });
 
+    it('hides create, edit and delete actions when the user lacks the abilities', () => {
+        mocks.page.props.auth = { user: { can: { curate_metadata: false, soft_delete: false, access_studio: false } } };
+        const wrapper = mountPage();
+        const hrefs = wrapper.findAll('a').map((link) => link.attributes('href'));
+
+        expect(hrefs).not.toContain('/books/create');
+        expect(hrefs).not.toContain('/books/book-1/edit');
+        expect(wrapper.findAll('button').some((button) => button.text() === 'حذف')).toBe(false);
+        expect(hrefs).toContain('/books/book-1');
+    });
+
     it('adds reader and permission-gated studio quick links', () => {
         const guest = mountPage();
         const guestHrefs = guest.findAll('a').map((link) => link.attributes('href'));
         expect(guestHrefs).toContain('/reader/book/kitab-al-shifa');
         expect(guestHrefs).not.toContain('/studio/book/kitab-al-shifa');
 
-        mocks.page.props.auth = { user: { can: { soft_delete: false, access_studio: true } } };
+        mocks.page.props.auth = { user: { can: { curate_metadata: true, soft_delete: false, access_studio: true } } };
         const editor = mountPage();
         expect(editor.findAll('a').map((link) => link.attributes('href'))).toContain('/studio/book/kitab-al-shifa');
     });

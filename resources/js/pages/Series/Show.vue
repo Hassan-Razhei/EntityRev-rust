@@ -10,12 +10,14 @@
 
                 <div class="flex items-center gap-2 text-xs font-bold">
                     <Link
+                        v-if="canCurate"
                         :href="`/series/${series.id}/edit`"
                         class="rounded-xl border border-emerald-500/20 px-5 py-2.5 text-emerald-400 transition hover:border-emerald-500/50"
                     >
                         تعديل
                     </Link>
                     <button
+                        v-if="canSoftDelete"
                         type="button"
                         class="rounded-xl border border-red-500/20 px-5 py-2.5 text-red-400 transition hover:border-red-500/50"
                         @click="destroy"
@@ -96,6 +98,7 @@
                         <p class="mt-1 text-xs font-bold text-gray-500">العناصر المرتبطة بهذه السلسلة حسب النوع</p>
                     </div>
                     <button
+                        v-if="canCurate"
                         type="button"
                         class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-2.5 text-xs font-black text-emerald-300 transition hover:border-emerald-500/50 hover:bg-emerald-500/20"
                         @click="attachOpen = true"
@@ -155,6 +158,7 @@ import { computed, ref } from 'vue';
 
 import AttachEntityModal from '../../components/resources/AttachEntityModal.vue';
 import { confirmAction } from '../../composables/confirmDialog';
+import { useResourceAuth } from '../../composables/resourceIndex';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 type AttachEntityType = 'book' | 'manuscript' | 'audio' | 'video';
@@ -189,10 +193,13 @@ interface Series {
 
 const props = defineProps<{
     series: Series;
+
     entities: EntityOption[];
     parent: { id: string; title: string } | null;
     children: { id: string; title: string; slug: string | null }[];
 }>();
+
+const { canCurate, canSoftDelete } = useResourceAuth();
 
 const attachOpen = ref(false);
 

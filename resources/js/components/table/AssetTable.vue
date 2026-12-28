@@ -601,7 +601,7 @@ function reloadAfterAttach(): void {
                     <span
                         class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-extrabold text-zinc-300"
                     >
-                        {{ total.toLocaleString() }} سجلاً
+                        {{ displayedMeta.total.toLocaleString() }} سجلاً
                     </span>
                     <Link
                         v-if="config.createUrl"

@@ -29,6 +29,7 @@
         <div
             class="flex min-h-screen flex-col transition-[margin] duration-300 ease-out"
             :class="isSidebarCollapsed ? 'lg:mr-[76px]' : 'lg:mr-[280px]'"
+            :inert="isMobileNavOpen ? true : undefined"
         >
             <AdminDashboardNavbar
                 :current-group-title="currentGroupTitle"
@@ -41,6 +42,15 @@
             />
 
             <main class="mx-auto w-full max-w-[1600px] flex-1 px-4 pb-16 pt-6 sm:px-6 lg:px-8">
+                <div
+                    v-if="flashStatus"
+                    role="status"
+                    aria-live="polite"
+                    class="mb-4 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-2.5 text-xs font-bold text-emerald-300"
+                >
+                    {{ flashStatus }}
+                </div>
+
                 <StatsView
                     v-if="currentViewKey === 'stats'"
                     :stats="stats"
@@ -157,6 +167,11 @@ const props = defineProps<CockpitProps>();
 
 const page = usePage();
 const filters = computed<CockpitFilters>(() => parseCockpitQuery(page.url));
+const flashStatus = computed<string | null>(() => {
+    const status = (page.props as { status?: unknown }).status;
+
+    return typeof status === 'string' && status.trim() ? status : null;
+});
 
 const {
     currentViewKey,

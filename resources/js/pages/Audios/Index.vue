@@ -8,6 +8,7 @@
                 </p>
             </div>
             <Link
+                v-if="canCurate"
                 href="/audios/create"
                 class="rounded-xl bg-emerald-600 px-6 py-3 text-xs font-black text-white shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-500 active:scale-95"
             >
@@ -33,6 +34,12 @@
                 </option>
             </select>
             <button
+                type="submit"
+                class="rounded-xl bg-emerald-600 px-5 py-3 text-xs font-black text-white transition hover:bg-emerald-500 active:scale-95"
+            >
+                بحث
+            </button>
+            <button
                 type="button"
                 class="rounded-xl border border-white/10 px-4 py-3 text-xs font-bold text-gray-400 transition hover:border-white/30"
                 @click="reset"
@@ -44,12 +51,10 @@
         <IndexTable :columns="columns" :rows="audios.data" empty="لا توجد تسجيلات مطابقة.">
             <template #cell-c0="{ row }">
                 {{ formatSerial(row.serial_number) }}
-
             </template>
             <template #cell-c1="{ row }">
                 <p class="font-bold text-white">{{ row.title }}</p>
                 <p class="truncate text-xs text-gray-500">{{ row.subtitle ?? row.slug }}</p>
-
             </template>
             <template #cell-c2="{ row }">
                 {{ row.speaker ?? '—' }}
@@ -64,7 +69,6 @@
                 >
                     {{ statusLabel(row.status) }}
                 </span>
-
             </template>
             <template #cell-c5="{ row }">
                 <div class="flex items-center justify-end gap-2 text-xs font-bold">
@@ -88,12 +92,14 @@
                         عرض
                     </Link>
                     <Link
+                        v-if="canCurate"
                         :href="`/audios/${row.id}/edit`"
                         class="rounded-lg border border-emerald-500/20 px-3 py-1.5 text-emerald-400 transition hover:border-emerald-500/50"
                     >
                         تعديل
                     </Link>
                     <button
+                        v-if="canSoftDelete"
                         type="button"
                         class="rounded-lg border border-red-500/20 px-3 py-1.5 text-red-400 transition hover:border-red-500/50"
                         @click="destroy(row.id)"
@@ -101,7 +107,6 @@
                         حذف
                     </button>
                 </div>
-
             </template>
         </IndexTable>
 
@@ -116,7 +121,7 @@ import { computed, ref } from 'vue';
 import { confirmAction } from '../../composables/confirmDialog';
 import IndexTable from '../../components/shared/IndexTable.vue';
 import IndexPagination from '../../components/shared/IndexPagination.vue';
-import type { IndexColumn, Paginator } from '../../composables/resourceIndex';
+import { useResourceAuth, type IndexColumn, type Paginator } from '../../composables/resourceIndex';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface StatusOption {
@@ -135,7 +140,6 @@ interface AudioRow {
     status: string;
 }
 
-
 interface PageProps {
     [key: string]: unknown;
     auth?: { user?: { can?: { access_studio?: boolean } } | null };
@@ -151,12 +155,17 @@ const props = defineProps<{
 }>();
 
 const columns: IndexColumn[] = [
-    { key: "c0", label: "المسلسل", headerClass: "px-5 py-4", cellClass: "px-5 py-4 font-mono text-xs font-bold text-gray-400" },
-    { key: "c1", label: "التسجيل", headerClass: "px-5 py-4", cellClass: "px-5 py-4" },
-    { key: "c2", label: "المتحدث", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
-    { key: "c3", label: "المدة", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
-    { key: "c4", label: "الحالة", headerClass: "px-5 py-4", cellClass: "px-5 py-4" },
-    { key: "c5", label: "الإجراءات", headerClass: "px-5 py-4 text-left", cellClass: "px-5 py-4" },
+    {
+        key: 'c0',
+        label: 'المسلسل',
+        headerClass: 'px-5 py-4',
+        cellClass: 'px-5 py-4 font-mono text-xs font-bold text-gray-400',
+    },
+    { key: 'c1', label: 'التسجيل', headerClass: 'px-5 py-4', cellClass: 'px-5 py-4' },
+    { key: 'c2', label: 'المتحدث', headerClass: 'px-5 py-4', cellClass: 'px-5 py-4 text-gray-400' },
+    { key: 'c3', label: 'المدة', headerClass: 'px-5 py-4', cellClass: 'px-5 py-4 text-gray-400' },
+    { key: 'c4', label: 'الحالة', headerClass: 'px-5 py-4', cellClass: 'px-5 py-4' },
+    { key: 'c5', label: 'الإجراءات', headerClass: 'px-5 py-4 text-left', cellClass: 'px-5 py-4' },
 ];
 
 const statusClasses: Record<string, string> = {
@@ -167,6 +176,8 @@ const statusClasses: Record<string, string> = {
     curriculum: 'border-violet-500/20 bg-violet-500/10 text-violet-400',
     published: 'border-teal-500/20 bg-teal-500/10 text-teal-400',
 };
+
+const { canCurate, canSoftDelete } = useResourceAuth();
 
 const term = ref(props.filters.q);
 const status = ref(props.filters.status ?? '');

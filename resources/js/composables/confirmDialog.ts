@@ -3,6 +3,8 @@
 // blocking the JS thread like window.confirm. Styling is inline so the
 // dynamically created elements work without Tailwind JIT.
 
+import { inertBackgroundOf, trapFocus } from './keyboard';
+
 export interface ConfirmActionOptions {
     title?: string;
     message?: string;
@@ -25,6 +27,7 @@ export function confirmAction({
 
     return new Promise((resolve) => {
         const id = `confirm-dialog-${++dialogId}`;
+        const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         const overlay = document.createElement('div');
         overlay.setAttribute('role', 'presentation');
         Object.assign(overlay.style, {
@@ -42,6 +45,7 @@ export function confirmAction({
         dialog.setAttribute('role', 'dialog');
         dialog.setAttribute('aria-modal', 'true');
         dialog.setAttribute('aria-labelledby', id);
+        dialog.setAttribute('tabindex', '-1');
         Object.assign(dialog.style, {
             width: '100%',
             maxWidth: '420px',
@@ -106,9 +110,18 @@ export function confirmAction({
             fontWeight: '700',
         });
 
+        let releaseInert: (() => void) | null = null;
+
         const close = (result: boolean) => {
             document.removeEventListener('keydown', onKeyDown);
+            releaseInert?.();
+            releaseInert = null;
             overlay.remove();
+
+            if (previouslyFocused?.isConnected) {
+                previouslyFocused.focus();
+            }
+
             resolve(result);
         };
 
@@ -116,7 +129,11 @@ export function confirmAction({
             if (event.key === 'Escape') {
                 event.preventDefault();
                 close(false);
+
+                return;
             }
+
+            trapFocus(event, dialog);
         };
 
         cancelButton.addEventListener('click', () => close(false));
@@ -131,6 +148,7 @@ export function confirmAction({
         dialog.append(heading, body, actions);
         overlay.append(dialog);
         document.body.append(overlay);
+        releaseInert = inertBackgroundOf(overlay);
         document.addEventListener('keydown', onKeyDown);
         confirmButton.focus();
     });

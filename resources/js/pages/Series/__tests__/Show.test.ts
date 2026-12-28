@@ -3,12 +3,18 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const mocks = vi.hoisted(() => ({
+    page: {
+        props: {
+            auth: { user: { id: 'user-1', role: 'super_admin', can: { curate_metadata: true, soft_delete: true } } },
+        },
+    },
     routerDelete: vi.fn(),
     reload: vi.fn(),
     confirmAction: vi.fn(),
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
+    usePage: () => mocks.page,
     Link: {
         name: 'Link',
         props: ['href'],

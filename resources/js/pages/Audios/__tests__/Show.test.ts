@@ -7,8 +7,8 @@ const confirmMock = vi.hoisted(() => vi.fn());
 const page = vi.hoisted(() => ({
     props: {
         auth: {
-            user: { can: { access_studio: false } },
-        } as { user: { can: { access_studio?: boolean } } | null } | null,
+            user: { can: { access_studio: false, curate_metadata: true, soft_delete: true } },
+        } as { user: { can: Record<string, boolean> } | null } | null,
     },
 }));
 
@@ -91,7 +91,7 @@ afterEach(() => {
     vi.restoreAllMocks();
     routerDelete.mockReset();
     confirmMock.mockReset();
-    page.props.auth = { user: { can: { access_studio: false } } };
+    page.props.auth = { user: { can: { access_studio: false, curate_metadata: true, soft_delete: true } } };
     document.body.innerHTML = '';
 });
 
@@ -161,7 +161,7 @@ describe('Audios/Show player integration', () => {
 
         expect(wrapper.findAll('a').some((link) => link.text() === studioLabel)).toBe(false);
 
-        page.props.auth = { user: { can: { access_studio: true } } };
+        page.props.auth = { user: { can: { access_studio: true, curate_metadata: true, soft_delete: true } } };
         const permitted = mountPage();
 
         expect(permitted.text()).toContain(studioLabel);
@@ -175,7 +175,7 @@ describe('Audios/Show player integration', () => {
         page.props.auth = { user: null };
         expect(mountPage().text()).not.toContain('تحرير في الأستوديو');
 
-        page.props.auth = { user: { can: { access_studio: false } } };
+        page.props.auth = { user: { can: { access_studio: false, curate_metadata: true, soft_delete: true } } };
         expect(mountPage().text()).not.toContain('تحرير في الأستوديو');
     });
 

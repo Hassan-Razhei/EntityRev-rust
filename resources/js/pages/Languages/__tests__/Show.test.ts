@@ -2,8 +2,17 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-const mocks = vi.hoisted(() => ({ delete: vi.fn(), confirmAction: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+    page: {
+        props: {
+            auth: { user: { id: 'user-1', role: 'super_admin', can: { curate_metadata: true, soft_delete: true } } },
+        },
+    },
+    delete: vi.fn(),
+    confirmAction: vi.fn(),
+}));
 vi.mock('@inertiajs/vue3', () => ({
+    usePage: () => mocks.page,
     Link: { name: 'Link', props: ['href'], template: '<a :href="href"><slot /></a>' },
     router: { delete: mocks.delete },
 }));
@@ -11,7 +20,14 @@ vi.mock('../../../composables/confirmDialog', () => ({ confirmAction: mocks.conf
 import LanguagesShow from '../Show.vue';
 
 const AppLayoutStub = { name: 'AppLayout', props: ['title'], template: '<div><slot /></div>' };
-const language = { id: 'language-1', code: 'ar', name_arabic: 'العربية', name_native: 'العربية', direction: 'rtl' as const, is_active: true };
+const language = {
+    id: 'language-1',
+    code: 'ar',
+    name_arabic: 'العربية',
+    name_native: 'العربية',
+    direction: 'rtl' as const,
+    is_active: true,
+};
 const wrappers: Array<{ unmount: () => void }> = [];
 const mountPage = () => {
     const wrapper = mount(LanguagesShow, {

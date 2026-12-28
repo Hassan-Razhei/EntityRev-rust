@@ -9,13 +9,19 @@
             </div>
         </div>
 
-        <form class="mb-6" @submit.prevent="search">
+        <form class="mb-6 flex flex-wrap gap-3" @submit.prevent="search">
             <input
                 v-model="term"
                 type="search"
                 placeholder="بحث في السبب أو اسم المستخدم..."
-                class="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder-gray-500 focus:border-transparent focus:ring-2 focus:ring-emerald-500/50 focus:outline-none"
+                class="min-w-64 flex-1 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder-gray-500 focus:border-transparent focus:ring-2 focus:ring-emerald-500/50 focus:outline-none"
             />
+            <button
+                type="submit"
+                class="rounded-xl bg-emerald-600 px-5 py-3 text-xs font-black text-white transition hover:bg-emerald-500 active:scale-95"
+            >
+                بحث
+            </button>
         </form>
 
         <IndexTable :columns="columns" :rows="deletions.data" empty="لا توجد سجلات محذوفة مطابقة.">
@@ -41,7 +47,6 @@
                 >
                     عرض
                 </Link>
-
             </template>
         </IndexTable>
 
@@ -67,19 +72,23 @@ interface DeletionRow {
     user: { name: string } | null;
 }
 
-
 const props = defineProps<{
     deletions: Paginator<DeletionRow>;
     filters: { search: string };
 }>();
 
 const columns: IndexColumn[] = [
-    { key: "c0", label: "نوع الكيان", headerClass: "px-5 py-4", cellClass: "px-5 py-4 font-bold text-white" },
-    { key: "c1", label: "معرّف الكيان", headerClass: "px-5 py-4", cellClass: "px-5 py-4 font-mono text-xs text-gray-400" },
-    { key: "c2", label: "المنفّذ", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
-    { key: "c3", label: "السبب", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
-    { key: "c4", label: "تاريخ الحذف", headerClass: "px-5 py-4", cellClass: "px-5 py-4 text-gray-400" },
-    { key: "c5", label: "الإجراءات", headerClass: "px-5 py-4 text-left", cellClass: "px-5 py-4 text-left" },
+    { key: 'c0', label: 'نوع الكيان', headerClass: 'px-5 py-4', cellClass: 'px-5 py-4 font-bold text-white' },
+    {
+        key: 'c1',
+        label: 'معرّف الكيان',
+        headerClass: 'px-5 py-4',
+        cellClass: 'px-5 py-4 font-mono text-xs text-gray-400',
+    },
+    { key: 'c2', label: 'المنفّذ', headerClass: 'px-5 py-4', cellClass: 'px-5 py-4 text-gray-400' },
+    { key: 'c3', label: 'السبب', headerClass: 'px-5 py-4', cellClass: 'px-5 py-4 text-gray-400' },
+    { key: 'c4', label: 'تاريخ الحذف', headerClass: 'px-5 py-4', cellClass: 'px-5 py-4 text-gray-400' },
+    { key: 'c5', label: 'الإجراءات', headerClass: 'px-5 py-4 text-left', cellClass: 'px-5 py-4 text-left' },
 ];
 
 const term = ref(props.filters.search);

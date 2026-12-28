@@ -23,12 +23,14 @@
                         تحرير في الأستوديو
                     </Link>
                     <Link
+                        v-if="canCurate"
                         :href="`/books/${book.id}/edit`"
                         class="rounded-xl border border-emerald-500/20 px-5 py-2.5 text-emerald-400 transition hover:border-emerald-500/50"
                     >
                         تعديل
                     </Link>
                     <button
+                        v-if="canSoftDelete"
                         type="button"
                         class="rounded-xl border border-red-500/20 px-5 py-2.5 text-red-400 transition hover:border-red-500/50"
                         @click="destroy"
@@ -183,6 +185,7 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 import { confirmAction } from '../../composables/confirmDialog';
+import { useResourceAuth } from '../../composables/resourceIndex';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface Book {
@@ -213,6 +216,8 @@ interface Book {
 }
 
 const props = defineProps<{ book: Book }>();
+
+const { canCurate, canSoftDelete } = useResourceAuth();
 
 const page = usePage<{
     auth?: { user?: { can?: { access_studio?: boolean } } | null };

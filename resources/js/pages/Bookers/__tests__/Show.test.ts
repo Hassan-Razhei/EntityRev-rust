@@ -2,8 +2,17 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
-const mocks = vi.hoisted(() => ({ delete: vi.fn(), confirmAction: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+    page: {
+        props: {
+            auth: { user: { id: 'user-1', role: 'super_admin', can: { curate_metadata: true, soft_delete: true } } },
+        },
+    },
+    delete: vi.fn(),
+    confirmAction: vi.fn(),
+}));
 vi.mock('@inertiajs/vue3', () => ({
+    usePage: () => mocks.page,
     Link: { name: 'Link', props: ['href'], template: '<a :href="href"><slot /></a>' },
     router: { delete: mocks.delete },
 }));
@@ -54,7 +63,10 @@ describe('Bookers/Show', () => {
     it('deletes after confirmation', async () => {
         mocks.confirmAction.mockResolvedValueOnce(true);
         const wrapper = mountPage();
-        await wrapper.findAll('button').find((button) => button.text().trim() === 'حذف')!.trigger('click');
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text().trim() === 'حذف')!
+            .trigger('click');
         await flushPromises();
         expect(mocks.delete).toHaveBeenCalledWith('/bookers/booker-1');
     });
