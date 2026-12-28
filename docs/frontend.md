@@ -8,7 +8,7 @@ Detailed API/prop/composable/component reference: [Frontend reference](frontend-
 
 - **Inertia v3 + Vue 3 (`^3.5.47`) + TypeScript (`^5.9.3`) + Tailwind CSS v4 (`^4.3.3`)**, built with Vite Plus (`vite` override `@voidzero-dev/vite-plus-core@8.3.8001`, plugin `laravel-vite-plugin`, `@inertiajs/vite`, `@vitejs/plugin-vue`, `@tailwindcss/vite`).
 - Tiptap (`@tiptap/core`, `vue-3`, `starter-kit`, heading, paragraph, placeholder, text-align, pm) powers the studio editor.
-- `resources/js/app.ts`: `createInertiaApp({ serverHead: true, progress: { color: '#F53003' } })`; in dev, listens to `laravel:restarted` on `document` and calls `router.reload()`.
+- `resources/js/app.ts`: `createInertiaApp({ serverHead: true, progress: { color: '#F53003' } })`; global Inertia `before` hook carries a validated `/superadmin/dashboard` `return_to` through entity pages and sends it as `X-Cockpit-Return-To` on mutations; in dev, listens to `laravel:restarted` on `document` and calls `router.reload()`.
 - `resources/views/app.html`: RTL template (`<html lang="ar" dir="rtl">`), Cairo font link, theme bootstrap script (`localStorage.theme`, fallback `prefers-color-scheme`, toggles `dark` class), `vite("resources/js/app.ts", "resources/js/pages/" ~ page.component ~ ".vue")`, `{{ inertia_head }}`, `{{ inertia }}`.
 - `resources/css/app.css`: Tailwind v4 entry (no Tailwind JS config; `@tailwindcss/vite` plugin).
 - `src/http/middleware/handle_inertia_requests.rs` supplies shared `name`, `status`, sanitized `auth.user`; `configure` sets `encrypt_history(true)`; error page component `Error`.
@@ -73,6 +73,7 @@ No Pinia; stores use `createStore()` (`composables/store.ts`) which wraps ref pr
 - `useAdminCockpit()`: hash routing (`#stats`, `#books`, `#library/books` etc.), sidebar/accordion state, query parsing, typed row/meta helpers.
 - Shared HTTP: `useHttp.ts` (`request`, `csrfToken`, `failureMessage`), `studioApi.ts` (`requestJson`, `StudioApiError`, `xsrfToken`, `failureMessage`), `systemApi.ts` re-exports.
 - Shared UI helpers: `confirmDialog.ts` (accessible Promise modal), `useTableQuery.ts` (query string navigation + page reset, debounced callback), `useBulkSelection.ts` (soft-delete gated), `resourceIndex.ts` (safe paginator labels), `resourceUpload.ts` (XHR upload with progress/CSRF and client validation matching server limits).
+- Navigation back controls: `AppNavbar.vue` shows a back button on layout pages (cockpit return target or history fallback), `StudioLayout.vue` has a header back button, and `ManuscriptHeader.vue` shows a back link in the standalone viewer; cockpit views preserve Inertia history state across hash changes and restore it on `popstate`.
 - Shared contracts: `studioContracts.ts` mirrors Rust studio types/enums/lock payloads; `useAdminCockpit.ts` mirrors cockpit rows/pages/filters; `tableContracts.ts` defines column/card/filter/bulk/asset-table configs; `readerContract.ts`/`mediaSyncBounds.ts` normalize player/segment data.
 
 ## Component domains

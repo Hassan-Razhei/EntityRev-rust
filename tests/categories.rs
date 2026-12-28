@@ -339,3 +339,21 @@ async fn researchers_cannot_bulk_delete_categories(app: Application) -> laravel:
 
     Ok(())
 }
+
+#[laravel::test]
+async fn category_bulk_deletion_returns_to_the_cockpit(app: Application) -> laravel::Result<()> {
+    let chief = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let item = Category::factory().create().await?;
+    let cockpit = "/superadmin/dashboard#categories";
+
+    app.post("/categories/bulk-destroy")
+        .acting_as(&chief)
+        .header("x-cockpit-return-to", cockpit)
+        .form(vec![("ids[]", item.id.to_string())])
+        .await
+        .assert_redirect_to(cockpit);
+
+    assert!(Category::find_or_fail(item.id).await?.deleted_at.is_some());
+
+    Ok(())
+}

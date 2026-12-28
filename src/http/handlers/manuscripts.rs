@@ -3,10 +3,11 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
-use laravel::validation::{Sometimes, Valid};
+use laravel::validation::{Sometimes, ValidRequest};
 use serde::Serialize;
 
 use crate::http::handlers::options::{author_options, book_options, category_options, status_options};
+use crate::http::handlers::redirect_to_origin;
 use crate::models::{
     Author, Book, Category, CompletenessStatus, Manuscript, ManuscriptStatus, User, UserPolicy, Version,
 };
@@ -146,14 +147,15 @@ pub struct NewManuscript {
     pub category_ids: Vec<Uuid>,
 }
 
-pub async fn store(Valid(input): Valid<NewManuscript>) -> laravel::Result<Redirect> {
+pub async fn store(valid: ValidRequest<NewManuscript>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     let slug = Manuscript::unique_slug(&input.title).await?;
     let manuscript = create!(Manuscript { slug, ..&input }).await?;
 
     manuscript.authors().sync(&input.author_ids).await?;
     manuscript.categories().sync(&input.category_ids).await?;
 
-    Ok(redirect!(show, &manuscript).with("status", "تم إنشاء المخطوطة بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &manuscript)).with("status", "تم إنشاء المخطوطة بنجاح"))
 }
 
 pub async fn show(user: Authenticated<User>, mut manuscript: Manuscript) -> laravel::Result<Page> {
@@ -273,7 +275,8 @@ pub struct UpdateManuscript {
     pub category_ids: Sometimes<Vec<Uuid>>,
 }
 
-pub async fn update(mut manuscript: Manuscript, Valid(input): Valid<UpdateManuscript>) -> laravel::Result<Redirect> {
+pub async fn update(mut manuscript: Manuscript, valid: ValidRequest<UpdateManuscript>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     ensure_visible(&manuscript)?;
 
     update!(manuscript { ..&input }).await?;
@@ -285,10 +288,14 @@ pub async fn update(mut manuscript: Manuscript, Valid(input): Valid<UpdateManusc
         manuscript.categories().sync(category_ids).await?;
     }
 
-    Ok(redirect!(show, &manuscript).with("status", "تم تحديث المخطوطة بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &manuscript)).with("status", "تم تحديث المخطوطة بنجاح"))
 }
 
-pub async fn destroy(user: Authenticated<User>, mut manuscript: Manuscript) -> laravel::Result<Redirect> {
+pub async fn destroy(
+    user: Authenticated<User>,
+    mut manuscript: Manuscript,
+    request: Request,
+) -> laravel::Result<Redirect> {
     user.authorize(UserPolicy::soft_delete_records, ()).await?;
     ensure_visible(&manuscript)?;
 
@@ -297,7 +304,7 @@ pub async fn destroy(user: Authenticated<User>, mut manuscript: Manuscript) -> l
     })
     .await?;
 
-    Ok(redirect!(index).with("status", "تم حذف المخطوطة بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تم حذف المخطوطة بنجاح"))
 }
 
 pub(crate) fn ensure_visible(manuscript: &Manuscript) -> laravel::Result<()> {

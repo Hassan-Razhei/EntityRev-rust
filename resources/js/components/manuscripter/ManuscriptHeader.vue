@@ -3,6 +3,10 @@ import { computed } from 'vue';
 
 import { useManuscriptStore } from '../../composables/manuscriptStore';
 
+withDefaults(defineProps<{ backHref?: string | null }>(), {
+    backHref: null,
+});
+
 const store = useManuscriptStore();
 
 const workCode = computed(() => store.manuscript?.work_code?.trim() ?? '');
@@ -30,6 +34,27 @@ const setVersionShotFromInput = (versionId: string, event: Event): void => {
     >
         <!-- Right section: navigation tools -->
         <div class="flex flex-1 items-center gap-4 md:flex-initial">
+            <a
+                v-if="backHref"
+                :href="backHref"
+                data-test="manuscript-back"
+                class="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 text-[11px] font-bold text-stone-200 transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-blue-400/50 focus-visible:outline-none"
+                title="رجوع"
+                aria-label="رجوع"
+            >
+                <svg
+                    class="h-3.5 w-3.5"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                >
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+                <span class="hidden sm:inline">رجوع</span>
+            </a>
+
             <!-- Work title & work code -->
             <div class="mr-2 flex flex-col text-white/90">
                 <span class="max-w-[200px] truncate text-[14px] font-bold">{{ store.manuscript?.title }}</span>

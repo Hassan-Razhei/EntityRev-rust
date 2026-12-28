@@ -38,9 +38,18 @@ function splitUrl(url: string): { path: string; query: string; hash: string } {
  * `buildTableUrl` keeps the path, the hash and every untouched parameter, so
  * filter changes never lose the cockpit view or the pagination of other keys.
  */
+function withCurrentLocationHash(pageUrl: string): string {
+    if (typeof window === 'undefined' || !window.location.hash) return pageUrl;
+
+    const hashIndex = pageUrl.indexOf('#');
+    const withoutHash = hashIndex >= 0 ? pageUrl.slice(0, hashIndex) : pageUrl;
+
+    return `${withoutHash}${window.location.hash}`;
+}
+
 export function useTableQuery(): TableQuery {
     const page = usePage();
-    const currentUrl = computed(() => page.url);
+    const currentUrl = computed(() => withCurrentLocationHash(page.url));
 
     function buildTableUrl(overrides: TableQueryOverrides): string {
         const { path, query, hash } = splitUrl(currentUrl.value);

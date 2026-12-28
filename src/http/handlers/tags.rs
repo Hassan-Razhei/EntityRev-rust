@@ -2,9 +2,10 @@ use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
-use laravel::validation::{Sometimes, Valid};
+use laravel::validation::{Sometimes, ValidRequest};
 use serde::Serialize;
 
+use crate::http::handlers::redirect_to_origin;
 use crate::models::{Tag, User, UserPolicy};
 
 #[laravel::query]
@@ -49,11 +50,12 @@ pub struct NewTag {
     pub tag_type: String,
 }
 
-pub async fn store(Valid(input): Valid<NewTag>) -> laravel::Result<Redirect> {
+pub async fn store(valid: ValidRequest<NewTag>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     let slug = Tag::unique_slug(&input.name).await?;
     let tag = create!(Tag { slug, ..input }).await?;
 
-    Ok(redirect!(show, &tag).with("status", "تم إنشاء الوسم بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &tag)).with("status", "تم إنشاء الوسم بنجاح"))
 }
 
 pub async fn show(tag: Tag) -> laravel::Result<Page> {
@@ -80,18 +82,19 @@ pub struct UpdateTag {
     pub tag_type: Sometimes<String>,
 }
 
-pub async fn update(mut tag: Tag, Valid(input): Valid<UpdateTag>) -> laravel::Result<Redirect> {
+pub async fn update(mut tag: Tag, valid: ValidRequest<UpdateTag>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     update!(tag { ..input }).await?;
 
-    Ok(redirect!(show, &tag).with("status", "تم تحديث الوسم بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &tag)).with("status", "تم تحديث الوسم بنجاح"))
 }
 
-pub async fn destroy(user: Authenticated<User>, tag: Tag) -> laravel::Result<Redirect> {
+pub async fn destroy(user: Authenticated<User>, tag: Tag, request: Request) -> laravel::Result<Redirect> {
     user.authorize(UserPolicy::soft_delete_records, ()).await?;
 
     tag.delete().await?;
 
-    Ok(redirect!(index).with("status", "تم حذف الوسم بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تم حذف الوسم بنجاح"))
 }
 
 fn general_type() -> String {

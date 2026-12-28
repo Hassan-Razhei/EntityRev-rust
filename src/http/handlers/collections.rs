@@ -2,10 +2,11 @@ use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
-use laravel::validation::{Sometimes, Valid};
+use laravel::validation::{Sometimes, ValidRequest};
 use serde::Serialize;
 
 use crate::http::handlers::options::content_entity_options;
+use crate::http::handlers::redirect_to_origin;
 use crate::models::{Audio, Book, Collection, Manuscript, User, UserPolicy, Video};
 
 #[laravel::query]
@@ -46,7 +47,8 @@ pub struct NewCollection {
     pub is_public: bool,
 }
 
-pub async fn store(user: Authenticated<User>, Valid(input): Valid<NewCollection>) -> laravel::Result<Redirect> {
+pub async fn store(user: Authenticated<User>, valid: ValidRequest<NewCollection>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     let slug = Collection::unique_slug(&input.name).await?;
     let collection = create!(Collection {
         slug: Some(slug),
@@ -55,7 +57,7 @@ pub async fn store(user: Authenticated<User>, Valid(input): Valid<NewCollection>
     })
     .await?;
 
-    Ok(redirect!(show, &collection).with("status", "تم إنشاء المجموعة بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &collection)).with("status", "تم إنشاء المجموعة بنجاح"))
 }
 
 pub async fn show(mut collection: Collection) -> laravel::Result<Page> {
@@ -95,15 +97,20 @@ pub struct UpdateCollection {
     pub is_public: Sometimes<bool>,
 }
 
-pub async fn update(mut collection: Collection, Valid(input): Valid<UpdateCollection>) -> laravel::Result<Redirect> {
+pub async fn update(mut collection: Collection, valid: ValidRequest<UpdateCollection>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     ensure_visible(&collection)?;
 
     update!(collection { ..input }).await?;
 
-    Ok(redirect!(index).with("status", "تم تحديث المجموعة بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تم تحديث المجموعة بنجاح"))
 }
 
-pub async fn destroy(user: Authenticated<User>, mut collection: Collection) -> laravel::Result<Redirect> {
+pub async fn destroy(
+    user: Authenticated<User>,
+    mut collection: Collection,
+    request: Request,
+) -> laravel::Result<Redirect> {
     user.authorize(UserPolicy::soft_delete_records, ()).await?;
     ensure_visible(&collection)?;
 
@@ -112,7 +119,7 @@ pub async fn destroy(user: Authenticated<User>, mut collection: Collection) -> l
     })
     .await?;
 
-    Ok(redirect!(index).with("status", "تم حذف المجموعة بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تم حذف المجموعة بنجاح"))
 }
 
 pub mod entities;

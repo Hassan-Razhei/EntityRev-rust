@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { effectScope } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
@@ -95,6 +96,19 @@ describe('useTableQuery', () => {
             {},
             { preserveState: true, preserveScroll: true, replace: true },
         );
+    });
+
+    it('keeps the current browser hash when the page url lags behind', () => {
+        window.history.replaceState(null, '', '/superadmin/dashboard?page=1#collections');
+        mocks.page = { url: '/superadmin/dashboard?page=1#books' };
+
+        const result = parseUrl(useTableQuery().buildTableUrl({ search: 'x' }));
+
+        expect(result.path).toBe('/superadmin/dashboard');
+        expect(result.hash).toBe('#collections');
+        expect(result.params).toEqual({ page: '1', search: 'x' });
+
+        window.history.replaceState(null, '', '/');
     });
 });
 

@@ -225,6 +225,8 @@ beforeEach(() => {
 
     vi.mocked(router.get).mockClear();
     vi.mocked(router.reload).mockClear();
+    vi.mocked(router.visit).mockClear();
+    window.history.replaceState(null, '', '/studio/audio/audio-one');
 
     const store = useEditorStore();
     store.loadDocument(null, null, [], {});
@@ -416,6 +418,36 @@ describe('StudioLayout', () => {
 
         expect(wrapper.find('[data-test="reference-pane"]').exists()).toBe(false);
         expect(wrapper.find('full-view-segments-stub').exists()).toBe(true);
+    });
+
+    it('returns to the cockpit from the header back button when the studio was opened from it', async () => {
+        window.history.replaceState(
+            null,
+            '',
+            '/studio/audio/audio-one?return_to=%2Fsuperadmin%2Fdashboard%3Fpage%3D2%23studio-audios',
+        );
+        const wrapper = mountLayout();
+        wrappers.push(wrapper);
+        await flushPromises();
+
+        const back = wrapper.find('[data-test="studio-back"]');
+        expect(back.exists()).toBe(true);
+
+        await back.trigger('click');
+        await flushPromises();
+
+        expect(router.visit).toHaveBeenCalledWith('/superadmin/dashboard?page=2#studio-audios', { replace: true });
+    });
+
+    it('falls back to the entity page from the header back button without a cockpit return target', async () => {
+        const wrapper = mountLayout();
+        wrappers.push(wrapper);
+        await flushPromises();
+
+        await wrapper.find('[data-test="studio-back"]').trigger('click');
+        await flushPromises();
+
+        expect(router.get).toHaveBeenCalledWith('/audios/entity-1');
     });
 
     it('loads media segments and playback metadata into the shared player store', async () => {

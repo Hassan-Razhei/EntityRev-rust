@@ -583,6 +583,37 @@ const navigateToEntity = async (): Promise<void> => {
     router.get(entityUrl.value);
 };
 
+function cockpitReturnTarget(): string | null {
+    if (typeof window === 'undefined') {
+        return null;
+    }
+
+    const target = new URLSearchParams(window.location.search).get('return_to');
+
+    if (!target || target.length > 2048 || !target.startsWith('/superadmin/dashboard')) {
+        return null;
+    }
+
+    const next = target.charAt('/superadmin/dashboard'.length);
+
+    return next === '' || next === '?' || next === '#' ? target : null;
+}
+
+const navigateBack = async (): Promise<void> => {
+    if (!(await flushBeforeNavigation())) {
+        return;
+    }
+
+    const target = cockpitReturnTarget();
+
+    if (target) {
+        router.visit(target, { replace: true });
+        return;
+    }
+
+    router.get(entityUrl.value);
+};
+
 const navigateToFull = async (): Promise<void> => {
     if (!(await flushBeforeNavigation())) {
         return;
@@ -836,6 +867,27 @@ onUnmounted(() => {
             class="z-[95] flex h-12 shrink-0 items-center justify-between gap-3 border-b border-gray-800 bg-[#1e1e1e] px-4"
         >
             <div class="flex min-w-0 items-center gap-3">
+                <button
+                    type="button"
+                    data-test="studio-back"
+                    class="flex shrink-0 items-center gap-1.5 rounded-md border border-gray-700 bg-gray-800/80 px-2 py-1 text-[11px] text-gray-300 transition-colors hover:bg-gray-700/80 hover:text-white focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:outline-none"
+                    title="رجوع"
+                    aria-label="رجوع"
+                    @click="navigateBack"
+                >
+                    <svg
+                        class="h-3.5 w-3.5"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        aria-hidden="true"
+                    >
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                    </svg>
+                    <span class="hidden sm:inline">رجوع</span>
+                </button>
+
                 <a
                     :href="entityUrl"
                     class="flex shrink-0 items-center gap-1.5 text-[11px] text-gray-400 transition-colors hover:text-white"

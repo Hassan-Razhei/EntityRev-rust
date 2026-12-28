@@ -428,3 +428,25 @@ async fn attaching_an_unknown_entity_to_a_collection_is_rejected(app: Applicatio
 
     Ok(())
 }
+
+#[laravel::test]
+async fn collection_updates_and_deletes_return_to_the_cockpit(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let collection = Collection::factory().named("Al-Maktaba").create().await?;
+    let cockpit = "/superadmin/dashboard?page=2#collections";
+
+    app.patch(format!("/collections/{}", collection.id))
+        .acting_as(&user)
+        .header("x-cockpit-return-to", cockpit)
+        .form([("name", "Al-Maktaba Al-Jadida")])
+        .await
+        .assert_redirect_to(cockpit);
+
+    app.delete(format!("/collections/{}", collection.id))
+        .acting_as(&user)
+        .header("x-cockpit-return-to", cockpit)
+        .await
+        .assert_redirect_to(cockpit);
+
+    Ok(())
+}

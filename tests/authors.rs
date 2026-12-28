@@ -316,3 +316,43 @@ async fn only_the_super_admin_can_force_delete_an_author(app: Application) -> la
 
     Ok(())
 }
+
+#[laravel::test]
+async fn author_deletion_actions_return_to_the_cockpit(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().super_admin().create().await?;
+    let cockpit = "/superadmin/dashboard?sort=name#deletions";
+
+    let bulk = Author::factory().create().await?;
+    app.post("/authors/bulk-destroy")
+        .acting_as(&admin)
+        .header("x-cockpit-return-to", cockpit)
+        .form(vec![("ids[]", bulk.id.to_string())])
+        .await
+        .assert_redirect_to(cockpit);
+
+    let restored = Author::factory().create().await?;
+    app.delete(format!("/authors/{}", restored.id))
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/authors");
+    app.post(format!("/authors/{}/restore", restored.id))
+        .acting_as(&admin)
+        .header("x-cockpit-return-to", cockpit)
+        .await
+        .assert_redirect_to(cockpit);
+    assert!(Author::find_or_fail(restored.id).await?.deleted_at.is_none());
+
+    let removed = Author::factory().create().await?;
+    app.delete(format!("/authors/{}", removed.id))
+        .acting_as(&admin)
+        .await
+        .assert_redirect_to("/authors");
+    app.delete(format!("/authors/{}/force-delete", removed.id))
+        .acting_as(&admin)
+        .header("x-cockpit-return-to", cockpit)
+        .await
+        .assert_redirect_to(cockpit);
+    assert!(Author::find(removed.id).await?.is_none());
+
+    Ok(())
+}

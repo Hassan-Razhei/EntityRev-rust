@@ -355,3 +355,100 @@ async fn a_restricted_book_is_hidden_from_roles_without_clearance(app: Applicati
 
     Ok(())
 }
+
+#[laravel::test]
+async fn book_actions_return_to_the_cockpit_when_requested(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let cockpit = "/superadmin/dashboard?search=Shifa&page=2#books";
+
+    app.post("/books")
+        .acting_as(&user)
+        .header("x-cockpit-return-to", cockpit)
+        .form([("title", "Al-Shifa")])
+        .await
+        .assert_redirect_to(cockpit);
+
+    let book = Book::first_where(Book::title.eq("Al-Shifa"))
+        .await?
+        .expect("the book was stored");
+
+    app.patch(format!("/books/{}", book.id))
+        .acting_as(&user)
+        .header("x-cockpit-return-to", cockpit)
+        .form([("title", "Al-Shifa 2")])
+        .await
+        .assert_redirect_to(cockpit);
+
+    app.delete(format!("/books/{}", book.id))
+        .acting_as(&user)
+        .header("x-cockpit-return-to", cockpit)
+        .await
+        .assert_redirect_to(cockpit);
+
+    let other = Book::factory().create().await?;
+    app.delete(format!("/books/{}", other.id))
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("/books");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn book_actions_ignore_unsafe_cockpit_return_targets(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let uri = format!("/books/{}", book.id);
+
+    for target in [
+        "https://evil.example/superadmin/dashboard",
+        "//evil.example/superadmin/dashboard",
+        "/superadmin/dashboard/evil",
+        "/superadmin/dashboard\\evil",
+        "/superadmin/dashboard\"evil",
+    ] {
+        app.patch(&uri)
+            .acting_as(&user)
+            .header("x-cockpit-return-to", target)
+            .form([("title", "Still safe")])
+            .await
+            .assert_redirect_to(&uri);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn invalid_book_input_returns_to_the_form_instead_of_the_cockpit(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    app.post("/books")
+        .acting_as(&user)
+        .from("/books/create?return_to=%2Fsuperadmin%2Fdashboard%23books")
+        .header("x-cockpit-return-to", "/superadmin/dashboard#books")
+        .form([("title", "")])
+        .await
+        .assert_redirect_back_with_errors(&["title"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn book_update_uses_the_inertia_redirect_for_cockpit_fragment_targets(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let cockpit = "/superadmin/dashboard#books";
+
+    let response = app
+        .patch(format!("/books/{}", book.id))
+        .acting_as(&user)
+        .header("x-inertia", "true")
+        .header("x-cockpit-return-to", cockpit)
+        .form([("title", "Updated")])
+        .await;
+
+    response.assert_status(409);
+    assert_eq!(response.header("x-inertia-redirect"), Some(cockpit));
+
+    Ok(())
+}

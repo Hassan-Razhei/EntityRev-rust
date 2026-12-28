@@ -3,10 +3,11 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
-use laravel::validation::{Sometimes, Valid};
+use laravel::validation::{Sometimes, ValidRequest};
 use serde::Serialize;
 
 use crate::http::handlers::options::{author_options, category_options, status_options};
+use crate::http::handlers::redirect_to_origin;
 use crate::models::{Author, Book, BookStatus, Category, User, UserPolicy};
 
 #[laravel::query]
@@ -94,14 +95,15 @@ pub struct NewBook {
     pub category_ids: Vec<Uuid>,
 }
 
-pub async fn store(Valid(input): Valid<NewBook>) -> laravel::Result<Redirect> {
+pub async fn store(valid: ValidRequest<NewBook>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     let slug = Book::unique_slug(&input.title).await?;
     let book = create!(Book { slug, ..&input }).await?;
 
     book.authors().sync(&input.author_ids).await?;
     book.categories().sync(&input.category_ids).await?;
 
-    Ok(redirect!(show, &book).with("status", "تم إنشاء الكتاب بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &book)).with("status", "تم إنشاء الكتاب بنجاح"))
 }
 
 pub async fn show(user: Authenticated<User>, mut book: Book) -> laravel::Result<Page> {
@@ -178,7 +180,8 @@ pub struct UpdateBook {
     pub category_ids: Sometimes<Vec<Uuid>>,
 }
 
-pub async fn update(mut book: Book, Valid(input): Valid<UpdateBook>) -> laravel::Result<Redirect> {
+pub async fn update(mut book: Book, valid: ValidRequest<UpdateBook>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     ensure_visible(&book)?;
 
     update!(book { ..&input }).await?;
@@ -190,10 +193,10 @@ pub async fn update(mut book: Book, Valid(input): Valid<UpdateBook>) -> laravel:
         book.categories().sync(category_ids).await?;
     }
 
-    Ok(redirect!(show, &book).with("status", "تم تحديث الكتاب بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &book)).with("status", "تم تحديث الكتاب بنجاح"))
 }
 
-pub async fn destroy(user: Authenticated<User>, mut book: Book) -> laravel::Result<Redirect> {
+pub async fn destroy(user: Authenticated<User>, mut book: Book, request: Request) -> laravel::Result<Redirect> {
     user.authorize(UserPolicy::soft_delete_records, ()).await?;
     ensure_visible(&book)?;
 
@@ -202,7 +205,7 @@ pub async fn destroy(user: Authenticated<User>, mut book: Book) -> laravel::Resu
     })
     .await?;
 
-    Ok(redirect!(index).with("status", "تم حذف الكتاب بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تم حذف الكتاب بنجاح"))
 }
 
 fn ensure_visible(book: &Book) -> laravel::Result<()> {

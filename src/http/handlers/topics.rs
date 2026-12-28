@@ -3,9 +3,10 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
-use laravel::validation::{Sometimes, Valid, invalid};
+use laravel::validation::{Sometimes, ValidRequest, invalid};
 use serde::Serialize;
 
+use crate::http::handlers::redirect_to_origin;
 use crate::models::{Book, Topic, User, UserPolicy};
 
 #[laravel::query]
@@ -47,11 +48,12 @@ pub struct NewTopic {
     pub description: Option<String>,
 }
 
-pub async fn store(Valid(input): Valid<NewTopic>) -> laravel::Result<Redirect> {
+pub async fn store(valid: ValidRequest<NewTopic>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     let slug = Topic::unique_slug(&input.name).await?;
     let topic = create!(Topic { slug, ..input }).await?;
 
-    Ok(redirect!(show, &topic).with("status", "تم إضافة الموضوع بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &topic)).with("status", "تم إضافة الموضوع بنجاح"))
 }
 
 pub async fn show(topic: Topic) -> laravel::Result<Page> {
@@ -103,7 +105,8 @@ pub struct UpdateTopic {
     pub description: Sometimes<Option<String>>,
 }
 
-pub async fn update(mut topic: Topic, Valid(input): Valid<UpdateTopic>) -> laravel::Result<Redirect> {
+pub async fn update(mut topic: Topic, valid: ValidRequest<UpdateTopic>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     ensure_visible(&topic)?;
 
     if let Some(Some(parent_id)) = input.parent_id.present() {
@@ -117,10 +120,10 @@ pub async fn update(mut topic: Topic, Valid(input): Valid<UpdateTopic>) -> larav
 
     update!(topic { ..input }).await?;
 
-    Ok(redirect!(show, &topic).with("status", "تم تحديث الموضوع بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &topic)).with("status", "تم تحديث الموضوع بنجاح"))
 }
 
-pub async fn destroy(user: Authenticated<User>, mut topic: Topic) -> laravel::Result<Redirect> {
+pub async fn destroy(user: Authenticated<User>, mut topic: Topic, request: Request) -> laravel::Result<Redirect> {
     user.authorize(UserPolicy::soft_delete_records, ()).await?;
     ensure_visible(&topic)?;
 
@@ -129,7 +132,7 @@ pub async fn destroy(user: Authenticated<User>, mut topic: Topic) -> laravel::Re
     })
     .await?;
 
-    Ok(redirect!(index).with("status", "تم حذف الموضوع بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تم حذف الموضوع بنجاح"))
 }
 
 fn ensure_visible(topic: &Topic) -> laravel::Result<()> {

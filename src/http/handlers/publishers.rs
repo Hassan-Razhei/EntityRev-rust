@@ -2,9 +2,10 @@ use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
-use laravel::validation::{Sometimes, Valid};
+use laravel::validation::{Sometimes, ValidRequest};
 use serde::Serialize;
 
+use crate::http::handlers::redirect_to_origin;
 use crate::models::{Publisher, User, UserPolicy};
 
 #[laravel::query]
@@ -52,11 +53,12 @@ pub struct NewPublisher {
     pub logo_path: Option<String>,
 }
 
-pub async fn store(Valid(input): Valid<NewPublisher>) -> laravel::Result<Redirect> {
+pub async fn store(valid: ValidRequest<NewPublisher>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     let slug = Publisher::unique_slug(&input.name).await?;
     let publisher = create!(Publisher { slug, ..input }).await?;
 
-    Ok(redirect!(show, &publisher).with("status", "تم إنشاء دار النشر بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &publisher)).with("status", "تم إنشاء دار النشر بنجاح"))
 }
 
 pub async fn show(publisher: Publisher) -> laravel::Result<Page> {
@@ -90,15 +92,20 @@ pub struct UpdatePublisher {
     pub logo_path: Sometimes<Option<String>>,
 }
 
-pub async fn update(mut publisher: Publisher, Valid(input): Valid<UpdatePublisher>) -> laravel::Result<Redirect> {
+pub async fn update(mut publisher: Publisher, valid: ValidRequest<UpdatePublisher>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     ensure_visible(&publisher)?;
 
     update!(publisher { ..input }).await?;
 
-    Ok(redirect!(show, &publisher).with("status", "تم تحديث دار النشر بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &publisher)).with("status", "تم تحديث دار النشر بنجاح"))
 }
 
-pub async fn destroy(user: Authenticated<User>, mut publisher: Publisher) -> laravel::Result<Redirect> {
+pub async fn destroy(
+    user: Authenticated<User>,
+    mut publisher: Publisher,
+    request: Request,
+) -> laravel::Result<Redirect> {
     user.authorize(UserPolicy::soft_delete_records, ()).await?;
     ensure_visible(&publisher)?;
 
@@ -107,7 +114,7 @@ pub async fn destroy(user: Authenticated<User>, mut publisher: Publisher) -> lar
     })
     .await?;
 
-    Ok(redirect!(index).with("status", "تم حذف دار النشر بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تم حذف دار النشر بنجاح"))
 }
 
 fn ensure_visible(publisher: &Publisher) -> laravel::Result<()> {

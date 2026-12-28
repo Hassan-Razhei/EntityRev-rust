@@ -71,7 +71,7 @@ Typical handler pattern (`src/http/handlers/`):
 4. Execute model queries/creates/updates, relation syncs, or domain actions under `src/actions/`.
 5. Return:
    - Inertia page: `inertia::render("Area/Page", props!{...})`.
-   - Form redirect: `redirect!(handler, target)` with optional `.with("status", "...")`.
+   - Form redirect: `redirect!(handler, target)` with optional `.with("status", "...")`; entity actions use `redirect_to_origin(&request, fallback)` so a safe `X-Cockpit-Return-To` cockpit URL (path/query/hash) is returned to after success.
    - JSON: `Json<...>` or `(StatusCode, Json(...)).into_response()`; errors via `abort!(status, message)` or returned `laravel::Error`.
    - File: `File::new(path)` with headers/content-type for `/stream/*`.
 

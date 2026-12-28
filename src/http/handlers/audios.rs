@@ -4,12 +4,13 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::civil::Date;
-use laravel::validation::{Sometimes, Valid, invalid};
+use laravel::validation::{Sometimes, ValidRequest, invalid};
 use serde::Serialize;
 
 use crate::http::handlers::options::{
     audio_options, author_options, book_options, category_options, series_options, status_options,
 };
+use crate::http::handlers::redirect_to_origin;
 use crate::models::{Audio, Author, Book, Category, MediaStatus, Series, TranscriptionStatus, User, UserPolicy};
 
 #[laravel::query]
@@ -144,14 +145,15 @@ pub struct NewAudio {
     pub category_ids: Vec<Uuid>,
 }
 
-pub async fn store(Valid(input): Valid<NewAudio>) -> laravel::Result<Redirect> {
+pub async fn store(valid: ValidRequest<NewAudio>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     let slug = Audio::unique_slug(&input.title).await?;
     let audio = create!(Audio { slug, ..&input }).await?;
 
     audio.authors().sync(&input.author_ids).await?;
     audio.categories().sync(&input.category_ids).await?;
 
-    Ok(redirect!(show, &audio).with("status", "تم إنشاء الملف الصوتي بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &audio)).with("status", "تم إنشاء الملف الصوتي بنجاح"))
 }
 
 pub async fn show(user: Authenticated<User>, mut audio: Audio) -> laravel::Result<Page> {
@@ -266,7 +268,8 @@ pub struct UpdateAudio {
     pub category_ids: Sometimes<Vec<Uuid>>,
 }
 
-pub async fn update(mut audio: Audio, Valid(input): Valid<UpdateAudio>) -> laravel::Result<Redirect> {
+pub async fn update(mut audio: Audio, valid: ValidRequest<UpdateAudio>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     ensure_visible(&audio)?;
 
     if let Some(Some(base_audio_id)) = input.base_audio_id.present()
@@ -284,10 +287,10 @@ pub async fn update(mut audio: Audio, Valid(input): Valid<UpdateAudio>) -> larav
         audio.categories().sync(category_ids).await?;
     }
 
-    Ok(redirect!(show, &audio).with("status", "تم تحديث الملف الصوتي بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &audio)).with("status", "تم تحديث الملف الصوتي بنجاح"))
 }
 
-pub async fn destroy(user: Authenticated<User>, mut audio: Audio) -> laravel::Result<Redirect> {
+pub async fn destroy(user: Authenticated<User>, mut audio: Audio, request: Request) -> laravel::Result<Redirect> {
     user.authorize(UserPolicy::soft_delete_records, ()).await?;
     ensure_visible(&audio)?;
 
@@ -296,7 +299,7 @@ pub async fn destroy(user: Authenticated<User>, mut audio: Audio) -> laravel::Re
     })
     .await?;
 
-    Ok(redirect!(index).with("status", "تم حذف الملف الصوتي بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تم حذف الملف الصوتي بنجاح"))
 }
 
 fn ensure_visible(audio: &Audio) -> laravel::Result<()> {

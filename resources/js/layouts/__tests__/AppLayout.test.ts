@@ -15,6 +15,7 @@ interface TestUser {
 const mock = vi.hoisted(() => ({
     routerGet: vi.fn(),
     routerPost: vi.fn(),
+    routerVisit: vi.fn(),
     page: {
         url: '/dashboard',
         props: {
@@ -66,7 +67,7 @@ vi.mock('@inertiajs/vue3', async () => {
             get: mock.routerGet,
             post: mock.routerPost,
             reload: vi.fn(),
-            visit: vi.fn(),
+            visit: mock.routerVisit,
         },
     };
 });
@@ -118,6 +119,7 @@ function mountLayout(title = 'الصفحة'): ReturnType<typeof mount> {
 }
 
 beforeEach(() => {
+    window.history.replaceState(null, '', '/dashboard');
     setUser();
     mock.page.url = '/dashboard';
     mock.page.props.status = null;
@@ -126,6 +128,7 @@ beforeEach(() => {
     document.documentElement.classList.remove('dark');
     mock.routerGet.mockClear();
     mock.routerPost.mockClear();
+    mock.routerVisit.mockClear();
 });
 
 afterEach(() => {
@@ -454,5 +457,19 @@ describe('AppLayout shell', () => {
         await nextTick();
 
         expect(wrapper.text()).toContain('تم حفظ التغييرات');
+    });
+
+    it('returns to the cockpit target when the entity was opened from it', async () => {
+        window.history.replaceState(null, '', '/books/book-1?return_to=%2Fsuperadmin%2Fdashboard%3Fpage%3D2%23books');
+        const wrapper = mountLayout();
+        await nextTick();
+
+        const back = wrapper.find('[data-test="back-button"]');
+        expect(back.exists()).toBe(true);
+        expect(back.attributes('aria-label')).toBe('رجوع');
+
+        await back.trigger('click');
+
+        expect(mock.routerVisit).toHaveBeenCalledWith('/superadmin/dashboard?page=2#books', { replace: true });
     });
 });

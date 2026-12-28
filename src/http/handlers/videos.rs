@@ -4,12 +4,13 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::civil::Date;
-use laravel::validation::{Sometimes, Valid, invalid};
+use laravel::validation::{Sometimes, ValidRequest, invalid};
 use serde::Serialize;
 
 use crate::http::handlers::options::{
     audio_options, author_options, book_options, category_options, series_options, status_options, video_options,
 };
+use crate::http::handlers::redirect_to_origin;
 use crate::models::{Audio, Author, Book, Category, MediaStatus, Series, TranscriptionStatus, User, UserPolicy, Video};
 
 #[laravel::query]
@@ -158,14 +159,15 @@ pub struct NewVideo {
     pub category_ids: Vec<Uuid>,
 }
 
-pub async fn store(Valid(input): Valid<NewVideo>) -> laravel::Result<Redirect> {
+pub async fn store(valid: ValidRequest<NewVideo>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     let slug = Video::unique_slug(&input.title).await?;
     let video = create!(Video { slug, ..&input }).await?;
 
     video.authors().sync(&input.author_ids).await?;
     video.categories().sync(&input.category_ids).await?;
 
-    Ok(redirect!(show, &video).with("status", "تم إنشاء الفيديو بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &video)).with("status", "تم إنشاء الفيديو بنجاح"))
 }
 
 pub async fn show(user: Authenticated<User>, mut video: Video) -> laravel::Result<Page> {
@@ -296,7 +298,8 @@ pub struct UpdateVideo {
     pub category_ids: Sometimes<Vec<Uuid>>,
 }
 
-pub async fn update(mut video: Video, Valid(input): Valid<UpdateVideo>) -> laravel::Result<Redirect> {
+pub async fn update(mut video: Video, valid: ValidRequest<UpdateVideo>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     ensure_visible(&video)?;
 
     if let Some(Some(base_video_id)) = input.base_video_id.present()
@@ -314,10 +317,10 @@ pub async fn update(mut video: Video, Valid(input): Valid<UpdateVideo>) -> larav
         video.categories().sync(category_ids).await?;
     }
 
-    Ok(redirect!(show, &video).with("status", "تم تحديث الفيديو بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &video)).with("status", "تم تحديث الفيديو بنجاح"))
 }
 
-pub async fn destroy(user: Authenticated<User>, mut video: Video) -> laravel::Result<Redirect> {
+pub async fn destroy(user: Authenticated<User>, mut video: Video, request: Request) -> laravel::Result<Redirect> {
     user.authorize(UserPolicy::soft_delete_records, ()).await?;
     ensure_visible(&video)?;
 
@@ -326,7 +329,7 @@ pub async fn destroy(user: Authenticated<User>, mut video: Video) -> laravel::Re
     })
     .await?;
 
-    Ok(redirect!(index).with("status", "تم حذف الفيديو بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تم حذف الفيديو بنجاح"))
 }
 
 fn ensure_visible(video: &Video) -> laravel::Result<()> {

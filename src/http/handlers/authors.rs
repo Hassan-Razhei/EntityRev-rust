@@ -2,9 +2,10 @@ use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
-use laravel::validation::{Sometimes, Valid};
+use laravel::validation::{Sometimes, ValidRequest};
 use serde::Serialize;
 
+use crate::http::handlers::redirect_to_origin;
 use crate::models::{Author, User, UserPolicy};
 
 #[laravel::query]
@@ -73,11 +74,12 @@ pub struct NewAuthor {
     pub is_verified: bool,
 }
 
-pub async fn store(Valid(input): Valid<NewAuthor>) -> laravel::Result<Redirect> {
+pub async fn store(valid: ValidRequest<NewAuthor>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     let slug = Author::unique_slug(&input.full_name).await?;
     let author = create!(Author { slug, ..input }).await?;
 
-    Ok(redirect!(show, &author).with("status", "تم إضافة المؤلف بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &author)).with("status", "تم إضافة المؤلف بنجاح"))
 }
 
 pub async fn show(author: Author) -> laravel::Result<Page> {
@@ -133,15 +135,16 @@ pub struct UpdateAuthor {
     pub is_verified: Sometimes<bool>,
 }
 
-pub async fn update(mut author: Author, Valid(input): Valid<UpdateAuthor>) -> laravel::Result<Redirect> {
+pub async fn update(mut author: Author, valid: ValidRequest<UpdateAuthor>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     ensure_visible(&author)?;
 
     update!(author { ..input }).await?;
 
-    Ok(redirect!(show, &author).with("status", "تم تحديث بيانات المؤلف بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &author)).with("status", "تم تحديث بيانات المؤلف بنجاح"))
 }
 
-pub async fn destroy(user: Authenticated<User>, mut author: Author) -> laravel::Result<Redirect> {
+pub async fn destroy(user: Authenticated<User>, mut author: Author, request: Request) -> laravel::Result<Redirect> {
     user.authorize(UserPolicy::soft_delete_records, ()).await?;
     ensure_visible(&author)?;
 
@@ -150,7 +153,7 @@ pub async fn destroy(user: Authenticated<User>, mut author: Author) -> laravel::
     })
     .await?;
 
-    Ok(redirect!(index).with("status", "تم حذف المؤلف بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تم حذف المؤلف بنجاح"))
 }
 
 fn ensure_visible(author: &Author) -> laravel::Result<()> {

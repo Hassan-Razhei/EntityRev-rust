@@ -40,7 +40,7 @@ const SIBLINGS: ManuscriptVersionData[] = [
 
 const ManuscriptClientStub = defineComponent({
     name: 'ManuscriptClient',
-    props: ['manuscript', 'siblings', 'activeChildId'],
+    props: ['manuscript', 'siblings', 'activeChildId', 'backHref'],
     emits: ['navigate'],
     template:
         '<button type="button" data-test="navigate" @click="$emit(\'navigate\', \'page-uuid-2\')">navigate</button>',
@@ -70,6 +70,7 @@ const mountViewer = () => {
 describe('Viewer page', () => {
     beforeEach(() => {
         routerGet.mockReset();
+        window.history.replaceState(null, '', '/manuscripts/manuscript-uuid-1/viewer');
     });
 
     afterEach(() => {
@@ -86,7 +87,21 @@ describe('Viewer page', () => {
         expect(client.props('manuscript')).toEqual(MANUSCRIPT);
         expect(client.props('siblings')).toEqual(SIBLINGS);
         expect(client.props('activeChildId')).toBe('page-uuid-2');
+        expect(client.props('backHref')).toBe('/manuscripts/manuscript-uuid-1');
         expect(wrapper.find('[data-test="head"]').text()).toBe('ديوان المخطوط');
+    });
+
+    it('keeps the cockpit return target on the back link', () => {
+        window.history.replaceState(
+            null,
+            '',
+            '/manuscripts/manuscript-uuid-1/viewer?return_to=%2Fsuperadmin%2Fdashboard%23manuscripts',
+        );
+        const wrapper = mountViewer();
+
+        expect(wrapper.findComponent(ManuscriptClientStub).props('backHref')).toBe(
+            '/manuscripts/manuscript-uuid-1?return_to=%2Fsuperadmin%2Fdashboard%23manuscripts',
+        );
     });
 
     it('navigates to the viewer page route when ManuscriptClient emits navigate', async () => {

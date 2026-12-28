@@ -1,7 +1,8 @@
 use laravel::prelude::*;
 use laravel::str::Uuid;
-use laravel::validation::Valid;
+use laravel::validation::ValidRequest;
 
+use crate::http::handlers::redirect_to_origin;
 use crate::http::handlers::tags;
 use crate::models::{Tag, UserPolicy};
 
@@ -12,8 +13,9 @@ pub struct BulkDestroy {
     pub ids: Vec<Uuid>,
 }
 
-pub async fn store(Valid(input): Valid<BulkDestroy>) -> laravel::Result<Redirect> {
+pub async fn store(valid: ValidRequest<BulkDestroy>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     Tag::query().filter(Tag::id.is_in(&input.ids)).delete().await?;
 
-    Ok(redirect!(tags::index).with("status", "تم حذف الوسوم المحددة بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(tags::index)).with("status", "تم حذف الوسوم المحددة بنجاح"))
 }

@@ -3,10 +3,11 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
-use laravel::validation::{Sometimes, Valid, invalid};
+use laravel::validation::{Sometimes, ValidRequest, invalid};
 use serde::Serialize;
 
 use crate::http::handlers::options::{SelectOption, author_options, content_entity_options};
+use crate::http::handlers::redirect_to_origin;
 use crate::models::{Audio, Author, Book, Manuscript, Series, User, UserPolicy, Video};
 
 #[laravel::query]
@@ -62,7 +63,8 @@ pub struct NewSeries {
     pub order_column: i32,
 }
 
-pub async fn store(Valid(input): Valid<NewSeries>) -> laravel::Result<Redirect> {
+pub async fn store(valid: ValidRequest<NewSeries>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     let slug = Series::unique_slug(&input.title).await?;
     let series = create!(Series {
         slug: Some(slug),
@@ -70,7 +72,7 @@ pub async fn store(Valid(input): Valid<NewSeries>) -> laravel::Result<Redirect> 
     })
     .await?;
 
-    Ok(redirect!(show, &series).with("status", "تم إنشاء السلسلة بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &series)).with("status", "تم إنشاء السلسلة بنجاح"))
 }
 
 pub async fn show(mut series: Series) -> laravel::Result<Page> {
@@ -143,7 +145,8 @@ pub struct UpdateSeries {
     pub order_column: Sometimes<i32>,
 }
 
-pub async fn update(mut series: Series, Valid(input): Valid<UpdateSeries>) -> laravel::Result<Redirect> {
+pub async fn update(mut series: Series, valid: ValidRequest<UpdateSeries>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     ensure_visible(&series)?;
 
     if let Some(Some(parent_id)) = input.parent_id.present() {
@@ -157,10 +160,10 @@ pub async fn update(mut series: Series, Valid(input): Valid<UpdateSeries>) -> la
 
     update!(series { ..input }).await?;
 
-    Ok(redirect!(show, &series).with("status", "تم تحديث السلسلة بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &series)).with("status", "تم تحديث السلسلة بنجاح"))
 }
 
-pub async fn destroy(user: Authenticated<User>, mut series: Series) -> laravel::Result<Redirect> {
+pub async fn destroy(user: Authenticated<User>, mut series: Series, request: Request) -> laravel::Result<Redirect> {
     user.authorize(UserPolicy::soft_delete_records, ()).await?;
     ensure_visible(&series)?;
 
@@ -169,7 +172,7 @@ pub async fn destroy(user: Authenticated<User>, mut series: Series) -> laravel::
     })
     .await?;
 
-    Ok(redirect!(index).with("status", "تم حذف السلسلة بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تم حذف السلسلة بنجاح"))
 }
 
 pub mod entities;

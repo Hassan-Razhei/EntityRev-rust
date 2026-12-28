@@ -14,10 +14,12 @@ const props = withDefaults(
         manuscript: ManuscriptVersionData;
         siblings?: ManuscriptVersionData[];
         activeChildId?: string | null;
+        backHref?: string | null;
     }>(),
     {
         siblings: () => [],
         activeChildId: null,
+        backHref: null,
     },
 );
 
@@ -132,7 +134,7 @@ onUnmounted(() => {
         </main>
 
         <!-- Overlays -->
-        <ManuscriptHeader />
+        <ManuscriptHeader :back-href="backHref" />
         <ManuscriptFooter />
     </div>
 </template>

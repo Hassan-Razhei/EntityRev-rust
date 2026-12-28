@@ -528,7 +528,7 @@ export function useAdminCockpit(data: CockpitData = {}): AdminCockpit {
         if (typeof window === 'undefined') return;
 
         if (window.location.hash !== `#${viewKey}`) {
-            window.history.replaceState(null, '', `#${viewKey}`);
+            window.history.replaceState(window.history.state, '', `#${viewKey}`);
         }
         if (changed && typeof window.scrollTo === 'function') {
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -637,11 +637,13 @@ export function useAdminCockpit(data: CockpitData = {}): AdminCockpit {
 
             loadView(resolveViewKey(window.location.hash));
             window.addEventListener('hashchange', hashListener);
+            window.addEventListener('popstate', hashListener);
         });
 
         onUnmounted(() => {
             if (typeof window === 'undefined' || !hashListener) return;
             window.removeEventListener('hashchange', hashListener);
+            window.removeEventListener('popstate', hashListener);
             hashListener = null;
         });
     }

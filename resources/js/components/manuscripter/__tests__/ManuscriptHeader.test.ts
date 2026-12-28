@@ -36,8 +36,8 @@ const SIBLING = makeManuscript('sibling-header', 'MS-002', ['s1', 's2']);
 
 const wrappers: VueWrapper[] = [];
 
-const mountHeader = () => {
-    const wrapper = mount(ManuscriptHeader);
+const mountHeader = (props: Record<string, unknown> = {}) => {
+    const wrapper = mount(ManuscriptHeader, { props });
 
     wrappers.push(wrapper);
 
@@ -79,6 +79,20 @@ describe('ManuscriptHeader', () => {
         while (wrappers.length > 0) {
             wrappers.pop()?.unmount();
         }
+    });
+
+    it('renders a back link when a return target is provided', () => {
+        const wrapper = mountHeader({
+            backHref: '/manuscripts/ms-1?return_to=%2Fsuperadmin%2Fdashboard%23manuscripts',
+        });
+        const back = wrapper.find('[data-test="manuscript-back"]');
+
+        expect(back.exists()).toBe(true);
+        expect(back.attributes('href')).toBe('/manuscripts/ms-1?return_to=%2Fsuperadmin%2Fdashboard%23manuscripts');
+        expect(back.attributes('aria-label')).toBe('رجوع');
+
+        const plain = mountHeader();
+        expect(plain.find('[data-test="manuscript-back"]').exists()).toBe(false);
     });
 
     it('renders the work title, full work code and version chips', () => {

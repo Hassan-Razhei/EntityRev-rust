@@ -167,11 +167,14 @@ describe('cockpit data helpers', () => {
         expect(cockpit.currentViewKey.value).toBe('stats');
         expect(cockpit.currentGroupTitle.value).toBe('النظام');
 
+        window.history.replaceState({ keep: true }, '', '/superadmin/dashboard?page=2#stats');
         cockpit.loadView('books');
         expect(cockpit.currentViewKey.value).toBe('books');
         expect(cockpit.currentViewTitle.value).toBe('الكتب');
         expect(cockpit.currentGroupTitle.value).toBe('المكتبة');
         expect(window.location.hash).toBe('#books');
+        expect(window.location.search).toBe('?page=2');
+        expect(window.history.state).toEqual({ keep: true });
 
         cockpit.toggleGroup('library');
         expect(cockpit.collapsedGroups.value.library).toBe(true);

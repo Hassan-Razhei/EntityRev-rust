@@ -3,9 +3,10 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
-use laravel::validation::{Sometimes, Valid, invalid};
+use laravel::validation::{Sometimes, ValidRequest, invalid};
 use serde::Serialize;
 
+use crate::http::handlers::redirect_to_origin;
 use crate::models::{Audio, Book, Category, Manuscript, User, UserPolicy, Video};
 
 #[laravel::query]
@@ -55,11 +56,12 @@ pub struct NewCategory {
     pub color: Option<String>,
 }
 
-pub async fn store(Valid(input): Valid<NewCategory>) -> laravel::Result<Redirect> {
+pub async fn store(valid: ValidRequest<NewCategory>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     let slug = Category::unique_slug(&input.name).await?;
     let category = create!(Category { slug, ..input }).await?;
 
-    Ok(redirect!(show, &category).with("status", "تم إنشاء التصنيف بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &category)).with("status", "تم إنشاء التصنيف بنجاح"))
 }
 
 pub async fn show(category: Category) -> laravel::Result<Page> {
@@ -130,7 +132,8 @@ pub struct UpdateCategory {
     pub color: Sometimes<Option<String>>,
 }
 
-pub async fn update(mut category: Category, Valid(input): Valid<UpdateCategory>) -> laravel::Result<Redirect> {
+pub async fn update(mut category: Category, valid: ValidRequest<UpdateCategory>) -> laravel::Result<Redirect> {
+    let (input, request) = valid.into_parts();
     ensure_visible(&category)?;
 
     if let Some(Some(parent_id)) = input.parent_id.present() {
@@ -144,10 +147,10 @@ pub async fn update(mut category: Category, Valid(input): Valid<UpdateCategory>)
 
     update!(category { ..input }).await?;
 
-    Ok(redirect!(show, &category).with("status", "تم تحديث التصنيف بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(show, &category)).with("status", "تم تحديث التصنيف بنجاح"))
 }
 
-pub async fn destroy(user: Authenticated<User>, mut category: Category) -> laravel::Result<Redirect> {
+pub async fn destroy(user: Authenticated<User>, mut category: Category, request: Request) -> laravel::Result<Redirect> {
     user.authorize(UserPolicy::soft_delete_records, ()).await?;
     ensure_visible(&category)?;
 
@@ -156,7 +159,7 @@ pub async fn destroy(user: Authenticated<User>, mut category: Category) -> larav
     })
     .await?;
 
-    Ok(redirect!(index).with("status", "تم حذف التصنيف بنجاح"))
+    Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تم حذف التصنيف بنجاح"))
 }
 
 fn ensure_visible(category: &Category) -> laravel::Result<()> {
