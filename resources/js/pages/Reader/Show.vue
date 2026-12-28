@@ -217,8 +217,10 @@ onMounted(async () => {
     window.addEventListener('keydown', handleKeydown);
 
     const offset = Number(props.reading_position?.scroll_offset ?? 0);
+    const savedSlug = props.reading_position?.node_slug ?? null;
+    const appliesToActiveNode = !props.active_slug || !savedSlug || savedSlug === props.active_slug;
 
-    if (isAuthenticated.value && Number.isFinite(offset) && offset > 0) {
+    if (isAuthenticated.value && appliesToActiveNode && Number.isFinite(offset) && offset > 0) {
         document.getElementById('reader-viewport')?.scrollTo({ top: offset });
     }
 

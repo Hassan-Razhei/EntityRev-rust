@@ -3,6 +3,7 @@ use laravel::inertia::{self, Page};
 use laravel::numeric::Decimal;
 use laravel::prelude::*;
 use laravel::str::Uuid;
+use laravel::validation::invalid;
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -145,6 +146,7 @@ pub struct SavePositionInput {
     #[validate(max_length(255))]
     pub node_slug: Option<String>,
     #[serde(default)]
+    #[validate(min_value(0))]
     pub scroll_offset: i32,
     pub timestamp: Option<Decimal>,
 }
@@ -163,11 +165,22 @@ pub async fn save_position(
         laravel::abort!(404, "المصدر غير موجود.");
     }
 
+    let node_slug = input
+        .node_slug
+        .as_deref()
+        .map(str::trim)
+        .filter(|slug| !slug.is_empty());
+    if let Some(slug) = node_slug
+        && !nodes_for(&entity).await?.iter().any(|node| node.slug == slug)
+    {
+        invalid!(node_slug => "المقطع المحدد غير موجود.");
+    }
+
     reader::save_position(
         user.id,
         entity_type.value(),
         input.entity_id,
-        input.node_slug.as_deref().unwrap_or_default(),
+        node_slug.unwrap_or_default(),
         input.scroll_offset,
         input.timestamp,
     )

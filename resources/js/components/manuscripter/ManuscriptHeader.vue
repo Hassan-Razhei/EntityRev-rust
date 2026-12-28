@@ -30,10 +30,12 @@ const setVersionShotFromInput = (versionId: string, event: Event): void => {
 
 <template>
     <header
-        class="absolute inset-x-0 top-0 z-10 flex h-12 items-center justify-between gap-4 bg-gradient-to-b from-black/60 to-transparent px-4 transition-all"
+        class="absolute inset-x-0 top-0 z-10 flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-gradient-to-b from-black/60 to-transparent px-3 py-2 transition-all md:h-12 md:flex-nowrap md:gap-4 md:px-4 md:py-0"
     >
         <!-- Right section: navigation tools -->
-        <div class="flex flex-1 items-center gap-4 md:flex-initial">
+        <div
+            class="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-x-2 gap-y-1.5 md:basis-auto md:flex-initial md:flex-nowrap md:gap-4"
+        >
             <a
                 v-if="backHref"
                 :href="backHref"
@@ -56,21 +58,25 @@ const setVersionShotFromInput = (versionId: string, event: Event): void => {
             </a>
 
             <!-- Work title & work code -->
-            <div class="mr-2 flex flex-col text-white/90">
-                <span class="max-w-[200px] truncate text-[14px] font-bold">{{ store.manuscript?.title }}</span>
-                <span class="font-mono text-[9px] uppercase tracking-widest text-white/40">{{ workCode }}</span>
+            <div class="mr-2 flex min-w-0 flex-col text-white/90">
+                <span class="max-w-[42vw] truncate text-[14px] font-bold md:max-w-[200px]">
+                    {{ store.manuscript?.title }}
+                </span>
+                <span class="truncate font-mono text-[9px] uppercase tracking-widest text-white/40">
+                    {{ workCode }}
+                </span>
             </div>
 
-            <div class="mx-2 h-6 w-px bg-white/10" />
+            <div class="mx-2 hidden h-6 w-px bg-white/10 md:block" />
 
             <!-- Versions / copies list -->
             <div
-                class="flex items-center gap-1 overflow-hidden rounded-full border border-white/5 bg-white/5 p-1 backdrop-blur-sm"
+                class="flex max-w-[58vw] items-center gap-1 overflow-x-auto rounded-full border border-white/5 bg-white/5 p-1 backdrop-blur-sm md:max-w-none md:overflow-hidden"
             >
                 <div
                     v-for="version in store.allVersions"
                     :key="version.id"
-                    class="flex items-center rounded-full transition-all"
+                    class="flex shrink-0 items-center rounded-full transition-all"
                     :class="
                         store.selectedVersionIds.includes(version.id)
                             ? 'bg-blue-600 pl-1 pr-3 py-1 text-white shadow-sm'
@@ -104,7 +110,7 @@ const setVersionShotFromInput = (versionId: string, event: Event): void => {
             <div class="hidden h-4 w-px bg-white/10 md:block" />
 
             <!-- Shot input -->
-            <div class="group flex cursor-text items-center gap-2">
+            <div class="group flex shrink-0 cursor-text items-center gap-2">
                 <span class="hidden text-[12px] text-stone-400 transition-colors group-hover:text-stone-200 sm:inline">
                     لقطة
                 </span>
@@ -124,7 +130,7 @@ const setVersionShotFromInput = (versionId: string, event: Event): void => {
         </div>
 
         <!-- Left section: view options -->
-        <div class="flex items-center gap-4">
+        <div class="flex w-full shrink-0 items-center justify-between gap-2 md:w-auto md:justify-start md:gap-4">
             <!-- View modes -->
             <div class="flex items-center rounded-full border border-white/5 bg-white/5 p-1 backdrop-blur-sm">
                 <button
@@ -184,10 +190,10 @@ const setVersionShotFromInput = (versionId: string, event: Event): void => {
                 </button>
             </div>
 
-            <div class="h-4 w-px bg-white/10" />
+            <div class="hidden h-4 w-px bg-white/10 md:block" />
 
             <!-- Compare switcher -->
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2 md:gap-3">
                 <button
                     type="button"
                     class="text-[13px] transition-colors focus:outline-none"

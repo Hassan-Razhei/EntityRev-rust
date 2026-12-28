@@ -896,9 +896,11 @@ onUnmounted(() => {
         </div>
 
         <header
-            class="z-[95] flex h-12 shrink-0 items-center justify-between gap-3 border-b border-gray-800 bg-[#1e1e1e] px-4"
+            class="z-[95] flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-gray-800 bg-[#1e1e1e] px-2 py-1.5 sm:gap-x-3 sm:px-4 md:h-12 md:flex-nowrap md:gap-3 md:py-0"
         >
-            <div class="flex min-w-0 items-center gap-3">
+            <div
+                class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-x-3 md:flex-nowrap md:gap-3"
+            >
                 <button
                     type="button"
                     data-test="studio-back"
@@ -922,7 +924,7 @@ onUnmounted(() => {
 
                 <a
                     :href="entityUrl"
-                    class="flex shrink-0 items-center gap-1.5 text-[11px] text-gray-400 transition-colors hover:text-white"
+                    class="hidden shrink-0 items-center gap-1.5 text-[11px] text-gray-400 transition-colors hover:text-white sm:flex"
                     @click.prevent="navigateToEntity"
                 >
                     <span
@@ -933,14 +935,16 @@ onUnmounted(() => {
                     <span class="hidden font-bold tracking-wide sm:inline">صفحة الكيان</span>
                 </a>
 
-                <div class="h-4 w-px bg-gray-700"></div>
+                <div class="hidden h-4 w-px bg-gray-700 md:block"></div>
 
-                <span class="rounded border border-gray-700 bg-gray-800 px-1.5 py-0.5 text-[10px] text-gray-300">
+                <span
+                    class="hidden rounded border border-gray-700 bg-gray-800 px-1.5 py-0.5 text-[10px] text-gray-300 sm:inline-flex"
+                >
                     {{ entity.label }}
                 </span>
 
-                <div class="flex min-w-0 flex-col">
-                    <h1 class="max-w-[200px] truncate text-sm font-medium text-white md:max-w-md">
+                <div class="flex min-w-[7.5rem] flex-1 flex-col sm:min-w-0 sm:flex-none">
+                    <h1 class="max-w-full truncate text-sm font-medium text-white md:max-w-[200px] lg:max-w-md">
                         {{ entity.title }}
                     </h1>
                     <span class="truncate font-mono text-[10px] tracking-wider text-gray-400" dir="ltr">
@@ -953,7 +957,7 @@ onUnmounted(() => {
 
                 <button
                     type="button"
-                    class="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[10px] transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                    class="inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-[10px] transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                     :class="
                         isHistoryOpen
                             ? 'border-amber-500/40 bg-amber-500/10 text-amber-300'
@@ -1003,7 +1007,7 @@ onUnmounted(() => {
                 />
             </div>
 
-            <div class="flex items-center gap-3">
+            <div class="flex shrink-0 items-center gap-2 md:gap-3">
                 <div class="hidden items-center gap-1 rounded-lg border border-gray-700 bg-gray-800 p-1 md:flex">
                     <a
                         :href="fullViewUrl"
@@ -1149,7 +1153,7 @@ onUnmounted(() => {
                 </div>
 
                 <span
-                    class="mr-1 flex items-center gap-1.5 border-r border-gray-800 pr-3 text-[10px]"
+                    class="mr-1 hidden items-center gap-1.5 border-r border-gray-800 pr-3 text-[10px] sm:flex"
                     :class="saveStatusColor"
                     role="status"
                     aria-live="polite"
@@ -1173,7 +1177,7 @@ onUnmounted(() => {
 
                 <button
                     type="button"
-                    class="rounded bg-blue-600 px-4 py-1.5 text-xs font-bold text-white shadow-lg shadow-blue-900/20 transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                    class="shrink-0 rounded bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-lg shadow-blue-900/20 transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
                     :disabled="isSaveDisabled"
                     :title="
                         isEphemeralDocument

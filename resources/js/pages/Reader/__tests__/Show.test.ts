@@ -986,5 +986,25 @@ describe('Reader scroll progress and position persistence', () => {
         await nextTick();
 
         expect(scrollSpy).not.toHaveBeenCalled();
+
+        scrollSpy.mockClear();
+        mountReader({
+            active_slug: 'part-two',
+            active_child_id: 'node-2',
+            reading_position: { scroll_offset: 420, node_slug: 'part-one' },
+        });
+        await nextTick();
+
+        expect(scrollSpy).not.toHaveBeenCalled();
+
+        scrollSpy.mockClear();
+        mountReader({
+            active_slug: 'part-one',
+            active_child_id: 'node-1',
+            reading_position: { scroll_offset: 420, node_slug: 'part-one' },
+        });
+        await nextTick();
+
+        expect(scrollSpy).toHaveBeenCalledWith({ top: 420 });
     });
 });

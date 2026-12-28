@@ -164,6 +164,10 @@ async fn a_reader_can_save_and_move_their_reading_position(app: Application) -> 
         .for_entity(StudioEntityType::Book, book.id)
         .create()
         .await?;
+    let second_node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .create()
+        .await?;
 
     app.post("/api/reader/position")
         .acting_as(&user)
@@ -189,7 +193,7 @@ async fn a_reader_can_save_and_move_their_reading_position(app: Application) -> 
         .json(json!({
             "entity_id": book.id,
             "entity_type": "book",
-            "node_slug": "second-node",
+            "node_slug": second_node.slug,
             "scroll_offset": 480,
         }))
         .await
@@ -199,7 +203,28 @@ async fn a_reader_can_save_and_move_their_reading_position(app: Application) -> 
         .await?
         .expect("the position still exists");
     assert_eq!(position.scroll_offset, 480);
-    assert_eq!(position.node_slug.as_deref(), Some("second-node"));
+    assert_eq!(position.node_slug.as_deref(), Some(second_node.slug.as_str()));
+
+    app.post("/api/reader/position")
+        .acting_as(&user)
+        .json(json!({
+            "entity_id": book.id,
+            "entity_type": "book",
+            "node_slug": "missing-node",
+            "scroll_offset": 480,
+        }))
+        .await
+        .assert_status(422);
+    app.post("/api/reader/position")
+        .acting_as(&user)
+        .json(json!({
+            "entity_id": book.id,
+            "entity_type": "book",
+            "node_slug": node.slug,
+            "scroll_offset": -1,
+        }))
+        .await
+        .assert_status(422);
 
     app.post("/api/reader/position")
         .json(json!({ "entity_id": book.id, "entity_type": "book" }))

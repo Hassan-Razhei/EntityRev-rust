@@ -8,7 +8,7 @@ const pageUrl = (index: number): string => store.getPageUrl(index, store.display
 
 <template>
     <div class="h-full w-full overflow-auto">
-        <div class="flex flex-col items-center gap-6 px-4 py-8 pb-20 pt-20 md:px-0">
+        <div class="flex flex-col items-center gap-6 px-4 py-8 pb-20 pt-28 md:px-0 md:pt-20">
             <div
                 v-for="i in store.totalPages"
                 :id="`shot-${i}`"

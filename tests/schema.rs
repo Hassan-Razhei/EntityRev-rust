@@ -431,3 +431,86 @@ async fn topics_maintain_ltree_paths_when_created_and_moved(_app: Application) -
 
     Ok(())
 }
+
+#[laravel::test]
+async fn cache_tables_use_timestamp_expirations(_app: Application) -> laravel::Result<()> {
+    for table in ["cache", "cache_locks"] {
+        let data_type = db::query!(
+            "SELECT data_type FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = {table} AND column_name = 'expiration'"
+        )
+        .scalar::<String>()
+        .await?;
+
+        assert_eq!(data_type.as_deref(), Some("timestamp with time zone"));
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn hardened_constraints_and_indexes_are_applied(_app: Application) -> laravel::Result<()> {
+    assert_constraint(
+        "comments",
+        "chk_comments_entity_type",
+        &[
+            "CHECK",
+            "'book'",
+            "'manuscript'",
+            "'audio'",
+            "'video'",
+            "'content_node'",
+        ],
+    )
+    .await?;
+    assert_constraint(
+        "notes",
+        "chk_notes_entity_type",
+        &[
+            "CHECK",
+            "'book'",
+            "'manuscript'",
+            "'audio'",
+            "'video'",
+            "'content_node'",
+        ],
+    )
+    .await?;
+    assert_constraint(
+        "users",
+        "chk_users_role",
+        &["CHECK", "'super_admin'", "'verified_researcher'", "'guest'"],
+    )
+    .await?;
+
+    assert_index_definition("uq_collections_slug", "CREATE UNIQUE INDEX").await?;
+    assert_index_definition("uq_collections_slug", "USING btree (slug) WHERE (slug IS NOT NULL)").await?;
+    assert_index_definition("uq_content_nodes_entity_slug", "CREATE UNIQUE INDEX").await?;
+    assert_index_definition(
+        "uq_content_nodes_entity_slug",
+        "USING btree (entity_type, entity_id, slug)",
+    )
+    .await?;
+    assert_index_definition(
+        "idx_comments_feed",
+        "USING btree (created_at DESC, id DESC) WHERE (deleted_at IS NULL)",
+    )
+    .await?;
+    assert_index_definition(
+        "idx_notes_feed",
+        "USING btree (created_at DESC, id DESC) WHERE (deleted_at IS NULL)",
+    )
+    .await?;
+    assert_index_definition(
+        "idx_content_nodes_entity_order",
+        "USING btree (entity_type, entity_id, \"order\", created_at)",
+    )
+    .await?;
+    assert_index_definition(
+        "idx_node_revisions_lookup",
+        "USING btree (node_type, node_id, version_number DESC)",
+    )
+    .await?;
+
+    Ok(())
+}

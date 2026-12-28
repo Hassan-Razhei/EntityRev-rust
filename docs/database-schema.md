@@ -351,7 +351,7 @@ Recorded video with media/transcription metadata; soft-deletable archive entity.
 - `videos_serial_number_unique` (UQ): UNIQUE (serial_number)
 - `videos_slug_unique` (UQ): UNIQUE (slug)
 - `videos_audio_id_foreign` (FK): FOREIGN KEY (audio_id) REFERENCES audios(id) ON DELETE SET NULL
-- `videos_base_video_id_foreign` (FK): FOREIGN KEY (base_video_id) REFERENCES videos(id) ON DELETE SET NULL
+- `videos_base_video_id_fkey` (FK): FOREIGN KEY (base_video_id) REFERENCES videos(id) ON DELETE SET NULL
 - `videos_book_id_foreign` (FK): FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE SET NULL
 - `videos_created_by_foreign` (FK): FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 - `videos_language_id_foreign` (FK): FOREIGN KEY (language_id) REFERENCES languages(id) ON DELETE SET NULL
@@ -410,6 +410,9 @@ Biographical authority records linked to content via authorables.
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `updated_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `deleted_at` | `timestamp(6) with time zone` | YES |  |
+| `is_classical` | `boolean` | NO | `true` |
+| `created_by` | `uuid` | YES |  |
+| `views_count` | `integer` | NO | `0` |
 
 **Constraints**
 
@@ -417,6 +420,7 @@ Biographical authority records linked to content via authorables.
 - `authors_canonical_urn_unique` (UQ): UNIQUE (canonical_urn)
 - `authors_serial_number_unique` (UQ): UNIQUE (serial_number)
 - `authors_slug_unique` (UQ): UNIQUE (slug)
+- `authors_created_by_fkey` (FK): FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 - `chk_authors_century` (CK): CHECK (((century_hijri IS NULL) OR ((century_hijri >= 1) AND (century_hijri <= 15))))
 
 **Indexes**
@@ -453,6 +457,10 @@ Publishing houses linked to versions.
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `updated_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `deleted_at` | `timestamp(6) with time zone` | YES |  |
+| `address` | `text` | YES |  |
+| `email` | `character varying(255)` | YES |  |
+| `phone` | `character varying(50)` | YES |  |
+| `created_by` | `uuid` | YES |  |
 
 **Constraints**
 
@@ -460,6 +468,7 @@ Publishing houses linked to versions.
 - `publishers_canonical_urn_unique` (UQ): UNIQUE (canonical_urn)
 - `publishers_serial_number_unique` (UQ): UNIQUE (serial_number)
 - `publishers_slug_unique` (UQ): UNIQUE (slug)
+- `publishers_created_by_fkey` (FK): FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 
 **Indexes**
 
@@ -490,6 +499,9 @@ Contributors (person/organization/committee/academy) linked via bookables.
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `updated_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `deleted_at` | `timestamp(6) with time zone` | YES |  |
+| `era` | `character varying(100)` | YES |  |
+| `city` | `character varying(100)` | YES |  |
+| `created_by` | `uuid` | YES |  |
 
 **Constraints**
 
@@ -497,6 +509,7 @@ Contributors (person/organization/committee/academy) linked via bookables.
 - `bookers_canonical_urn_unique` (UQ): UNIQUE (canonical_urn)
 - `bookers_serial_number_unique` (UQ): UNIQUE (serial_number)
 - `bookers_slug_unique` (UQ): UNIQUE (slug)
+- `bookers_created_by_fkey` (FK): FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 - `chk_bookers_type` (CK): CHECK (((type)::text = ANY (ARRAY[('person'::character varying)::text, ('organization'::character varying)::text, ('committee'::character varying)::text, ('academy'::character varying)::text])))
 
 **Indexes**
@@ -528,19 +541,27 @@ Hierarchical category tree with trigger-maintained ltree path/depth.
 | `updated_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `deleted_at` | `timestamp(6) with time zone` | YES |  |
 | `path` | `ltree` | YES |  |
+| `canonical_urn` | `character varying(255)` | YES |  |
+| `is_active` | `boolean` | NO | `true` |
+| `metadata` | `jsonb` | NO | `'{}'::jsonb` |
+| `created_by` | `uuid` | YES |  |
 
 **Constraints**
 
 - `categories_pkey` (PK): PRIMARY KEY (id)
+- `categories_canonical_urn_key` (UQ): UNIQUE (canonical_urn)
 - `categories_serial_number_unique` (UQ): UNIQUE (serial_number)
 - `categories_slug_unique` (UQ): UNIQUE (slug)
+- `categories_created_by_fkey` (FK): FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 - `categories_parent_id_foreign` (FK): FOREIGN KEY (parent_id) REFERENCES categories(id) ON DELETE CASCADE
 
 **Indexes**
 
+- `categories_canonical_urn_key`: UNIQUE INDEX categories_canonical_urn_key USING btree (canonical_urn)
 - `categories_serial_number_unique`: UNIQUE INDEX categories_serial_number_unique USING btree (serial_number)
 - `categories_slug_unique`: UNIQUE INDEX categories_slug_unique USING btree (slug)
 - `idx_categories_deleted_at`: INDEX idx_categories_deleted_at USING btree (deleted_at)
+- `idx_categories_metadata_gin`: INDEX idx_categories_metadata_gin USING gin (metadata)
 - `idx_categories_order`: INDEX idx_categories_order USING btree (parent_id, order_index)
 - `idx_categories_parent`: INDEX idx_categories_parent USING btree (parent_id)
 - `idx_categories_path_gist`: INDEX idx_categories_path_gist USING gist (path)
@@ -561,18 +582,25 @@ Hierarchical subject tree linked to books through book_topic.
 | `updated_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `deleted_at` | `timestamp(6) with time zone` | YES |  |
 | `path` | `ltree` | YES |  |
+| `canonical_urn` | `character varying(255)` | YES |  |
+| `metadata` | `jsonb` | NO | `'{}'::jsonb` |
+| `created_by` | `uuid` | YES |  |
 
 **Constraints**
 
 - `topics_pkey` (PK): PRIMARY KEY (id)
+- `topics_canonical_urn_key` (UQ): UNIQUE (canonical_urn)
 - `topics_serial_number_unique` (UQ): UNIQUE (serial_number)
 - `topics_slug_unique` (UQ): UNIQUE (slug)
+- `topics_created_by_fkey` (FK): FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 - `topics_parent_id_foreign` (FK): FOREIGN KEY (parent_id) REFERENCES topics(id) ON DELETE CASCADE
 
 **Indexes**
 
+- `idx_topics_metadata_gin`: INDEX idx_topics_metadata_gin USING gin (metadata)
 - `idx_topics_parent`: INDEX idx_topics_parent USING btree (parent_id)
 - `idx_topics_path_gist`: INDEX idx_topics_path_gist USING gist (path)
+- `topics_canonical_urn_key`: UNIQUE INDEX topics_canonical_urn_key USING btree (canonical_urn)
 - `topics_serial_number_unique`: UNIQUE INDEX topics_serial_number_unique USING btree (serial_number)
 - `topics_slug_unique`: UNIQUE INDEX topics_slug_unique USING btree (slug)
 
@@ -595,21 +623,28 @@ Ordered content groups linked via seriables.
 | `deleted_at` | `timestamp(6) with time zone` | YES |  |
 | `parent_id` | `uuid` | YES |  |
 | `kind` | `character varying(50)` | YES |  |
+| `canonical_urn` | `character varying(255)` | YES |  |
+| `metadata` | `jsonb` | NO | `'{}'::jsonb` |
+| `created_by` | `uuid` | YES |  |
 
 **Constraints**
 
 - `series_pkey` (PK): PRIMARY KEY (id)
+- `series_canonical_urn_key` (UQ): UNIQUE (canonical_urn)
 - `series_serial_number_unique` (UQ): UNIQUE (serial_number)
 - `series_slug_unique` (UQ): UNIQUE (slug)
 - `series_author_id_foreign` (FK): FOREIGN KEY (author_id) REFERENCES authors(id) ON DELETE SET NULL
+- `series_created_by_fkey` (FK): FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 - `series_parent_id_foreign` (FK): FOREIGN KEY (parent_id) REFERENCES series(id) ON DELETE CASCADE
 - `series_no_self_parent` (CK): CHECK (((parent_id IS NULL) OR (parent_id <> id)))
 
 **Indexes**
 
 - `idx_series_author`: INDEX idx_series_author USING btree (author_id)
+- `idx_series_metadata_gin`: INDEX idx_series_metadata_gin USING gin (metadata)
 - `idx_series_parent`: INDEX idx_series_parent USING btree (parent_id)
 - `idx_series_slug`: INDEX idx_series_slug USING btree (slug)
+- `series_canonical_urn_key`: UNIQUE INDEX series_canonical_urn_key USING btree (canonical_urn)
 - `series_serial_number_unique`: UNIQUE INDEX series_serial_number_unique USING btree (serial_number)
 - `series_slug_unique`: UNIQUE INDEX series_slug_unique USING btree (slug)
 
@@ -630,18 +665,31 @@ Curated content collections linked via collectables.
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `updated_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `deleted_at` | `timestamp(6) with time zone` | YES |  |
+| `canonical_urn` | `character varying(255)` | YES |  |
+| `parent_id` | `uuid` | YES |  |
+| `cover_path` | `character varying(1000)` | YES |  |
+| `metadata` | `jsonb` | NO | `'{}'::jsonb` |
+| `created_by` | `uuid` | YES |  |
 
 **Constraints**
 
 - `collections_pkey` (PK): PRIMARY KEY (id)
+- `collections_canonical_urn_key` (UQ): UNIQUE (canonical_urn)
 - `collections_serial_number_unique` (UQ): UNIQUE (serial_number)
+- `collections_created_by_fkey` (FK): FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+- `collections_parent_id_fkey` (FK): FOREIGN KEY (parent_id) REFERENCES collections(id) ON DELETE SET NULL
 - `collections_user_id_foreign` (FK): FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 
 **Indexes**
 
+- `collections_canonical_urn_key`: UNIQUE INDEX collections_canonical_urn_key USING btree (canonical_urn)
 - `collections_serial_number_unique`: UNIQUE INDEX collections_serial_number_unique USING btree (serial_number)
+- `idx_collections_created_by`: INDEX idx_collections_created_by USING btree (created_by)
+- `idx_collections_metadata_gin`: INDEX idx_collections_metadata_gin USING gin (metadata)
+- `idx_collections_parent_id`: INDEX idx_collections_parent_id USING btree (parent_id)
 - `idx_collections_slug`: INDEX idx_collections_slug USING btree (slug)
 - `idx_collections_user`: INDEX idx_collections_user USING btree (user_id, is_public)
+- `uq_collections_slug`: UNIQUE INDEX uq_collections_slug USING btree (slug) WHERE (slug IS NOT NULL)
 
 ### `tags`
 
@@ -656,15 +704,19 @@ Free-form tags linked via taggables; hard-deleted.
 | `type` | `character varying(100)` | NO | `'general'::character varying` |
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `updated_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
+| `metadata` | `jsonb` | NO | `'{}'::jsonb` |
+| `created_by` | `uuid` | YES |  |
 
 **Constraints**
 
 - `tags_pkey` (PK): PRIMARY KEY (id)
 - `tags_serial_number_unique` (UQ): UNIQUE (serial_number)
 - `tags_slug_unique` (UQ): UNIQUE (slug)
+- `tags_created_by_fkey` (FK): FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 
 **Indexes**
 
+- `idx_tags_metadata_gin`: INDEX idx_tags_metadata_gin USING gin (metadata)
 - `idx_tags_type`: INDEX idx_tags_type USING btree (type)
 - `tags_serial_number_unique`: UNIQUE INDEX tags_serial_number_unique USING btree (serial_number)
 - `tags_slug_unique`: UNIQUE INDEX tags_slug_unique USING btree (slug)
@@ -682,6 +734,8 @@ Language reference table; hard-deleted.
 | `direction` | `character varying(3)` | NO | `'rtl'::character varying` |
 | `is_active` | `boolean` | NO | `true` |
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
+| `name_en` | `character varying(100)` | YES |  |
+| `updated_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 
 **Constraints**
 
@@ -710,14 +764,20 @@ Physical shelf locations linked to versions; hard-deleted.
 | `description` | `text` | YES |  |
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `updated_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
+| `capacity` | `integer` | YES |  |
+| `metadata` | `jsonb` | NO | `'{}'::jsonb` |
+| `created_by` | `uuid` | YES |  |
+| `deleted_at` | `timestamp(6) with time zone` | YES |  |
 
 **Constraints**
 
 - `shelves_pkey` (PK): PRIMARY KEY (id)
 - `shelves_slug_unique` (UQ): UNIQUE (slug)
+- `shelves_created_by_fkey` (FK): FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 
 **Indexes**
 
+- `idx_shelves_metadata_gin`: INDEX idx_shelves_metadata_gin USING gin (metadata)
 - `idx_shelves_slug`: INDEX idx_shelves_slug USING btree (slug)
 - `shelves_slug_unique`: UNIQUE INDEX shelves_slug_unique USING btree (slug)
 
@@ -753,11 +813,20 @@ Stored editions linked polymorphically to content entities.
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `updated_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `deleted_at` | `timestamp(6) with time zone` | YES |  |
+| `edition_type` | `character varying(50)` | NO | `'critical'::character varying` |
+| `publication_place` | `character varying(255)` | YES |  |
+| `barcode` | `character varying(100)` | YES |  |
+| `call_number` | `character varying(100)` | YES |  |
+| `copies_count` | `integer` | NO | `1` |
+| `notes` | `text` | YES |  |
+| `created_by` | `uuid` | YES |  |
 
 **Constraints**
 
 - `versions_pkey` (PK): PRIMARY KEY (id)
+- `versions_barcode_key` (UQ): UNIQUE (barcode)
 - `versions_canonical_urn_unique` (UQ): UNIQUE (canonical_urn)
+- `versions_created_by_fkey` (FK): FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 - `versions_language_id_foreign` (FK): FOREIGN KEY (language_id) REFERENCES languages(id) ON DELETE SET NULL
 - `versions_publisher_id_foreign` (FK): FOREIGN KEY (publisher_id) REFERENCES publishers(id) ON DELETE SET NULL
 - `versions_shelf_id_foreign` (FK): FOREIGN KEY (shelf_id) REFERENCES shelves(id) ON DELETE SET NULL
@@ -771,6 +840,7 @@ Stored editions linked polymorphically to content entities.
 - `idx_versions_isbn`: INDEX idx_versions_isbn USING btree (isbn) WHERE (isbn IS NOT NULL)
 - `idx_versions_publisher`: INDEX idx_versions_publisher USING btree (publisher_id)
 - `uniq_versions_default`: UNIQUE INDEX uniq_versions_default USING btree (versionable_type, versionable_id) WHERE (is_default IS TRUE)
+- `versions_barcode_key`: UNIQUE INDEX versions_barcode_key USING btree (barcode)
 - `versions_canonical_urn_unique`: UNIQUE INDEX versions_canonical_urn_unique USING btree (canonical_urn)
 
 ## Studio and content tree
@@ -812,6 +882,7 @@ Per-entity content trees with trigger-maintained ltree path/depth/leaf flags.
 | `updated_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `deleted_at` | `timestamp(6) with time zone` | YES |  |
 | `path` | `ltree` | NO |  |
+| `confidence_score` | `numeric(3,2)` | YES |  |
 
 **Constraints**
 
@@ -837,6 +908,7 @@ Per-entity content trees with trigger-maintained ltree path/depth/leaf flags.
 - `idx_content_nodes_canonical_urn`: INDEX idx_content_nodes_canonical_urn USING btree (canonical_urn)
 - `idx_content_nodes_depth`: INDEX idx_content_nodes_depth USING btree (depth)
 - `idx_content_nodes_entity`: INDEX idx_content_nodes_entity USING btree (entity_type, entity_id)
+- `idx_content_nodes_entity_order`: INDEX idx_content_nodes_entity_order USING btree (entity_type, entity_id, "order", created_at)
 - `idx_content_nodes_folio`: INDEX idx_content_nodes_folio USING btree (entity_id, folio_number, folio_side) WHERE (folio_number IS NOT NULL)
 - `idx_content_nodes_hash`: INDEX idx_content_nodes_hash USING btree (content_hash)
 - `idx_content_nodes_json_gin`: INDEX idx_content_nodes_json_gin USING gin (content_json)
@@ -845,6 +917,7 @@ Per-entity content trees with trigger-maintained ltree path/depth/leaf flags.
 - `idx_content_nodes_path_gist`: INDEX idx_content_nodes_path_gist USING gist (path)
 - `idx_content_nodes_time`: INDEX idx_content_nodes_time USING btree (entity_id, start_ms) WHERE (start_ms IS NOT NULL)
 - `idx_content_nodes_type`: INDEX idx_content_nodes_type USING btree (entity_type, type)
+- `uq_content_nodes_entity_slug`: UNIQUE INDEX uq_content_nodes_entity_slug USING btree (entity_type, entity_id, slug)
 
 ### `node_revisions`
 
@@ -867,6 +940,10 @@ Milestone snapshots of content nodes; version numbers assigned by trigger.
 | `reason` | `character varying(255)` | YES |  |
 | `created_by` | `uuid` | YES |  |
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
+| `change_type` | `character varying(50)` | NO | `'edit'::character varying` |
+| `patch_diff` | `jsonb` | YES |  |
+| `is_minor` | `boolean` | NO | `false` |
+| `is_approved` | `boolean` | NO | `true` |
 
 **Constraints**
 
@@ -877,6 +954,7 @@ Milestone snapshots of content nodes; version numbers assigned by trigger.
 **Indexes**
 
 - `idx_node_revisions_hash`: INDEX idx_node_revisions_hash USING btree (node_type, node_id, content_hash)
+- `idx_node_revisions_lookup`: INDEX idx_node_revisions_lookup USING btree (node_type, node_id, version_number DESC)
 - `idx_revisions_author`: INDEX idx_revisions_author USING btree (created_by)
 - `idx_revisions_hash`: INDEX idx_revisions_hash USING btree (node_id, content_hash)
 - `idx_revisions_node`: INDEX idx_revisions_node USING btree (node_id, version_number DESC)
@@ -941,6 +1019,7 @@ Author <-> content entity links.
 | `authorable_id` | `uuid` | NO |  |
 | `is_primary` | `boolean` | NO | `true` |
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
+| `order_index` | `integer` | NO | `0` |
 
 **Constraints**
 
@@ -961,6 +1040,7 @@ Category <-> content entity links.
 | `entity_type` | `character varying(50)` | NO |  |
 | `entity_id` | `uuid` | NO |  |
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
+| `is_primary` | `boolean` | NO | `false` |
 
 **Constraints**
 
@@ -1003,6 +1083,7 @@ Booker <-> content entity links with role and ordering.
 | `role` | `character varying(50)` | NO |  |
 | `order_index` | `integer` | NO | `0` |
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
+| `notes` | `text` | YES |  |
 
 **Constraints**
 
@@ -1024,6 +1105,7 @@ Series <-> content entity links with optional position (`NULL` means undecided).
 | `entity_type` | `character varying(50)` | NO |  |
 | `entity_id` | `uuid` | NO |  |
 | `position` | `integer` | YES |  |
+| `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 
 **Constraints**
 
@@ -1045,6 +1127,7 @@ Collection <-> content entity links with order and added time.
 | `entity_id` | `uuid` | NO |  |
 | `order_column` | `integer` | NO | `0` |
 | `added_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
+| `notes` | `text` | YES |  |
 
 **Constraints**
 
@@ -1063,6 +1146,7 @@ Book <-> Topic many-to-many links.
 | --- | --- | --- | --- |
 | `book_id` | `uuid` | NO |  |
 | `topic_id` | `uuid` | NO |  |
+| `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 
 **Constraints**
 
@@ -1094,17 +1178,21 @@ Polymorphic threaded comments with moderation status and soft delete.
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `updated_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `deleted_at` | `timestamp(6) with time zone` | YES |  |
+| `likes_count` | `integer` | NO | `0` |
+| `metadata` | `jsonb` | NO | `'{}'::jsonb` |
 
 **Constraints**
 
 - `comments_pkey` (PK): PRIMARY KEY (id)
 - `comments_parent_id_foreign` (FK): FOREIGN KEY (parent_id) REFERENCES comments(id) ON DELETE CASCADE
 - `comments_user_id_foreign` (FK): FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+- `chk_comments_entity_type` (CK): CHECK (((entity_type)::text = ANY ((ARRAY['book'::character varying, 'manuscript'::character varying, 'audio'::character varying, 'video'::character varying, 'content_node'::character varying])::text[])))
 - `chk_comments_status` (CK): CHECK (((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('approved'::character varying)::text, ('rejected'::character varying)::text, ('flagged'::character varying)::text])))
 
 **Indexes**
 
 - `idx_comments_entity_anchor`: INDEX idx_comments_entity_anchor USING btree (entity_type, entity_id, anchor_id)
+- `idx_comments_feed`: INDEX idx_comments_feed USING btree (created_at DESC, id DESC) WHERE (deleted_at IS NULL)
 - `idx_comments_parent`: INDEX idx_comments_parent USING btree (parent_id)
 - `idx_comments_status`: INDEX idx_comments_status USING btree (status, is_internal)
 - `idx_comments_user`: INDEX idx_comments_user USING btree (user_id)
@@ -1128,16 +1216,20 @@ Private/public research notes with highlights and soft delete.
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `updated_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `deleted_at` | `timestamp(6) with time zone` | YES |  |
+| `title` | `character varying(500)` | YES |  |
+| `metadata` | `jsonb` | NO | `'{}'::jsonb` |
 
 **Constraints**
 
 - `notes_pkey` (PK): PRIMARY KEY (id)
 - `notes_node_id_foreign` (FK): FOREIGN KEY (node_id) REFERENCES content_nodes(id) ON DELETE SET NULL
 - `notes_user_id_foreign` (FK): FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+- `chk_notes_entity_type` (CK): CHECK (((entity_type)::text = ANY ((ARRAY['book'::character varying, 'manuscript'::character varying, 'audio'::character varying, 'video'::character varying, 'content_node'::character varying])::text[])))
 - `chk_notes_highlight_color` (CK): CHECK (((highlight_color)::text = ANY (ARRAY[('yellow'::character varying)::text, ('green'::character varying)::text, ('blue'::character varying)::text, ('pink'::character varying)::text, ('orange'::character varying)::text, ('purple'::character varying)::text])))
 
 **Indexes**
 
+- `idx_notes_feed`: INDEX idx_notes_feed USING btree (created_at DESC, id DESC) WHERE (deleted_at IS NULL)
 - `idx_notes_node_anchor`: INDEX idx_notes_node_anchor USING btree (node_id, anchor_id)
 - `idx_notes_user_entity`: INDEX idx_notes_user_entity USING btree (user_id, entity_type, entity_id)
 
@@ -1162,6 +1254,10 @@ One reading position per user and entity.
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `updated_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `deleted_at` | `timestamp(6) with time zone` | YES |  |
+| `folio_number` | `integer` | YES |  |
+| `folio_side` | `character varying(2)` | YES |  |
+| `playback_position_ms` | `bigint` | YES |  |
+| `device_info` | `character varying(255)` | YES |  |
 
 **Constraints**
 
@@ -1254,11 +1350,13 @@ Application users and roles (no soft delete; uses is_active flag).
 | `remember_token` | `character varying(100)` | YES |  |
 | `created_at` | `timestamp(6) with time zone` | YES |  |
 | `updated_at` | `timestamp(6) with time zone` | YES |  |
+| `deleted_at` | `timestamp(6) with time zone` | YES |  |
 
 **Constraints**
 
 - `users_pkey` (PK): PRIMARY KEY (id)
 - `users_email_unique` (UQ): UNIQUE (email)
+- `chk_users_role` (CK): CHECK (((role)::text = ANY ((ARRAY['super_admin'::character varying, 'system_auditor'::character varying, 'backup_operator'::character varying, 'chief_editor'::character varying, 'editor'::character varying, 'cataloger'::character varying, 'transcriber'::character varying, 'academic_reviewer'::character varying, 'verified_researcher'::character varying, 'researcher'::character varying, 'subscriber'::character varying, 'guest'::character varying])::text[])))
 
 **Indexes**
 
@@ -1281,6 +1379,8 @@ Framework password reset token table; no app routes registered.
 **Constraints**
 
 - `password_reset_tokens_pkey` (PK): PRIMARY KEY (email)
+
+**Indexes**
 
 ### `personal_access_tokens`
 
@@ -1362,11 +1462,15 @@ Framework database cache entries.
 | --- | --- | --- | --- |
 | `key` | `character varying(255)` | NO |  |
 | `value` | `text` | NO |  |
-| `expiration` | `integer` | NO |  |
+| `expiration` | `timestamp(6) with time zone` | NO |  |
 
 **Constraints**
 
 - `cache_pkey` (PK): PRIMARY KEY (key)
+
+**Indexes**
+
+- `idx_cache_expiration`: INDEX idx_cache_expiration USING btree (expiration)
 
 ### `cache_locks`
 
@@ -1376,11 +1480,15 @@ Framework database cache locks.
 | --- | --- | --- | --- |
 | `key` | `character varying(255)` | NO |  |
 | `owner` | `character varying(255)` | NO |  |
-| `expiration` | `integer` | NO |  |
+| `expiration` | `timestamp(6) with time zone` | NO |  |
 
 **Constraints**
 
 - `cache_locks_pkey` (PK): PRIMARY KEY (key)
+
+**Indexes**
+
+- `idx_cache_locks_expiration`: INDEX idx_cache_locks_expiration USING btree (expiration)
 
 ### `jobs`
 
@@ -1448,6 +1556,8 @@ Framework queue batches.
 
 - `job_batches_pkey` (PK): PRIMARY KEY (id)
 
+**Indexes**
+
 ### `migrations`
 
 Applied migration names and batches.
@@ -1461,6 +1571,8 @@ Applied migration names and batches.
 **Constraints**
 
 - `migrations_pkey` (PK): PRIMARY KEY (id)
+
+**Indexes**
 
 ## Imported foundation tables without Rust models/handlers
 
@@ -1508,7 +1620,7 @@ Quran ayah reference table with text/search/vector columns; schema-only in this 
 | `content_json` | `jsonb` | NO |  |
 | `metadata` | `jsonb` | NO | `'{}'::jsonb` |
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
-| `canonical_urn` | `character varying(255)` | YES | `((('urn:entity:quran:ayah:'::text \|\| (surah_id)::text) \|\| ':'::text) \|\| (ayah_number)::text)` |
+| `canonical_urn` | `character varying(255)` | YES | `((('urn:entity:quran:ayah:'::text || (surah_id)::text) || ':'::text) || (ayah_number)::text)` |
 
 **Constraints**
 
@@ -1559,13 +1671,17 @@ Matn/verse tree table; schema-only in this app.
 | `updated_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `deleted_at` | `timestamp(6) with time zone` | YES |  |
 | `path` | `ltree` | YES |  |
+| `created_by` | `uuid` | YES |  |
+| `updated_by` | `uuid` | YES |  |
 
 **Constraints**
 
 - `matn_nodes_pkey` (PK): PRIMARY KEY (id)
 - `matn_nodes_canonical_urn_unique` (UQ): UNIQUE (canonical_urn)
 - `matn_nodes_author_id_foreign` (FK): FOREIGN KEY (author_id) REFERENCES authors(id) ON DELETE SET NULL
+- `matn_nodes_created_by_fkey` (FK): FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 - `matn_nodes_parent_id_fkey` (FK): FOREIGN KEY (parent_id) REFERENCES matn_nodes(id) DEFERRABLE INITIALLY DEFERRED
+- `matn_nodes_updated_by_fkey` (FK): FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
 - `chk_matn_entity_type` (CK): CHECK (((matn_entity_type)::text = ANY (ARRAY[('book'::character varying)::text, ('manuscript'::character varying)::text])))
 - `chk_matn_node_type` (CK): CHECK (((type)::text = ANY (ARRAY[('sub-book'::character varying)::text, ('bab'::character varying)::text, ('fasl'::character varying)::text, ('matn_sentence'::character varying)::text, ('matn_bayt'::character varying)::text])))
 - `chk_matn_style` (CK): CHECK (((matn_style)::text = ANY (ARRAY[('prose'::character varying)::text, ('verse'::character varying)::text])))
@@ -1596,6 +1712,7 @@ Content-node redirect table; schema-only in this app.
 | `node_id` | `uuid` | NO |  |
 | `http_status` | `smallint` | NO | `'301'::smallint` |
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
+| `metadata` | `jsonb` | NO | `'{}'::jsonb` |
 
 **Constraints**
 
@@ -1696,6 +1813,10 @@ Polymorphic knowledge links; referenced by SQL trigger, no Rust model.
 | `verified_at` | `timestamp(6) with time zone` | YES |  |
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `deleted_at` | `timestamp(6) with time zone` | YES |  |
+| `anchor_text` | `character varying(500)` | YES |  |
+| `status` | `character varying(30)` | NO | `'active'::character varying` |
+| `notes` | `text` | YES |  |
+| `updated_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 
 **Constraints**
 
@@ -1731,10 +1852,13 @@ Deferred content-tree cascade operations; processed by the scheduled `studio:cle
 | `created_at` | `timestamp(6) with time zone` | NO | `CURRENT_TIMESTAMP` |
 | `processed_at` | `timestamp(6) with time zone` | YES |  |
 | `root_path` | `ltree` | NO |  |
+| `payload` | `jsonb` | YES |  |
+| `created_by` | `uuid` | YES |  |
 
 **Constraints**
 
 - `pending_tree_operations_pkey` (PK): PRIMARY KEY (id)
+- `pending_tree_operations_created_by_fkey` (FK): FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 - `chk_pending_operation` (CK): CHECK (((operation)::text = ANY (ARRAY[('soft_delete'::character varying)::text, ('restore'::character varying)::text, ('hard_delete'::character varying)::text])))
 - `chk_pending_status` (CK): CHECK (((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('processing'::character varying)::text, ('completed'::character varying)::text, ('failed'::character varying)::text])))
 
@@ -1836,4 +1960,3 @@ AI agent conversation messages table; schema-only in this app.
 - `agent_conversation_messages_conversation_id_index`: INDEX agent_conversation_messages_conversation_id_index USING btree (conversation_id)
 - `conversation_index`: INDEX conversation_index USING btree (conversation_id, participant_type, participant_id, updated_at)
 - `participant_index`: INDEX participant_index USING btree (participant_type, participant_id, agent)
-

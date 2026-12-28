@@ -36,7 +36,7 @@ Node lookup: `child_id` matches UUID first, else slug via `find_node`; unknown c
 
 - `Reader/Show.vue` initializes `useReaderStore().init(props)`, wires `readerTheme`, keyboard shortcuts, TOC/search panels, settings, media player, `MediaSync`, scroll progress, and reading position.
 - For media, `MediaPlayer` is embedded; `MediaSync` shows timed segments (bounds resolved by `mediaSyncBounds.ts`: missing end uses next segment start, last open stays open), highlights active segment, auto-scrolls active/selected segment, click navigates to slug and seeks start.
-- Reading position: for authenticated users scroll events are coalesced via `createRafCoalescer`; `scroll_offset` saved with 600 ms timer (`POST /api/reader/position` with current node slug, scroll offset). On mount saved `reading_position.scroll_offset` is applied. Guests do not persist positions.
+- Reading position: for authenticated users scroll events are coalesced via `createRafCoalescer`; `scroll_offset` saved with 600 ms timer (`POST /api/reader/position` with current node slug, scroll offset). On mount saved `reading_position.scroll_offset` is applied only when authenticated and the saved `node_slug` or current `active_slug` is empty, or the two match. Guests do not persist positions.
 - LocalStorage keys: `reader_font_size` (default 18), `reader_theme` (default `light`; themes `light`, `dark`, `sepia`), `reader_bookmarks` (parsed defensively by `parseStoredBookmarks`: only non-empty unique strings).
 - Reader keyboard shortcuts (`getReaderShortcut`): `ArrowRight` previous, `ArrowLeft` next (RTL-aware; reversed if `rtl:false`), `F` fullscreen, `T` TOC, `/` search (authenticated only), `Ctrl/Cmd+,` settings; ignored for editable targets/modifiers.
 - UI components: `ContentView`, `TableOfContents`, `SearchPanel` (500ms input debounce, request sequence guard, highlights snippets with escaped HTML/regex), `ReadingControls`, `ProgressBar`, `MediaSync`.
@@ -63,11 +63,11 @@ Global catalog search (`GET /search?q=`) is separate and title/name-based; see [
 | --- | --- |
 | `entity_id` | UUID |
 | `entity_type` | string max 50, parsed via `parse_entity_type` (invalid -> 404) |
-| `node_slug` | optional string max 255 |
-| `scroll_offset` | i32 default 0 |
+| `node_slug` | optional string max 255; trimmed and must match a visible node of the entity |
+| `scroll_offset` | i32 default 0; `>= 0` |
 | `timestamp` | optional `Decimal` |
 
-Handler resolves visible entity by ID (`resolve_entity_by_id`), 404 if missing; enforces `can_read` (404 if denied); calls `actions::reader::save_position(user.id, entity_type.value(), entity_id, node_slug.unwrap_or_default(), scroll_offset, timestamp)` which looks up visible position by user/type/entity and either `update!` (`node_slug`, `scroll_offset`, `timestamp`, `last_read_at=now`) or `create!` (new row including user/type/id/slug/offset/timestamp). Returns `{ "message": "تم حفظ موضع القراءة" }`.
+Handler resolves visible entity by ID (`resolve_entity_by_id`), 404 if missing; enforces `can_read` (404 if denied); validates that a non-empty `node_slug` belongs to the entity's visible nodes (422 `node_slug` otherwise) and that `scroll_offset` is non-negative; then calls `actions::reader::save_position(user.id, entity_type.value(), entity_id, node_slug.unwrap_or_default(), scroll_offset, timestamp)`. The action performs an atomic `ReadingPosition::upsert` keyed on `(user_id, entity_type, entity_id)` updating `node_slug`, `scroll_offset`, `timestamp`, `last_read_at=now`, and clearing `deleted_at`, then returns the saved row. Returns `{ "message": "تم حفظ موضع القراءة" }`.
 
 ## Manuscript viewer (Manuscripter)
 
@@ -137,12 +137,12 @@ Path encoding encodes each segment preserving slashes. `mediaImageUrl` returns h
 - `mediaStore.ts` singleton (`useMediaStore()`): floating window state (`isOpen=true`, `isCollapsed`, `isDocked`, `isIntegrated`, `isMaximized`, `isPlaylistOpen`, `sizeMode='standard'` values `mini|standard|theater|full`), `windowPos {left:343,top:150}`, `dimensions {width:500,height:480}` (audio height 240 on load), `currentMedia`, `segments`, `activeSegmentSlug`, `type='video'`, `currentTime`, `mediaDuration`, `seekRequest`, `isFloating` computed; actions clamp position to viewport, enforce 300x150 min dimensions, reset layout, cycle size, add/remove/update segments sorted by start, set active, request seek with timestamp, format/parse time.
 - `MediaPlayer.vue`: floating window mode uses shared store; `embedded` mode uses local collapsed/playlist/active state; emits timeupdate/ready/ended/segment-change/close/toggle-dock/toggle-playlist/add-segment/delete-segment/update-segment/navigate-full; integrates `VideoScreen` media element ref with `useMedia`; watches external seek requests; tracks active segment from currentTime while playing unless user navigates; supports segment management events.
 - `useMedia(mediaRef, events)`: unwraps ref/nested ref/element; binds play/pause/waiting/playing/timeupdate/loadedmetadata/ended/progress events on element change and cleans up on unmount; throttles timeupdate state/events to 250ms (`TIME_UPDATE_INTERVAL_MS`), enforces loop range every timeupdate before throttle; seek clamps `[0, duration || el.duration || Infinity]` with generation/fallback timers; volume preserves `lastAudibleVolume`, mute toggle; playback rate; loop point cycle start->end->clear; `formatMediaTime` mm:ss/hh:mm:ss; `parseMediaTime` validates HH:MM:SS, MM:SS, raw seconds bounds.
-- Keyboard shortcuts (`playerShortcuts.ts`): Space play/pause, ArrowRight seek forward, ArrowLeft backward, M mute, F fullscreen, ArrowUp/Down volume; blocked if player closed/collapsed, event defaultPrevented, editable target, or modifier.
+- Keyboard shortcuts (`playerShortcuts.ts`): Space play/pause, ArrowRight seek forward, ArrowLeft backward, M mute, F fullscreen, ArrowUp/Down volume; blocked if player closed/collapsed, event defaultPrevented, editable or interactive target, or modifier.
 - `components/player/`: `MediaPlayer`, `PlayerControls`, `PlayerHeader`, `PlayerIcon`, `PlayerMenu`, `PlayerPlaylist`, `ResizeHandles`, `VideoScreen`.
 
 ## Reader/media tests
 
-`tests/reader.rs` covers public book reader, unknown entities/nodes 404, restricted access, slug book reader, manuscript pages payload, in-entity search, position save/move/restore, unknown entity position rejection, media playback fields/timed segments. `tests/media.rs` covers streaming/range/security. Frontend tests under `components/reader/__tests__`, `components/player/__tests__`, `components/manuscripter/__tests__`, `pages/Reader/__tests__`, and related composables cover store/theme/search/shortcuts/player/manuscript UI behavior.
+`tests/reader.rs` covers public book reader, unknown entities/nodes 404, restricted access, slug book reader, manuscript pages payload, in-entity search, position save/move/restore, unknown entity/node and negative-offset position rejection, media playback fields/timed segments. `tests/media.rs` covers streaming/range/security. Frontend tests under `components/reader/__tests__`, `components/player/__tests__`, `components/manuscripter/__tests__`, `pages/Reader/__tests__`, and related composables cover store/theme/search/shortcuts/player/manuscript UI behavior.
 
 
 ## Reader hierarchy

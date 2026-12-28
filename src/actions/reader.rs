@@ -1,4 +1,4 @@
-use laravel::model::{create, update};
+use laravel::model::row;
 use laravel::numeric::Decimal;
 use laravel::str::Uuid;
 use serde::Serialize;
@@ -146,28 +146,33 @@ pub async fn save_position(
     scroll_offset: i32,
     timestamp: Option<Decimal>,
 ) -> laravel::Result<ReadingPosition> {
-    match position_for(user_id, entity_type, entity_id).await? {
-        Some(mut position) => {
-            update!(position {
-                node_slug: node_slug.to_owned(),
-                scroll_offset,
-                timestamp,
-                last_read_at: laravel::now(),
-            })
-            .await?;
+    ReadingPosition::upsert(
+        row!([ReadingPosition {
+            user_id,
+            entity_type: entity_type.to_owned(),
+            entity_id,
+            node_slug: Some(node_slug.to_owned()),
+            scroll_offset,
+            timestamp,
+            last_read_at: laravel::now(),
+            deleted_at: None,
+        }]),
+        (
+            ReadingPosition::user_id,
+            ReadingPosition::entity_type,
+            ReadingPosition::entity_id,
+        ),
+        (
+            ReadingPosition::node_slug,
+            ReadingPosition::scroll_offset,
+            ReadingPosition::timestamp,
+            ReadingPosition::last_read_at,
+            ReadingPosition::deleted_at,
+        ),
+    )
+    .await?;
 
-            Ok(position)
-        }
-        None => {
-            create!(ReadingPosition {
-                user_id,
-                entity_type: entity_type.to_owned(),
-                entity_id,
-                node_slug: Some(node_slug.to_owned()),
-                scroll_offset,
-                timestamp,
-            })
-            .await
-        }
-    }
+    position_for(user_id, entity_type, entity_id)
+        .await?
+        .ok_or_else(|| laravel::Error::msg("reading position was not saved"))
 }

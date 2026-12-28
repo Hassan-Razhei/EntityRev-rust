@@ -152,7 +152,7 @@ const handleSubmit = async (): Promise<void> => {
 </script>
 
 <template>
-    <div ref="containerRef" class="relative inline-block text-right" dir="rtl">
+    <div ref="containerRef" class="relative inline-block shrink-0 text-right" dir="rtl">
         <button
             type="button"
             class="flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-lg shadow-emerald-900/20 transition-all hover:bg-emerald-500 active:scale-95"

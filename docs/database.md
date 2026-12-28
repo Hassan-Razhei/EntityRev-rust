@@ -8,10 +8,12 @@ Column-level reference for every table (columns, types, defaults, constraints, i
 
 - `src/config/database.rs` starts from `Database::from_env(env)` (reads `DB_CONNECTION`, `DATABASE_URL`, `DB_MAX_CONNECTIONS`, etc. via framework), then adds the `postgres` connection with default `postgres://postgres@127.0.0.1/laravel` and applies env overrides.
 - `src/app.rs` registers migrations from `database/migrations` via `migrations!`; `build.rs` emits `cargo::rerun-if-changed=database/migrations`.
-- `database/migrations/` contains 55 migrations:
+- `database/migrations/` contains 57 migrations:
   - 54 imported schema migrations (`0001_01_01_000001` through `0001_01_01_000054`) preserving PostgreSQL DDL, comments, indexes, functions, and triggers from the original schema dump.
   - `2026_12_15_000000_create_rust_sessions_table.rs` using the framework schema builder to create `rust_sessions`.
-- The first migration enables `ltree`, `pg_trgm`, and `vector`; `tests/schema.rs` asserts extensions, all original PHP tables + `rust_sessions`, preserved triggers/functions, ltree category paths, GIN/GiST indexes, pivot uniqueness, and the series hierarchy/media provenance schema.
+  - `2026_12_28_000000_harden_tree_paths_and_constraints.rs` rewriting category/topic ltree path triggers with subtree cascades, adding `comments`/`notes` entity-type and `users.role` checks, collection/content-node slug uniqueness, and cockpit feed/lookup indexes.
+  - `2026_12_28_000100_align_cache_table_expiration_types.rs` aligning `cache`/`cache_locks.expiration` to `timestamp(6) with time zone` and indexing both expiry columns for the framework database cache store.
+- The first migration enables `ltree`, `pg_trgm`, and `vector`; `tests/schema.rs` asserts extensions, all original PHP tables + `rust_sessions`, preserved triggers/functions, ltree category/topic paths, GIN/GiST/unique/feed indexes and checks, cache expiry types, pivot uniqueness, and the series hierarchy/media provenance schema.
 - Add new forward migrations rather than rewriting applied ones; use `migrate:fresh` only for local rebuilds.
 - The series hierarchy and media provenance columns below are defined directly in the imported schema migrations (`0001_01_01_000020`, `000023`, `000024`, `000040`), so existing local databases created from an earlier migration snapshot need a local rebuild to pick them up.
 
@@ -60,7 +62,7 @@ The schema has 53 tables in the `public` schema (including framework `migrations
 
 ### Framework and auth tables
 
-`users` (no soft delete; `is_active`), `password_reset_tokens`, `personal_access_tokens`, `sessions`, `rust_sessions` (string id PK, uuid user_id indexed, ip/user_agent/payload/last_activity indexed), `cache`, `cache_locks`, `jobs`, `failed_jobs`, `job_batches`, `migrations`. No password-reset or token routes are registered in `src/routes/web.rs`.
+`users` (no soft delete; `is_active`), `password_reset_tokens`, `personal_access_tokens`, `sessions`, `rust_sessions` (string id PK, uuid user_id indexed, ip/user_agent/payload/last_activity indexed), `cache`, `cache_locks` (both store `timestamptz` expirations with expiry indexes), `jobs`, `failed_jobs`, `job_batches`, `migrations`. No password-reset or token routes are registered in `src/routes/web.rs`.
 
 ### Schema-only foundation tables
 
@@ -79,7 +81,7 @@ They are documented in [Database schema reference](database-schema.md) but do no
 
 | Enum | Values | Where enforced |
 | --- | --- | --- |
-| `UserRole` | `super_admin`, `system_auditor`, `backup_operator`, `chief_editor`, `editor`, `cataloger`, `transcriber`, `academic_reviewer`, `verified_researcher`, `researcher`, `subscriber`, `guest` | Model/serde + tests; `users.role` has no DB CHECK (handlers/seeders use enum) |
+| `UserRole` | `super_admin`, `system_auditor`, `backup_operator`, `chief_editor`, `editor`, `cataloger`, `transcriber`, `academic_reviewer`, `verified_researcher`, `researcher`, `subscriber`, `guest` | Rust enum + `chk_users_role` |
 | `BookStatus` | `draft`, `transcribed`, `verified`, `revised`, `curriculum`, `scholarly`, `published` | Rust enum + `chk_books_status` |
 | `ManuscriptStatus` | `draft`, `typeset`, `collated`, `edited`, `published` | Rust enum + `chk_manuscripts_status` |
 | `CompletenessStatus` | `complete`, `fragment`, `incomplete_beginning`, `incomplete_end`, `mutilated` | Rust enum + `chk_manuscripts_completeness` |
@@ -91,6 +93,7 @@ They are documented in [Database schema reference](database-schema.md) but do no
 | `BookerType` | `person`, `organization`, `committee`, `academy` | Rust enum + `chk_bookers_type` |
 | `BookableRole` | `contributor`, `investigator`, `scribe`, `translator`, `reviser`, `reader`, `commentator`, `preface_writer` | Rust enum + `chk_bookables_role` |
 | `CommentStatus` | `pending`, `approved`, `rejected`, `flagged` | Rust enum + `chk_comments_status` |
+| `InteractionEntity` | `book`, `manuscript`, `audio`, `video`, `content_node` | Rust enum + `chk_comments_entity_type` / `chk_notes_entity_type` |
 | `NoteHighlightColor` | `yellow`, `green`, `blue`, `pink`, `orange`, `purple` | Rust enum + `chk_notes_highlight_color` |
 | `LanguageDirection` | `rtl`, `ltr` | Rust enum + `chk_languages_direction` |
 | `OcrStatus` | `none`, `in_progress`, `completed`, `verified` | Rust enum + `chk_versions_ocr` + `chk_versions_type` |
@@ -120,7 +123,8 @@ Foreign keys in content tree/version/link tables generally use `ON DELETE SET NU
 | `trg_content_node_refresh_parent_leaf` | `content_nodes` AFTER DELETE | Recomputes old parent's `is_leaf` from remaining children |
 | `trg_sync_content_node_soft_delete` / `fn_sync_content_node_soft_delete` | `content_nodes` AFTER UPDATE OF `deleted_at` when changed | Cascades soft delete/restore to descendants under `path <@ root_path` unless canceled by `entity.cascade_in_progress=on`; when >500 descendants affected, inserts `pending_tree_operations` row instead of synchronous update |
 | `trg_auto_version_node_revisions` / `trg_assign_node_revision_version` | `node_revisions` BEFORE INSERT | Assigns `version_number = COALESCE(MAX(version_number),0)+1` per node when null/<=0 |
-| `trg_categories_path_before` / `trg_sync_category_path` | `categories` BEFORE INSERT/UPDATE of parent_id/slug | Builds ltree `path` and `depth` from parent path + sanitized slug (`-`/`.` -> `_`); missing parent path falls back to root slug |
+| `trg_categories_path_before` / `trg_sync_category_path` | `categories` BEFORE INSERT/UPDATE of parent_id/slug | Builds ltree `path` and `depth` from parent path + sanitized slug (`-`/`.` -> `_`); missing parent path falls back to root slug; on move/slug update cascades rewritten `path`/`depth` to the subtree |
+| `trg_topics_path_before` / `trg_sync_topic_path` | `topics` BEFORE INSERT/UPDATE of parent_id/slug | Maintains `path` from the parent path + sanitized slug and rewrites descendant paths on move/slug update |
 | `trg_prevent_cyclic_block_lineage` | `block_lineage` BEFORE INSERT/UPDATE | Rejects self/cyclic lineage via recursive ancestry walk |
 | `trg_auto_reconcile_knowledge_links` | `block_lineage` AFTER INSERT | Updates active knowledge_links source/target anchor IDs from old to new anchor |
 
@@ -135,8 +139,8 @@ Foreign keys in content tree/version/link tables generally use `ON DELETE SET NU
 
 ### Indexing strategy
 
-- Unique indexes/constraints: slugs (books, manuscripts, audios, videos, authors, publishers, bookers, categories, topics, series, tags, shelves), ISBN, canonical URNs, serial numbers, language code/name, shelf_number, `document_locks(entity_type, entity_id)`, `reading_positions(user_id, entity_type, entity_id)`, node revision `(node_id, version_number)`, pivot PKs, join uniqueness, partial unique default version per versionable.
-- Performance indexes: GIN on metadata/content JSON (`metadata`, `content_json`, codicological records, commentaries), GiST on ltree paths (`content_nodes`, `categories`, `topics`, `matn_nodes`), partial indexes for restricted rows (`is_restricted=true`), revision hash indexes, reading position/user last_read, comments entity/anchor/status/user, activity entity/type/user+batch, locked expiry indexes, content chunks HNSW/GIN.
+- Unique indexes/constraints: slugs (books, manuscripts, audios, videos, authors, publishers, bookers, categories, topics, series, tags, shelves), collection slug partial unique when not null (`uq_collections_slug`), content node slug per entity (`uq_content_nodes_entity_slug`), ISBN, canonical URNs, serial numbers, language code/name, shelf_number, `document_locks(entity_type, entity_id)`, `reading_positions(user_id, entity_type, entity_id)`, node revision `(node_id, version_number)`, pivot PKs, join uniqueness, partial unique default version per versionable.
+- Performance indexes: GIN on metadata/content JSON (`metadata`, `content_json`, codicological records, commentaries), GiST on ltree paths (`content_nodes`, `categories`, `topics`, `matn_nodes`), partial indexes for restricted rows (`is_restricted=true`) and undeleted comment/note feeds (`idx_comments_feed`, `idx_notes_feed`), content node entity/order (`idx_content_nodes_entity_order`), node revision lookup (`idx_node_revisions_lookup`), revision hash indexes, reading position/user last_read, comments entity/anchor/status/user, activity entity/type/user+batch, locked expiry indexes, cache/lock expiry indexes, content chunks HNSW/GIN.
 - Query patterns in handlers/actions use these columns (e.g., `nodes_for` by `(entity_type, entity_id)` + deletion, blog/cockpit filters by status/category/deleted, stream paths outside DB).
 
 ## Seeders
