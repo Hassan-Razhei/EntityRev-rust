@@ -13,6 +13,10 @@ const DEMO_PASSWORD: &str = "password123";
 /// Accounts are matched by email, so running the seeder again leaves existing rows untouched.
 #[seeder]
 pub async fn users() -> laravel::Result<()> {
+    if !matches!(laravel::config().app.env.as_str(), "local" | "testing") {
+        return Ok(());
+    }
+
     User::first_or_create(
         User::email.eq(ADMIN_EMAIL),
         create!(User::factory() {

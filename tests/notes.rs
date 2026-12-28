@@ -1,4 +1,5 @@
-use app::models::{Book, ContentNode, Note, NoteHighlightColor, User, UserRole};
+use app::models::{Book, ContentNode, Note, NoteHighlightColor, StudioEntityType, User, UserRole};
+use laravel::model::update;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
@@ -110,7 +111,10 @@ async fn a_user_can_create_a_note_as_themselves(app: Application) -> laravel::Re
 async fn a_note_may_point_at_a_content_node(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Researcher).create().await?;
     let book = Book::factory().create().await?;
-    let node = ContentNode::factory().create().await?;
+    let node = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .create()
+        .await?;
     let entity_id = book.id.to_string();
     let node_id = node.id.to_string();
 
@@ -301,6 +305,77 @@ async fn the_super_admin_can_moderate_any_note(app: Application) -> laravel::Res
         .assert_redirect_to("/notes");
 
     assert!(Note::find_or_fail(note.id).await?.deleted_at.is_some());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn notes_on_restricted_entities_are_hidden_and_redacted_without_clearance(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut book = Book::factory().titled("Restricted target").create().await?;
+    update!(book { is_restricted: true }).await?;
+    let verified = User::factory().with_role(UserRole::VerifiedResearcher).create().await?;
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let note = Note::factory()
+        .written_by(&verified)
+        .on_book(&book)
+        .with_content("Restricted note")
+        .public()
+        .create()
+        .await?;
+
+    app.get("/notes")
+        .acting_as(&researcher)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("notes.total", 0);
+    app.get("/notes")
+        .acting_as(&verified)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("notes.total", 1)
+        .equals("notes.data.0.entity.title", "Restricted target")
+        .missing("notes.data.0.entity.slug");
+
+    app.get(format!("/notes/{}", note.id))
+        .acting_as(&researcher)
+        .await
+        .assert_status(404);
+    app.get(format!("/notes/{}", note.id))
+        .acting_as(&verified)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("note.entity.title", "Restricted target")
+        .missing("note.entity.slug");
+
+    app.get("/notes/create")
+        .acting_as(&researcher)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .missing("entities.0");
+    app.get("/notes/create")
+        .acting_as(&verified)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entities.0.id", book.id.to_string());
+
+    app.post("/notes")
+        .acting_as(&researcher)
+        .form([
+            ("content", "Blocked note"),
+            ("entity_type", "book"),
+            ("entity_id", book.id.to_string().as_str()),
+        ])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["entity_id"]);
+    assert!(Note::first_where(Note::content.eq("Blocked note")).await?.is_none());
 
     Ok(())
 }

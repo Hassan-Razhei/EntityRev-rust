@@ -32,8 +32,9 @@ pub struct SearchResults {
     pub series: Vec<SearchHit>,
 }
 
-pub async fn show(_user: Authenticated<User>, Query(filters): Query<SearchFilters>) -> laravel::Result<Page> {
+pub async fn show(user: Authenticated<User>, Query(filters): Query<SearchFilters>) -> laravel::Result<Page> {
     let term = filters.q.trim();
+    let can_view_restricted = user.can_view_restricted();
     let results = if term.is_empty() {
         SearchResults {
             books: Vec::new(),
@@ -45,10 +46,10 @@ pub async fn show(_user: Authenticated<User>, Query(filters): Query<SearchFilter
         }
     } else {
         SearchResults {
-            books: books(term).await?,
-            manuscripts: manuscripts(term).await?,
-            audios: audios(term).await?,
-            videos: videos(term).await?,
+            books: books(term, can_view_restricted).await?,
+            manuscripts: manuscripts(term, can_view_restricted).await?,
+            audios: audios(term, can_view_restricted).await?,
+            videos: videos(term, can_view_restricted).await?,
             authors: authors(term).await?,
             series: series(term).await?,
         }
@@ -63,9 +64,12 @@ pub async fn show(_user: Authenticated<User>, Query(filters): Query<SearchFilter
     ))
 }
 
-async fn books(term: &str) -> laravel::Result<Vec<SearchHit>> {
-    Ok(Book::query()
-        .filter(Book::is_visible() & Book::title.contains(term))
+async fn books(term: &str, can_view_restricted: bool) -> laravel::Result<Vec<SearchHit>> {
+    let mut query = Book::query().filter(Book::is_visible() & Book::title.contains(term));
+    if !can_view_restricted {
+        query = query.filter(Book::is_restricted.eq(false));
+    }
+    Ok(query
         .order_by(Book::title)
         .limit(5)
         .get()
@@ -78,9 +82,12 @@ async fn books(term: &str) -> laravel::Result<Vec<SearchHit>> {
         .collect())
 }
 
-async fn manuscripts(term: &str) -> laravel::Result<Vec<SearchHit>> {
-    Ok(Manuscript::query()
-        .filter(Manuscript::is_visible() & Manuscript::title.contains(term))
+async fn manuscripts(term: &str, can_view_restricted: bool) -> laravel::Result<Vec<SearchHit>> {
+    let mut query = Manuscript::query().filter(Manuscript::is_visible() & Manuscript::title.contains(term));
+    if !can_view_restricted {
+        query = query.filter(Manuscript::is_restricted.eq(false));
+    }
+    Ok(query
         .order_by(Manuscript::title)
         .limit(5)
         .get()
@@ -93,9 +100,12 @@ async fn manuscripts(term: &str) -> laravel::Result<Vec<SearchHit>> {
         .collect())
 }
 
-async fn audios(term: &str) -> laravel::Result<Vec<SearchHit>> {
-    Ok(Audio::query()
-        .filter(Audio::is_visible() & Audio::title.contains(term))
+async fn audios(term: &str, can_view_restricted: bool) -> laravel::Result<Vec<SearchHit>> {
+    let mut query = Audio::query().filter(Audio::is_visible() & Audio::title.contains(term));
+    if !can_view_restricted {
+        query = query.filter(Audio::is_restricted.eq(false));
+    }
+    Ok(query
         .order_by(Audio::title)
         .limit(5)
         .get()
@@ -108,9 +118,12 @@ async fn audios(term: &str) -> laravel::Result<Vec<SearchHit>> {
         .collect())
 }
 
-async fn videos(term: &str) -> laravel::Result<Vec<SearchHit>> {
-    Ok(Video::query()
-        .filter(Video::is_visible() & Video::title.contains(term))
+async fn videos(term: &str, can_view_restricted: bool) -> laravel::Result<Vec<SearchHit>> {
+    let mut query = Video::query().filter(Video::is_visible() & Video::title.contains(term));
+    if !can_view_restricted {
+        query = query.filter(Video::is_restricted.eq(false));
+    }
+    Ok(query
         .order_by(Video::title)
         .limit(5)
         .get()

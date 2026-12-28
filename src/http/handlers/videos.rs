@@ -3,6 +3,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
+use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use laravel::validation::{Sometimes, ValidRequest, invalid};
 use serde::Serialize;
@@ -22,8 +23,14 @@ pub struct VideoFilters {
     pub status: Option<MediaStatus>,
 }
 
-pub async fn index(Query(filters): Query<VideoFilters>) -> laravel::Result<Page> {
+pub async fn index(
+    Authenticated(user): Authenticated<User>,
+    Query(filters): Query<VideoFilters>,
+) -> laravel::Result<Page> {
     let mut query = Video::query().filter(Video::is_visible());
+    if !user.can_view_restricted() {
+        query = query.filter(Video::is_restricted.eq(false));
+    }
 
     if !filters.q.is_empty() {
         query = query.filter(
@@ -62,10 +69,10 @@ pub async fn create(user: Authenticated<User>) -> laravel::Result<Page> {
             transcription_statuses => status_options(TranscriptionStatus::ALL, TranscriptionStatus::label),
             authors => author_options().await?,
             categories => category_options().await?,
-            books => book_options().await?,
+            books => book_options(user.can_view_restricted()).await?,
             series => series_options().await?,
-            audios => audio_options().await?,
-            base_videos => video_options().await?,
+            audios => audio_options(user.can_view_restricted()).await?,
+            base_videos => video_options(user.can_view_restricted()).await?,
         },
     ))
 }
@@ -196,8 +203,11 @@ pub async fn show(user: Authenticated<User>, mut video: Video) -> laravel::Resul
 pub async fn edit(user: Authenticated<User>, mut video: Video) -> laravel::Result<Page> {
     user.authorize(UserPolicy::curate_metadata, ()).await?;
     ensure_visible(&video)?;
+    if video.is_restricted && !user.can_view_restricted() {
+        laravel::abort!(403, "هذا التسجيل المرئي مقيّد الوصول.");
+    }
     video.load((Video::authors, Video::categories)).await?;
-    let base_videos: Vec<_> = video_options()
+    let base_videos: Vec<_> = video_options(user.can_view_restricted())
         .await?
         .into_iter()
         .filter(|option| option.id != video.id)
@@ -211,9 +221,9 @@ pub async fn edit(user: Authenticated<User>, mut video: Video) -> laravel::Resul
             transcription_statuses => status_options(TranscriptionStatus::ALL, TranscriptionStatus::label),
             authors => author_options().await?,
             categories => category_options().await?,
-            books => book_options().await?,
+            books => book_options(user.can_view_restricted()).await?,
             series => series_options().await?,
-            audios => audio_options().await?,
+            audios => audio_options(user.can_view_restricted()).await?,
             base_videos,
         },
     ))
@@ -298,9 +308,16 @@ pub struct UpdateVideo {
     pub category_ids: Sometimes<Vec<Uuid>>,
 }
 
-pub async fn update(mut video: Video, valid: ValidRequest<UpdateVideo>) -> laravel::Result<Redirect> {
+pub async fn update(
+    Authenticated(user): Authenticated<User>,
+    mut video: Video,
+    valid: ValidRequest<UpdateVideo>,
+) -> laravel::Result<Redirect> {
     let (input, request) = valid.into_parts();
     ensure_visible(&video)?;
+    if video.is_restricted && !user.can_view_restricted() {
+        laravel::abort!(403, "هذا التسجيل المرئي مقيّد الوصول.");
+    }
 
     if let Some(Some(base_video_id)) = input.base_video_id.present()
         && *base_video_id == video.id
@@ -330,6 +347,17 @@ pub async fn destroy(user: Authenticated<User>, mut video: Video, request: Reque
     .await?;
 
     Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تم حذف الفيديو بنجاح"))
+}
+
+pub async fn restore(user: Authenticated<User>, mut video: Video, request: Request) -> laravel::Result<Redirect> {
+    user.authorize(UserPolicy::soft_delete_records, ()).await?;
+
+    update!(video {
+        deleted_at: None::<Timestamp>
+    })
+    .await?;
+
+    Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تمت استعادة الفيديو بنجاح"))
 }
 
 fn ensure_visible(video: &Video) -> laravel::Result<()> {

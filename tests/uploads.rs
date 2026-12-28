@@ -26,12 +26,13 @@ async fn uploads_require_authentication(app: Application) -> laravel::Result<()>
 }
 
 #[laravel::test]
-async fn uploads_require_metadata_curation_permission(app: Application) -> laravel::Result<()> {
+async fn uploads_require_media_upload_permission(app: Application) -> laravel::Result<()> {
     storage::fake("public")?;
     let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
     let transcriber = User::factory().with_role(UserRole::Transcriber).create().await?;
+    let cataloger = User::factory().with_role(UserRole::Cataloger).create().await?;
 
-    for user in [&researcher, &transcriber] {
+    for user in [&researcher, &transcriber, &cataloger] {
         app.post("/uploads/covers")
             .acting_as(user)
             .attach("file", Attachment::fake_image("cover.png", 8, 8))
@@ -39,9 +40,9 @@ async fn uploads_require_metadata_curation_permission(app: Application) -> larav
             .assert_status(403);
     }
 
-    let cataloger = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let editor = User::factory().with_role(UserRole::Editor).create().await?;
     app.post("/uploads/covers")
-        .acting_as(&cataloger)
+        .acting_as(&editor)
         .attach("file", Attachment::fake_image("cover.png", 8, 8))
         .await
         .assert_ok();
@@ -115,7 +116,7 @@ async fn curators_can_upload_every_entity_asset_kind(app: Application) -> larave
 
 #[laravel::test]
 async fn uploads_reject_missing_and_invalid_files(app: Application) -> laravel::Result<()> {
-    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
     storage::fake("public")?;
 
     app.post("/uploads/covers")
@@ -159,12 +160,22 @@ async fn uploads_reject_missing_and_invalid_files(app: Application) -> laravel::
         .assert_redirect()
         .assert_invalid(&["file"]);
 
+    app.post("/uploads/covers")
+        .acting_as(&user)
+        .attach(
+            "file",
+            Attachment::from_data(b"<html><script>alert(1)</script></html>".to_vec(), "cover.jpg"),
+        )
+        .await
+        .assert_redirect()
+        .assert_invalid(&["file"]);
+
     Ok(())
 }
 
 #[laravel::test]
 async fn entity_forms_persist_paths_returned_by_uploads(app: Application) -> laravel::Result<()> {
-    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
     storage::fake("public")?;
 
     let cover = app

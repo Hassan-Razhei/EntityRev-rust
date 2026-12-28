@@ -354,10 +354,34 @@ async fn a_restricted_manuscript_is_hidden_from_roles_without_clearance(app: App
     update!(item { is_restricted: true }).await?;
     let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
     let verified = User::factory().with_role(UserRole::VerifiedResearcher).create().await?;
+    let cataloger = User::factory().with_role(UserRole::Cataloger).create().await?;
     let uri = format!("/manuscripts/{}", item.id);
 
     app.get(&uri).acting_as(&researcher).await.assert_status(403);
     app.get(&uri).acting_as(&verified).await.assert_ok();
+
+    app.get("/manuscripts")
+        .acting_as(&researcher)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("manuscripts.total", 0);
+    app.get("/manuscripts")
+        .acting_as(&verified)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("manuscripts.total", 1);
+
+    app.get(format!("/manuscripts/{}/edit", item.id))
+        .acting_as(&cataloger)
+        .await
+        .assert_status(403);
+    app.patch(&uri)
+        .acting_as(&cataloger)
+        .form([("title", "Restricted change")])
+        .await
+        .assert_status(403);
 
     Ok(())
 }
@@ -501,6 +525,26 @@ async fn the_manuscript_viewer_enforces_restricted_access_and_visibility(app: Ap
         .acting_as(&researcher)
         .await
         .assert_status(404);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_chief_editor_can_restore_a_deleted_manuscript(app: Application) -> laravel::Result<()> {
+    let chief = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let item = Manuscript::factory().create().await?;
+
+    app.delete(format!("/manuscripts/{}", item.id))
+        .acting_as(&chief)
+        .await
+        .assert_redirect_to("/manuscripts");
+    assert!(Manuscript::find_or_fail(item.id).await?.deleted_at.is_some());
+
+    app.post(format!("/manuscripts/{}/restore", item.id))
+        .acting_as(&chief)
+        .await
+        .assert_redirect_to("/manuscripts");
+    assert!(Manuscript::find_or_fail(item.id).await?.deleted_at.is_none());
 
     Ok(())
 }

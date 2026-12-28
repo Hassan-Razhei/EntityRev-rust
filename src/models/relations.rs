@@ -3,7 +3,7 @@ use laravel::model::{MorphKey, MorphType, join_row, morph};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Audio, Book, ContentNode, Manuscript, Video};
+use crate::models::{Audio, Book, ContentNode, Manuscript, StudioEntityType, Video};
 
 /// The entity types the `authorables` join table can point at.
 #[morph]
@@ -159,38 +159,50 @@ pub enum InteractionEntity {
 }
 
 impl InteractionEntity {
-    /// Whether a visible row of `entity_type` exists with `id`.
-    pub async fn exists(entity_type: MorphType<Self>, id: laravel::str::Uuid) -> laravel::Result<bool> {
+    /// Whether a visible row of `entity_type` exists with `id` and is readable by the caller.
+    pub async fn exists(
+        entity_type: MorphType<Self>,
+        id: laravel::str::Uuid,
+        can_view_restricted: bool,
+    ) -> laravel::Result<bool> {
         match entity_type.name() {
-            "book" => {
-                Book::query()
-                    .filter(Book::is_visible() & Book::id.eq(id))
-                    .exists()
-                    .await
-            }
-            "manuscript" => {
-                Manuscript::query()
-                    .filter(Manuscript::is_visible() & Manuscript::id.eq(id))
-                    .exists()
-                    .await
-            }
-            "audio" => {
-                Audio::query()
-                    .filter(Audio::is_visible() & Audio::id.eq(id))
-                    .exists()
-                    .await
-            }
-            "video" => {
-                Video::query()
-                    .filter(Video::is_visible() & Video::id.eq(id))
-                    .exists()
-                    .await
-            }
+            "book" => visible_entity(StudioEntityType::Book, id, can_view_restricted).await,
+            "manuscript" => visible_entity(StudioEntityType::Manuscript, id, can_view_restricted).await,
+            "audio" => visible_entity(StudioEntityType::Audio, id, can_view_restricted).await,
+            "video" => visible_entity(StudioEntityType::Video, id, can_view_restricted).await,
             "content_node" => {
-                ContentNode::query()
+                let Some(node) = ContentNode::query()
                     .filter(ContentNode::is_visible() & ContentNode::id.eq(id))
-                    .exists()
-                    .await
+                    .first()
+                    .await?
+                else {
+                    return Ok(false);
+                };
+
+                let restricted = match node.entity_type {
+                    StudioEntityType::Book => Book::query()
+                        .filter(Book::id.eq(node.entity_id))
+                        .first()
+                        .await?
+                        .map(|value| value.is_restricted),
+                    StudioEntityType::Manuscript => Manuscript::query()
+                        .filter(Manuscript::id.eq(node.entity_id))
+                        .first()
+                        .await?
+                        .map(|value| value.is_restricted),
+                    StudioEntityType::Audio => Audio::query()
+                        .filter(Audio::id.eq(node.entity_id))
+                        .first()
+                        .await?
+                        .map(|value| value.is_restricted),
+                    StudioEntityType::Video => Video::query()
+                        .filter(Video::id.eq(node.entity_id))
+                        .first()
+                        .await?
+                        .map(|value| value.is_restricted),
+                };
+
+                Ok(matches!(restricted, Some(true)) && !can_view_restricted || restricted.is_none())
             }
             _ => Ok(false),
         }
@@ -206,5 +218,95 @@ impl InteractionEntity {
             "content_node" => "عقدة محتوى",
             _ => "كيان",
         }
+    }
+
+    pub fn id(&self) -> laravel::str::Uuid {
+        match self {
+            Self::Book(value) => value.id,
+            Self::Manuscript(value) => value.id,
+            Self::Audio(value) => value.id,
+            Self::Video(value) => value.id,
+            Self::ContentNode(value) => value.id,
+        }
+    }
+
+    pub fn title(&self) -> &str {
+        match self {
+            Self::Book(value) => &value.title,
+            Self::Manuscript(value) => &value.title,
+            Self::Audio(value) => &value.title,
+            Self::Video(value) => &value.title,
+            Self::ContentNode(value) => &value.title,
+        }
+    }
+
+    pub fn type_value(&self) -> &'static str {
+        match self {
+            Self::Book(_) => "book",
+            Self::Manuscript(_) => "manuscript",
+            Self::Audio(_) => "audio",
+            Self::Video(_) => "video",
+            Self::ContentNode(_) => "content_node",
+        }
+    }
+
+    pub async fn is_restricted(&self) -> laravel::Result<bool> {
+        match self {
+            Self::Book(value) => Ok(value.is_restricted),
+            Self::Manuscript(value) => Ok(value.is_restricted),
+            Self::Audio(value) => Ok(value.is_restricted),
+            Self::Video(value) => Ok(value.is_restricted),
+            Self::ContentNode(node) => Ok(match node.entity_type {
+                StudioEntityType::Book => Book::query()
+                    .filter(Book::id.eq(node.entity_id))
+                    .first()
+                    .await?
+                    .is_some_and(|value| value.is_restricted),
+                StudioEntityType::Manuscript => Manuscript::query()
+                    .filter(Manuscript::id.eq(node.entity_id))
+                    .first()
+                    .await?
+                    .is_some_and(|value| value.is_restricted),
+                StudioEntityType::Audio => Audio::query()
+                    .filter(Audio::id.eq(node.entity_id))
+                    .first()
+                    .await?
+                    .is_some_and(|value| value.is_restricted),
+                StudioEntityType::Video => Video::query()
+                    .filter(Video::id.eq(node.entity_id))
+                    .first()
+                    .await?
+                    .is_some_and(|value| value.is_restricted),
+            }),
+        }
+    }
+}
+
+async fn visible_entity(
+    entity_type: StudioEntityType,
+    id: laravel::str::Uuid,
+    can_view_restricted: bool,
+) -> laravel::Result<bool> {
+    match entity_type {
+        StudioEntityType::Book => Ok(Book::query()
+            .filter(Book::is_visible() & Book::id.eq(id))
+            .first()
+            .await?
+            .is_some_and(|book| can_view_restricted || !book.is_restricted)),
+        StudioEntityType::Manuscript => Ok(Manuscript::query()
+            .filter(Manuscript::is_visible() & Manuscript::id.eq(id))
+            .first()
+            .await?
+            .is_some_and(|manuscript| can_view_restricted || !manuscript.is_restricted)),
+        StudioEntityType::Audio => Ok(Audio::query()
+            .filter(Audio::is_visible() & Audio::id.eq(id))
+            .first()
+            .await?
+            .is_some_and(|audio| can_view_restricted || !audio.is_restricted)),
+        StudioEntityType::Video => Ok(Video::query()
+            .filter(Video::is_visible() & Video::id.eq(id))
+            .first()
+            .await?
+            .is_some_and(|video| can_view_restricted || !video.is_restricted)),
     }
 }

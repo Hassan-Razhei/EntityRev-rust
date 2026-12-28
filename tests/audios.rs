@@ -430,10 +430,54 @@ async fn a_restricted_audio_is_hidden_from_roles_without_clearance(app: Applicat
     update!(item { is_restricted: true }).await?;
     let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
     let verified = User::factory().with_role(UserRole::VerifiedResearcher).create().await?;
+    let cataloger = User::factory().with_role(UserRole::Cataloger).create().await?;
     let uri = format!("/audios/{}", item.id);
 
     app.get(&uri).acting_as(&researcher).await.assert_status(403);
     app.get(&uri).acting_as(&verified).await.assert_ok();
+
+    app.get("/audios")
+        .acting_as(&researcher)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("audios.total", 0);
+    app.get("/audios")
+        .acting_as(&verified)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("audios.total", 1);
+
+    app.get(format!("/audios/{}/edit", item.id))
+        .acting_as(&cataloger)
+        .await
+        .assert_status(403);
+    app.patch(&uri)
+        .acting_as(&cataloger)
+        .form([("title", "Restricted change")])
+        .await
+        .assert_status(403);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_chief_editor_can_restore_a_deleted_audio(app: Application) -> laravel::Result<()> {
+    let chief = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let item = Audio::factory().create().await?;
+
+    app.delete(format!("/audios/{}", item.id))
+        .acting_as(&chief)
+        .await
+        .assert_redirect_to("/audios");
+    assert!(Audio::find_or_fail(item.id).await?.deleted_at.is_some());
+
+    app.post(format!("/audios/{}/restore", item.id))
+        .acting_as(&chief)
+        .await
+        .assert_redirect_to("/audios");
+    assert!(Audio::find_or_fail(item.id).await?.deleted_at.is_none());
 
     Ok(())
 }

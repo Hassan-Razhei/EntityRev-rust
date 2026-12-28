@@ -1,10 +1,11 @@
+use laravel::auth::Authenticated;
 use laravel::model::{joined, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::validation::{Valid, invalid};
 use serde::Serialize;
 
-use crate::models::{Audio, Book, Collectable, Collection, Manuscript, UserPolicy, Video};
+use crate::models::{Audio, Book, Collectable, Collection, Manuscript, User, UserPolicy, Video};
 
 #[laravel::input]
 #[validate(authorize(UserPolicy::curate_metadata))]
@@ -24,6 +25,7 @@ pub struct AttachResponse {
 }
 
 pub async fn store(
+    Authenticated(user): Authenticated<User>,
     mut collection: Collection,
     Valid(input): Valid<AttachEntity>,
 ) -> laravel::Result<Json<AttachResponse>> {
@@ -41,6 +43,9 @@ pub async fn store(
             else {
                 invalid!(entity_id => "الكيان المحدد غير موجود.");
             };
+            if book.is_restricted && !user.can_view_restricted() {
+                invalid!(entity_id => "الكيان المحدد غير موجود.");
+            }
             if collection.books().find(book.id).await?.is_some() {
                 false
             } else {
@@ -65,6 +70,9 @@ pub async fn store(
             else {
                 invalid!(entity_id => "الكيان المحدد غير موجود.");
             };
+            if manuscript.is_restricted && !user.can_view_restricted() {
+                invalid!(entity_id => "الكيان المحدد غير موجود.");
+            }
             if collection.manuscripts().find(manuscript.id).await?.is_some() {
                 false
             } else {
@@ -89,6 +97,9 @@ pub async fn store(
             else {
                 invalid!(entity_id => "الكيان المحدد غير موجود.");
             };
+            if audio.is_restricted && !user.can_view_restricted() {
+                invalid!(entity_id => "الكيان المحدد غير موجود.");
+            }
             if collection.audios().find(audio.id).await?.is_some() {
                 false
             } else {
@@ -113,6 +124,9 @@ pub async fn store(
             else {
                 invalid!(entity_id => "الكيان المحدد غير موجود.");
             };
+            if video.is_restricted && !user.can_view_restricted() {
+                invalid!(entity_id => "الكيان المحدد غير موجود.");
+            }
             if collection.videos().find(video.id).await?.is_some() {
                 false
             } else {

@@ -35,6 +35,10 @@ pub async fn run_command(
         );
     };
 
+    if matches!(command, SystemCommand::DbSeed) && !matches!(laravel::config().app.env.as_str(), "local" | "testing") {
+        laravel::abort!(403, "أمر بذر قاعدة البيانات متاح في بيئة التطوير/الاختبار فقط.");
+    }
+
     match command.run().await {
         Ok(output) => Ok(Json(output)),
         Err(error) => {

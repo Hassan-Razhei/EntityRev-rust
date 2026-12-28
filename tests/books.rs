@@ -348,10 +348,34 @@ async fn a_restricted_book_is_hidden_from_roles_without_clearance(app: Applicati
     update!(item { is_restricted: true }).await?;
     let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
     let verified = User::factory().with_role(UserRole::VerifiedResearcher).create().await?;
+    let cataloger = User::factory().with_role(UserRole::Cataloger).create().await?;
     let uri = format!("/books/{}", item.id);
 
     app.get(&uri).acting_as(&researcher).await.assert_status(403);
     app.get(&uri).acting_as(&verified).await.assert_ok();
+
+    app.get("/books")
+        .acting_as(&researcher)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("books.total", 0);
+    app.get("/books")
+        .acting_as(&verified)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("books.total", 1);
+
+    app.get(format!("/books/{}/edit", item.id))
+        .acting_as(&cataloger)
+        .await
+        .assert_status(403);
+    app.patch(&uri)
+        .acting_as(&cataloger)
+        .form([("title", "Restricted change")])
+        .await
+        .assert_status(403);
 
     Ok(())
 }
@@ -449,6 +473,41 @@ async fn book_update_uses_the_inertia_redirect_for_cockpit_fragment_targets(app:
 
     response.assert_status(409);
     assert_eq!(response.header("x-inertia-redirect"), Some(cockpit));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_chief_editor_can_restore_a_deleted_book_from_the_cockpit_and_others_cannot(
+    app: Application,
+) -> laravel::Result<()> {
+    let chief = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let item = Book::factory().create().await?;
+
+    app.delete(format!("/books/{}", item.id))
+        .acting_as(&chief)
+        .await
+        .assert_redirect_to("/books");
+    assert!(Book::find_or_fail(item.id).await?.deleted_at.is_some());
+
+    app.post(format!("/books/{}/restore", item.id))
+        .acting_as(&researcher)
+        .await
+        .assert_status(403);
+    assert!(Book::find_or_fail(item.id).await?.deleted_at.is_some());
+
+    let cockpit = "/superadmin/dashboard?sort=name#deletions";
+    app.post(format!("/books/{}/restore", item.id))
+        .acting_as(&chief)
+        .header("x-cockpit-return-to", cockpit)
+        .await
+        .assert_redirect_to(cockpit);
+    assert!(Book::find_or_fail(item.id).await?.deleted_at.is_none());
+    app.get(format!("/books/{}", item.id))
+        .acting_as(&chief)
+        .await
+        .assert_ok();
 
     Ok(())
 }

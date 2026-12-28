@@ -239,3 +239,22 @@ async fn a_logged_in_user_skips_the_register_page(app: Application) -> laravel::
 
     Ok(())
 }
+
+#[laravel::test]
+async fn repeated_login_attempts_are_rate_limited(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    for _ in 0..5 {
+        app.post("/login")
+            .form([("email", user.email.as_str()), ("password", "wrong-password")])
+            .await
+            .assert_redirect();
+    }
+
+    app.post("/login")
+        .form([("email", user.email.as_str()), ("password", "wrong-password")])
+        .await
+        .assert_status(429);
+
+    Ok(())
+}

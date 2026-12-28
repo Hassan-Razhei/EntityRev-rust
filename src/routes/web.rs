@@ -1,5 +1,5 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
-use laravel::http::middleware::LimitUploads;
+use laravel::http::middleware::{LimitUploads, Throttle};
 use laravel::prelude::*;
 use laravel::routing::resource;
 
@@ -24,9 +24,13 @@ pub fn routes(route: &mut Router) {
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth::login::show);
-        route.post("/login", auth::login::store);
+        route
+            .post("/login", auth::login::store)
+            .middleware(Throttle::per_minute(5).bucket("login"));
         route.get("/register", auth::register::show);
-        route.post("/register", auth::register::store);
+        route
+            .post("/register", auth::register::store)
+            .middleware(Throttle::per_minute(10).bucket("register"));
     });
 
     route.post("/logout", auth::login::destroy).middleware(Authenticate);
@@ -35,9 +39,15 @@ pub fn routes(route: &mut Router) {
         route.get("/dashboard", dashboard::show);
         route.get("/search", search::show);
 
-        route.post("/uploads/covers", uploads::cover);
-        route.post("/uploads/logos", uploads::logo);
-        route.post("/uploads/thumbnails", uploads::thumbnail);
+        route
+            .post("/uploads/covers", uploads::cover)
+            .middleware(LimitUploads::megabytes(3));
+        route
+            .post("/uploads/logos", uploads::logo)
+            .middleware(LimitUploads::megabytes(3));
+        route
+            .post("/uploads/thumbnails", uploads::thumbnail)
+            .middleware(LimitUploads::megabytes(3));
         route
             .post("/uploads/books", uploads::book)
             .middleware(LimitUploads::megabytes(55));
@@ -61,10 +71,14 @@ pub fn routes(route: &mut Router) {
         route.post("/authors/{author}/restore", author_restorations::store);
         route.delete("/authors/{author}/force-delete", author_force_deletions::destroy);
         resource!(authors);
+        route.post("/books/{book}/restore", books::restore);
         resource!(books);
         route.get("/manuscripts/{manuscript}/viewer/{child_id?}", manuscript_viewers::show);
+        route.post("/manuscripts/{manuscript}/restore", manuscripts::restore);
         resource!(manuscripts);
+        route.post("/audios/{audio}/restore", audios::restore);
         resource!(audios);
+        route.post("/videos/{video}/restore", videos::restore);
         resource!(videos);
         route.post("/publishers/bulk-destroy", publisher_bulk_deletions::store);
         resource!(publishers);
@@ -97,7 +111,9 @@ pub fn routes(route: &mut Router) {
             .middleware(ensure_user_has_role("transcriber,editor,chief_editor,super_admin"))
             .group(|route| {
                 route.get("/studio/resume", studio::resume);
-                route.post("/studio/uploads", studio::uploads::store);
+                route
+                    .post("/studio/uploads", studio::uploads::store)
+                    .middleware(LimitUploads::megabytes(12));
 
                 route.get("/studio/{type}/{slug}/{child_id?}", studio::editor::show);
                 route.post("/studio/{type}/{slug}/save", studio::editor::save_full);

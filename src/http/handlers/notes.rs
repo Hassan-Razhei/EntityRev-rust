@@ -1,4 +1,5 @@
 use laravel::auth::Authenticated;
+use laravel::db::Condition;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{MorphType, create, update};
 use laravel::prelude::*;
@@ -7,7 +8,10 @@ use laravel::validation::{Sometimes, Valid, invalid};
 use serde::Serialize;
 
 use crate::http::handlers::options::{entity_options, status_options};
-use crate::models::{ContentNode, InteractionEntity, Note, NoteHighlightColor, NotePolicy, User, UserPolicy};
+use crate::models::{
+    Audio, Book, ContentNode, InteractionEntity, Manuscript, Note, NoteHighlightColor, NotePolicy, User, UserPolicy,
+    Video,
+};
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -29,6 +33,11 @@ pub async fn index(
     if !user.is_super_admin() {
         query = query.filter(Note::is_private.eq(false) | Note::user_id.eq(user.id));
     }
+    if !user.can_view_restricted()
+        && let Some(hidden) = restricted_interaction_condition().await?
+    {
+        query = query.filter(!hidden);
+    }
 
     if !filters.q.is_empty() {
         query = query.filter(Note::content.contains(&filters.q) | Note::highlight_text.contains(&filters.q));
@@ -43,8 +52,14 @@ pub async fn index(
         .order_by(Note::id.desc())
         .paginate(10)
         .await?;
+    let mut payload = serde_json::to_value(&notes)?;
+    if let Some(rows) = payload.get_mut("data").and_then(serde_json::Value::as_array_mut) {
+        for (row, note) in rows.iter_mut().zip(notes.items()) {
+            redact_note_relations(row, note);
+        }
+    }
 
-    Ok(inertia::render("Notes/Index", props! { notes, filters }))
+    Ok(inertia::render("Notes/Index", props! { notes => payload, filters }))
 }
 
 pub async fn create(user: Authenticated<User>) -> laravel::Result<Page> {
@@ -54,7 +69,7 @@ pub async fn create(user: Authenticated<User>) -> laravel::Result<Page> {
         "Notes/Create",
         props! {
             colors => status_options(NoteHighlightColor::ALL, NoteHighlightColor::label),
-            entities => entity_options().await?,
+            entities => entity_options(user.can_view_restricted()).await?,
         },
     ))
 }
@@ -87,8 +102,21 @@ pub async fn store(
         invalid!(entity_type => "نوع الكيان غير معروف.");
     };
 
-    if !InteractionEntity::exists(entity_type, input.entity_id).await? {
+    if !InteractionEntity::exists(entity_type, input.entity_id, user.can_view_restricted()).await? {
         invalid!(entity_id => "الكيان المحدد غير موجود.");
+    }
+
+    if let Some(node_id) = input.node_id {
+        let Some(node) = ContentNode::query()
+            .filter(ContentNode::is_visible() & ContentNode::id.eq(node_id))
+            .first()
+            .await?
+        else {
+            invalid!(node_id => "عقدة المحتوى المحددة غير موجودة.");
+        };
+        if node.entity_type.value() != entity_type.name() || node.entity_id != input.entity_id {
+            invalid!(node_id => "عقدة المحتوى لا تنتمي إلى الكيان المحدد.");
+        }
     }
 
     let note = create!(Note {
@@ -111,7 +139,17 @@ pub async fn show(Authenticated(user): Authenticated<User>, mut note: Note) -> l
     ))
     .await?;
 
-    Ok(inertia::render("Notes/Show", props! { note }))
+    if let Some(entity) = note.entity.try_loaded()
+        && entity.is_restricted().await?
+        && !user.can_view_restricted()
+    {
+        laravel::abort!(404, "الملاحظة غير موجودة.");
+    }
+
+    let mut payload = serde_json::to_value(&note)?;
+    redact_note_relations(&mut payload, &note);
+
+    Ok(inertia::render("Notes/Show", props! { note => payload }))
 }
 
 pub async fn edit(Authenticated(user): Authenticated<User>, note: Note) -> laravel::Result<Page> {
@@ -176,4 +214,73 @@ fn ensure_readable(user: &User, note: &Note) -> laravel::Result<()> {
 
 fn private_by_default() -> bool {
     true
+}
+
+async fn restricted_interaction_condition() -> laravel::Result<Option<Condition>> {
+    let mut hidden: Option<Condition> = None;
+    let groups: [(&'static str, Vec<Uuid>); 4] = [
+        (
+            "book",
+            Book::query()
+                .filter(Book::is_restricted.eq(true))
+                .pluck(Book::id)
+                .await?,
+        ),
+        (
+            "manuscript",
+            Manuscript::query()
+                .filter(Manuscript::is_restricted.eq(true))
+                .pluck(Manuscript::id)
+                .await?,
+        ),
+        (
+            "audio",
+            Audio::query()
+                .filter(Audio::is_restricted.eq(true))
+                .pluck(Audio::id)
+                .await?,
+        ),
+        (
+            "video",
+            Video::query()
+                .filter(Video::is_restricted.eq(true))
+                .pluck(Video::id)
+                .await?,
+        ),
+    ];
+
+    for (entity_type, ids) in groups {
+        let Some(entity_type) = MorphType::<InteractionEntity>::parse(entity_type) else {
+            continue;
+        };
+        if ids.is_empty() {
+            continue;
+        }
+        let condition = Note::entity_type.eq(entity_type) & Note::entity_id.is_in(ids);
+        hidden = Some(match hidden {
+            Some(existing) => existing | condition,
+            None => condition,
+        });
+    }
+
+    Ok(hidden)
+}
+
+fn redact_note_relations(value: &mut serde_json::Value, note: &Note) {
+    let entity = note.entity.try_loaded().map(|entity| {
+        serde_json::json!({
+            "id": entity.id().to_string(),
+            "title": entity.title(),
+            "entity_type": entity.type_value(),
+        })
+    });
+    let node = note
+        .node
+        .try_loaded()
+        .and_then(Option::as_ref)
+        .map(|node| serde_json::json!({"id": node.id.to_string(), "title": node.title}));
+    if let Some(object) = value.as_object_mut() {
+        object.insert("entity".to_owned(), entity.unwrap_or(serde_json::Value::Null));
+        object.insert("node".to_owned(), node.unwrap_or(serde_json::Value::Null));
+    }
 }

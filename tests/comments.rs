@@ -379,3 +379,136 @@ async fn the_super_admin_can_moderate_any_comment(app: Application) -> laravel::
 
     Ok(())
 }
+
+#[laravel::test]
+async fn comments_on_restricted_entities_are_hidden_and_redacted_without_clearance(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut book = Book::factory().titled("Restricted target").create().await?;
+    update!(book { is_restricted: true }).await?;
+    let verified = User::factory().with_role(UserRole::VerifiedResearcher).create().await?;
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let comment = Comment::factory()
+        .written_by(&verified)
+        .on_book(&book)
+        .with_content("Restricted comment")
+        .create()
+        .await?;
+
+    app.get("/comments")
+        .acting_as(&researcher)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("comments.total", 0);
+    app.get("/comments")
+        .acting_as(&verified)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("comments.total", 1)
+        .equals("comments.data.0.entity.title", "Restricted target")
+        .missing("comments.data.0.entity.slug");
+
+    app.get(format!("/comments/{}", comment.id))
+        .acting_as(&researcher)
+        .await
+        .assert_status(404);
+    app.get(format!("/comments/{}", comment.id))
+        .acting_as(&verified)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("comment.entity.title", "Restricted target")
+        .missing("comment.entity.slug");
+
+    app.get("/comments/create")
+        .acting_as(&researcher)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .missing("entities.0")
+        .missing("comments.0");
+    app.get("/comments/create")
+        .acting_as(&verified)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entities.0.id", book.id.to_string())
+        .equals("comments.0.id", comment.id.to_string());
+
+    app.post("/comments")
+        .acting_as(&researcher)
+        .form([
+            ("content", "Blocked"),
+            ("entity_type", "book"),
+            ("entity_id", book.id.to_string().as_str()),
+        ])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["entity_id"]);
+    assert!(Comment::first_where(Comment::content.eq("Blocked")).await?.is_none());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn internal_and_unapproved_comments_are_hidden_from_other_users(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().with_role(UserRole::Researcher).create().await?;
+    let other = User::factory().with_role(UserRole::Researcher).create().await?;
+    let admin = User::factory().super_admin().create().await?;
+    let book = Book::factory().create().await?;
+    let mut internal = Comment::factory()
+        .written_by(&owner)
+        .on_book(&book)
+        .with_content("Internal note")
+        .create()
+        .await?;
+    update!(internal { is_internal: true }).await?;
+    let mut rejected = Comment::factory()
+        .written_by(&owner)
+        .on_book(&book)
+        .with_content("Rejected note")
+        .with_status(CommentStatus::Rejected)
+        .create()
+        .await?;
+    update!(rejected {
+        status: CommentStatus::Rejected
+    })
+    .await?;
+
+    app.get("/comments")
+        .acting_as(&other)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("comments.total", 0);
+    app.get("/comments")
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("comments.total", 1)
+        .equals("comments.data.0.id", rejected.id.to_string());
+    app.get("/comments")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("comments.total", 2);
+
+    app.get(format!("/comments/{}", internal.id))
+        .acting_as(&owner)
+        .await
+        .assert_status(404);
+    app.get(format!("/comments/{}", internal.id))
+        .acting_as(&admin)
+        .await
+        .assert_ok();
+    app.get(format!("/comments/{}", rejected.id))
+        .acting_as(&other)
+        .await
+        .assert_status(404);
+
+    Ok(())
+}

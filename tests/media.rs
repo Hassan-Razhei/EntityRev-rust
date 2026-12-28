@@ -2,6 +2,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use app::config::media::Media;
+use app::models::{Audio, ContentNode, Manuscript, StudioEntityType, User, UserRole};
+use laravel::model::update;
 use laravel::testing::prelude::*;
 
 fn media_app() -> Application {
@@ -40,7 +42,8 @@ async fn audio_is_streamed_with_range_support(app: Application) {
     response
         .assert_ok()
         .assert_header("accept-ranges", "bytes")
-        .assert_header("content-type", "audio/mpeg");
+        .assert_header("content-type", "audio/mpeg")
+        .assert_header("cache-control", "private, max-age=3600");
     assert_eq!(response.text(), "0123456789");
 
     let partial = app
@@ -114,7 +117,7 @@ async fn video_is_streamed_with_range_support(app: Application) {
         .assert_ok()
         .assert_header("accept-ranges", "bytes")
         .assert_header("content-type", "video/mp4")
-        .assert_header("cache-control", "public, max-age=31536000");
+        .assert_header("cache-control", "private, max-age=3600");
     assert_eq!(response.text(), "0123456789");
 
     let partial = app
@@ -168,6 +171,20 @@ async fn percent_encoded_media_paths_are_streamed(app: Application) {
 }
 
 #[laravel::test(app = media_app)]
+async fn active_content_types_are_never_streamed_from_the_media_root(app: Application) {
+    let root = media_root(&app);
+    fixture(&root, "images/evil.html", b"<script>alert(1)</script>");
+    fixture(&root, "images/evil.svg", b"<svg onload=alert(1)></svg>");
+    fixture(&root, "audio/evil.html", b"<script>alert(1)</script>");
+    fixture(&root, "videos/evil.html", b"<script>alert(1)</script>");
+
+    app.get("/stream/image/images/evil.html").await.assert_not_found();
+    app.get("/stream/image/images/evil.svg").await.assert_not_found();
+    app.get("/stream/audio/audio/evil.html").await.assert_not_found();
+    app.get("/stream/video/videos/evil.html").await.assert_not_found();
+}
+
+#[laravel::test(app = media_app)]
 async fn media_without_an_extension_uses_the_route_content_type(app: Application) {
     fixture(&media_root(&app), "audio/raw_audio", b"raw-audio");
     fixture(&media_root(&app), "videos/raw_video", b"raw-video");
@@ -185,4 +202,55 @@ async fn media_without_an_extension_uses_the_route_content_type(app: Application
         .await
         .assert_ok()
         .assert_header("content-type", "image/jpeg");
+}
+
+#[laravel::test(app = media_app)]
+async fn restricted_entity_media_requires_clearance(app: Application) -> laravel::Result<()> {
+    let root = media_root(&app);
+    fixture(&root, "audio/secret.mp3", b"secret-audio");
+    fixture(&root, "manuscripts/restricted/page-1.jpg", b"secret-page");
+
+    let mut audio = Audio::factory().create().await?;
+    update!(audio {
+        is_restricted: true,
+        file_path: Some("audio/secret.mp3".to_owned()),
+    })
+    .await?;
+    let mut manuscript = Manuscript::factory().create().await?;
+    update!(manuscript { is_restricted: true }).await?;
+    let mut page = ContentNode::factory()
+        .for_entity(StudioEntityType::Manuscript, manuscript.id)
+        .create()
+        .await?;
+    update!(page {
+        metadata: serde_json::json!({ "image_url": "manuscripts/restricted/page-1.jpg" }),
+    })
+    .await?;
+
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    let verified = User::factory().with_role(UserRole::VerifiedResearcher).create().await?;
+
+    app.get("/stream/audio/audio/secret.mp3").await.assert_not_found();
+    app.get("/stream/audio/audio/secret.mp3")
+        .acting_as(&researcher)
+        .await
+        .assert_not_found();
+    app.get("/stream/audio/audio/secret.mp3")
+        .acting_as(&verified)
+        .await
+        .assert_ok();
+
+    app.get("/stream/image/manuscripts/restricted/page-1.jpg")
+        .await
+        .assert_not_found();
+    app.get("/stream/image/manuscripts/restricted/page-1.jpg")
+        .acting_as(&researcher)
+        .await
+        .assert_not_found();
+    app.get("/stream/image/manuscripts/restricted/page-1.jpg")
+        .acting_as(&verified)
+        .await
+        .assert_ok();
+
+    Ok(())
 }

@@ -3,6 +3,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
+use laravel::time::Timestamp;
 use laravel::validation::{Sometimes, ValidRequest};
 use serde::Serialize;
 
@@ -21,8 +22,14 @@ pub struct ManuscriptFilters {
     pub status: Option<ManuscriptStatus>,
 }
 
-pub async fn index(Query(filters): Query<ManuscriptFilters>) -> laravel::Result<Page> {
+pub async fn index(
+    Authenticated(user): Authenticated<User>,
+    Query(filters): Query<ManuscriptFilters>,
+) -> laravel::Result<Page> {
     let mut query = Manuscript::query().filter(Manuscript::is_visible());
+    if !user.can_view_restricted() {
+        query = query.filter(Manuscript::is_restricted.eq(false));
+    }
 
     if !filters.q.is_empty() {
         query = query.filter(
@@ -66,7 +73,7 @@ pub async fn create(user: Authenticated<User>) -> laravel::Result<Page> {
             completeness_statuses => status_options(CompletenessStatus::ALL, CompletenessStatus::label),
             authors => author_options().await?,
             categories => category_options().await?,
-            books => book_options().await?,
+            books => book_options(user.can_view_restricted()).await?,
         },
     ))
 }
@@ -187,6 +194,9 @@ pub async fn show(user: Authenticated<User>, mut manuscript: Manuscript) -> lara
 pub async fn edit(user: Authenticated<User>, mut manuscript: Manuscript) -> laravel::Result<Page> {
     user.authorize(UserPolicy::curate_metadata, ()).await?;
     ensure_visible(&manuscript)?;
+    if manuscript.is_restricted && !user.can_view_restricted() {
+        laravel::abort!(403, "هذا المخطوطة مقيّد الوصول.");
+    }
     manuscript
         .load((
             Manuscript::authors,
@@ -202,7 +212,7 @@ pub async fn edit(user: Authenticated<User>, mut manuscript: Manuscript) -> lara
             completeness_statuses => status_options(CompletenessStatus::ALL, CompletenessStatus::label),
             authors => author_options().await?,
             categories => category_options().await?,
-            books => book_options().await?,
+            books => book_options(user.can_view_restricted()).await?,
         },
     ))
 }
@@ -275,9 +285,16 @@ pub struct UpdateManuscript {
     pub category_ids: Sometimes<Vec<Uuid>>,
 }
 
-pub async fn update(mut manuscript: Manuscript, valid: ValidRequest<UpdateManuscript>) -> laravel::Result<Redirect> {
+pub async fn update(
+    Authenticated(user): Authenticated<User>,
+    mut manuscript: Manuscript,
+    valid: ValidRequest<UpdateManuscript>,
+) -> laravel::Result<Redirect> {
     let (input, request) = valid.into_parts();
     ensure_visible(&manuscript)?;
+    if manuscript.is_restricted && !user.can_view_restricted() {
+        laravel::abort!(403, "هذا المخطوطة مقيّد الوصول.");
+    }
 
     update!(manuscript { ..&input }).await?;
 
@@ -305,6 +322,21 @@ pub async fn destroy(
     .await?;
 
     Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تم حذف المخطوطة بنجاح"))
+}
+
+pub async fn restore(
+    user: Authenticated<User>,
+    mut manuscript: Manuscript,
+    request: Request,
+) -> laravel::Result<Redirect> {
+    user.authorize(UserPolicy::soft_delete_records, ()).await?;
+
+    update!(manuscript {
+        deleted_at: None::<Timestamp>
+    })
+    .await?;
+
+    Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تمت استعادة المخطوطة بنجاح"))
 }
 
 pub(crate) fn ensure_visible(manuscript: &Manuscript) -> laravel::Result<()> {

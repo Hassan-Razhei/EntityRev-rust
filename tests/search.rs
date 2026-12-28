@@ -55,3 +55,40 @@ async fn an_empty_term_returns_no_results(app: Application) -> laravel::Result<(
 
     Ok(())
 }
+
+#[laravel::test]
+async fn restricted_entities_are_hidden_from_search_without_clearance(app: Application) -> laravel::Result<()> {
+    let mut book = Book::factory().titled("Rust Secret Book").create().await?;
+    let mut manuscript = Manuscript::factory().titled("Rust Secret Manuscript").create().await?;
+    let mut audio = Audio::factory().titled("Rust Secret Audio").create().await?;
+    let mut video = Video::factory().titled("Rust Secret Video").create().await?;
+    update!(book { is_restricted: true }).await?;
+    update!(manuscript { is_restricted: true }).await?;
+    update!(audio { is_restricted: true }).await?;
+    update!(video { is_restricted: true }).await?;
+
+    let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
+    app.get("/search?q=Rust+Secret")
+        .acting_as(&researcher)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Search/Index")
+        .missing("results.books.0")
+        .missing("results.manuscripts.0")
+        .missing("results.audios.0")
+        .missing("results.videos.0");
+
+    let verified = User::factory().with_role(UserRole::VerifiedResearcher).create().await?;
+    app.get("/search?q=Rust+Secret")
+        .acting_as(&verified)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("results.books.0.title", "Rust Secret Book")
+        .equals("results.manuscripts.0.title", "Rust Secret Manuscript")
+        .equals("results.audios.0.title", "Rust Secret Audio")
+        .equals("results.videos.0.title", "Rust Secret Video");
+
+    Ok(())
+}

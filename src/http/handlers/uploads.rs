@@ -17,28 +17,28 @@ pub struct StoredUpload {
 }
 
 #[laravel::input]
-#[validate(authorize(UserPolicy::curate_metadata))]
+#[validate(authorize(UserPolicy::upload_media))]
 pub struct ImageUpload {
     #[validate(required, file, image, max_kilobytes(2048))]
     pub file: UploadedFile,
 }
 
 #[laravel::input]
-#[validate(authorize(UserPolicy::curate_metadata))]
+#[validate(authorize(UserPolicy::upload_media))]
 pub struct PdfUpload {
     #[validate(required, file, mimes("pdf"), max_kilobytes(51200))]
     pub file: UploadedFile,
 }
 
 #[laravel::input]
-#[validate(authorize(UserPolicy::curate_metadata))]
+#[validate(authorize(UserPolicy::upload_media))]
 pub struct AudioUpload {
     #[validate(required, file, mimes("mp3", "wav"), max_kilobytes(51200))]
     pub file: UploadedFile,
 }
 
 #[laravel::input]
-#[validate(authorize(UserPolicy::curate_metadata))]
+#[validate(authorize(UserPolicy::upload_media))]
 pub struct VideoUpload {
     #[validate(required, file, mimes("mp4", "mov", "avi"), max_kilobytes(102400))]
     pub file: UploadedFile,

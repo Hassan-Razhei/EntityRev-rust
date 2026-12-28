@@ -447,10 +447,54 @@ async fn a_restricted_video_is_hidden_from_roles_without_clearance(app: Applicat
     update!(item { is_restricted: true }).await?;
     let researcher = User::factory().with_role(UserRole::Researcher).create().await?;
     let verified = User::factory().with_role(UserRole::VerifiedResearcher).create().await?;
+    let cataloger = User::factory().with_role(UserRole::Cataloger).create().await?;
     let uri = format!("/videos/{}", item.id);
 
     app.get(&uri).acting_as(&researcher).await.assert_status(403);
     app.get(&uri).acting_as(&verified).await.assert_ok();
+
+    app.get("/videos")
+        .acting_as(&researcher)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("videos.total", 0);
+    app.get("/videos")
+        .acting_as(&verified)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("videos.total", 1);
+
+    app.get(format!("/videos/{}/edit", item.id))
+        .acting_as(&cataloger)
+        .await
+        .assert_status(403);
+    app.patch(&uri)
+        .acting_as(&cataloger)
+        .form([("title", "Restricted change")])
+        .await
+        .assert_status(403);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_chief_editor_can_restore_a_deleted_video(app: Application) -> laravel::Result<()> {
+    let chief = User::factory().with_role(UserRole::ChiefEditor).create().await?;
+    let item = Video::factory().create().await?;
+
+    app.delete(format!("/videos/{}", item.id))
+        .acting_as(&chief)
+        .await
+        .assert_redirect_to("/videos");
+    assert!(Video::find_or_fail(item.id).await?.deleted_at.is_some());
+
+    app.post(format!("/videos/{}/restore", item.id))
+        .acting_as(&chief)
+        .await
+        .assert_redirect_to("/videos");
+    assert!(Video::find_or_fail(item.id).await?.deleted_at.is_none());
 
     Ok(())
 }

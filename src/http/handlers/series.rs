@@ -75,15 +75,40 @@ pub async fn store(valid: ValidRequest<NewSeries>) -> laravel::Result<Redirect> 
     Ok(redirect_to_origin(&request, redirect!(show, &series)).with("status", "تم إنشاء السلسلة بنجاح"))
 }
 
-pub async fn show(mut series: Series) -> laravel::Result<Page> {
+pub async fn show(Authenticated(user): Authenticated<User>, mut series: Series) -> laravel::Result<Page> {
     ensure_visible(&series)?;
+    let can_view_restricted = user.can_view_restricted();
     series
         .load((
             Series::author,
-            Series::books.query(|books| books.filter(Book::is_visible())),
-            Series::manuscripts.query(|manuscripts| manuscripts.filter(Manuscript::is_visible())),
-            Series::audios.query(|audios| audios.filter(Audio::is_visible())),
-            Series::videos.query(|videos| videos.filter(Video::is_visible())),
+            Series::books.query(|books| {
+                let mut query = books.filter(Book::is_visible());
+                if !can_view_restricted {
+                    query = query.filter(Book::is_restricted.eq(false));
+                }
+                query
+            }),
+            Series::manuscripts.query(|manuscripts| {
+                let mut query = manuscripts.filter(Manuscript::is_visible());
+                if !can_view_restricted {
+                    query = query.filter(Manuscript::is_restricted.eq(false));
+                }
+                query
+            }),
+            Series::audios.query(|audios| {
+                let mut query = audios.filter(Audio::is_visible());
+                if !can_view_restricted {
+                    query = query.filter(Audio::is_restricted.eq(false));
+                }
+                query
+            }),
+            Series::videos.query(|videos| {
+                let mut query = videos.filter(Video::is_visible());
+                if !can_view_restricted {
+                    query = query.filter(Video::is_restricted.eq(false));
+                }
+                query
+            }),
         ))
         .await?;
 
@@ -109,7 +134,7 @@ pub async fn show(mut series: Series) -> laravel::Result<Page> {
             series,
             parent,
             children,
-            entities => content_entity_options().await?,
+            entities => content_entity_options(can_view_restricted).await?,
         },
     ))
 }

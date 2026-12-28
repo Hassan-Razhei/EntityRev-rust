@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use laravel::str::Uuid;
 use serde::Serialize;
 
@@ -62,12 +64,12 @@ pub async fn category_options() -> laravel::Result<Vec<SelectOption>> {
         .collect())
 }
 
-pub async fn book_options() -> laravel::Result<Vec<SelectOption>> {
-    let books = Book::query()
-        .filter(Book::is_visible())
-        .order_by(Book::title)
-        .get()
-        .await?;
+pub async fn book_options(can_view_restricted: bool) -> laravel::Result<Vec<SelectOption>> {
+    let mut query = Book::query().filter(Book::is_visible());
+    if !can_view_restricted {
+        query = query.filter(Book::is_restricted.eq(false));
+    }
+    let books = query.order_by(Book::title).get().await?;
 
     Ok(books
         .into_iter()
@@ -94,12 +96,12 @@ pub async fn series_options() -> laravel::Result<Vec<SelectOption>> {
         .collect())
 }
 
-pub async fn audio_options() -> laravel::Result<Vec<SelectOption>> {
-    let audios = Audio::query()
-        .filter(Audio::is_visible())
-        .order_by(Audio::title)
-        .get()
-        .await?;
+pub async fn audio_options(can_view_restricted: bool) -> laravel::Result<Vec<SelectOption>> {
+    let mut query = Audio::query().filter(Audio::is_visible());
+    if !can_view_restricted {
+        query = query.filter(Audio::is_restricted.eq(false));
+    }
+    let audios = query.order_by(Audio::title).get().await?;
 
     Ok(audios
         .into_iter()
@@ -110,12 +112,12 @@ pub async fn audio_options() -> laravel::Result<Vec<SelectOption>> {
         .collect())
 }
 
-pub async fn video_options() -> laravel::Result<Vec<SelectOption>> {
-    let videos = Video::query()
-        .filter(Video::is_visible())
-        .order_by(Video::title)
-        .get()
-        .await?;
+pub async fn video_options(can_view_restricted: bool) -> laravel::Result<Vec<SelectOption>> {
+    let mut query = Video::query().filter(Video::is_visible());
+    if !can_view_restricted {
+        query = query.filter(Video::is_restricted.eq(false));
+    }
+    let videos = query.order_by(Video::title).get().await?;
 
     Ok(videos
         .into_iter()
@@ -136,15 +138,21 @@ pub struct EntityOption {
 }
 
 /// Every visible content entity that can be attached to a series or collection.
-pub async fn content_entity_options() -> laravel::Result<Vec<EntityOption>> {
+pub async fn content_entity_options(can_view_restricted: bool) -> laravel::Result<Vec<EntityOption>> {
     let mut options = Vec::new();
 
-    for book in Book::query()
-        .filter(Book::is_visible())
-        .order_by(Book::title)
-        .get()
-        .await?
-    {
+    let mut books_query = Book::query().filter(Book::is_visible());
+    let mut manuscripts_query = Manuscript::query().filter(Manuscript::is_visible());
+    let mut audios_query = Audio::query().filter(Audio::is_visible());
+    let mut videos_query = Video::query().filter(Video::is_visible());
+    if !can_view_restricted {
+        books_query = books_query.filter(Book::is_restricted.eq(false));
+        manuscripts_query = manuscripts_query.filter(Manuscript::is_restricted.eq(false));
+        audios_query = audios_query.filter(Audio::is_restricted.eq(false));
+        videos_query = videos_query.filter(Video::is_restricted.eq(false));
+    }
+
+    for book in books_query.order_by(Book::title).get().await? {
         options.push(EntityOption {
             entity_type: "book",
             entity_type_label: InteractionEntity::type_label("book"),
@@ -153,12 +161,7 @@ pub async fn content_entity_options() -> laravel::Result<Vec<EntityOption>> {
         });
     }
 
-    for manuscript in Manuscript::query()
-        .filter(Manuscript::is_visible())
-        .order_by(Manuscript::title)
-        .get()
-        .await?
-    {
+    for manuscript in manuscripts_query.order_by(Manuscript::title).get().await? {
         options.push(EntityOption {
             entity_type: "manuscript",
             entity_type_label: InteractionEntity::type_label("manuscript"),
@@ -167,12 +170,7 @@ pub async fn content_entity_options() -> laravel::Result<Vec<EntityOption>> {
         });
     }
 
-    for audio in Audio::query()
-        .filter(Audio::is_visible())
-        .order_by(Audio::title)
-        .get()
-        .await?
-    {
+    for audio in audios_query.order_by(Audio::title).get().await? {
         options.push(EntityOption {
             entity_type: "audio",
             entity_type_label: InteractionEntity::type_label("audio"),
@@ -181,12 +179,7 @@ pub async fn content_entity_options() -> laravel::Result<Vec<EntityOption>> {
         });
     }
 
-    for video in Video::query()
-        .filter(Video::is_visible())
-        .order_by(Video::title)
-        .get()
-        .await?
-    {
+    for video in videos_query.order_by(Video::title).get().await? {
         options.push(EntityOption {
             entity_type: "video",
             entity_type_label: InteractionEntity::type_label("video"),
@@ -199,8 +192,51 @@ pub async fn content_entity_options() -> laravel::Result<Vec<EntityOption>> {
 }
 
 /// Every visible entity an interaction may point at, grouped by type.
-pub async fn entity_options() -> laravel::Result<Vec<EntityOption>> {
-    let mut options = content_entity_options().await?;
+pub async fn entity_options(can_view_restricted: bool) -> laravel::Result<Vec<EntityOption>> {
+    let mut options = content_entity_options(can_view_restricted).await?;
+
+    let restricted = if can_view_restricted {
+        None
+    } else {
+        let mut restricted = std::collections::HashMap::new();
+        restricted.insert(
+            "book",
+            Book::query()
+                .filter(Book::is_restricted.eq(true))
+                .pluck(Book::id)
+                .await?
+                .into_iter()
+                .collect::<HashSet<_>>(),
+        );
+        restricted.insert(
+            "manuscript",
+            Manuscript::query()
+                .filter(Manuscript::is_restricted.eq(true))
+                .pluck(Manuscript::id)
+                .await?
+                .into_iter()
+                .collect::<HashSet<_>>(),
+        );
+        restricted.insert(
+            "audio",
+            Audio::query()
+                .filter(Audio::is_restricted.eq(true))
+                .pluck(Audio::id)
+                .await?
+                .into_iter()
+                .collect::<HashSet<_>>(),
+        );
+        restricted.insert(
+            "video",
+            Video::query()
+                .filter(Video::is_restricted.eq(true))
+                .pluck(Video::id)
+                .await?
+                .into_iter()
+                .collect::<HashSet<_>>(),
+        );
+        Some(restricted)
+    };
 
     for node in ContentNode::query()
         .filter(ContentNode::is_visible())
@@ -208,6 +244,14 @@ pub async fn entity_options() -> laravel::Result<Vec<EntityOption>> {
         .get()
         .await?
     {
+        if let Some(restricted) = &restricted
+            && restricted
+                .get(node.entity_type.value())
+                .is_some_and(|ids| ids.contains(&node.entity_id))
+        {
+            continue;
+        }
+
         options.push(EntityOption {
             entity_type: "content_node",
             entity_type_label: InteractionEntity::type_label("content_node"),

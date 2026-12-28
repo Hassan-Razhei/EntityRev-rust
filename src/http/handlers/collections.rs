@@ -60,15 +60,40 @@ pub async fn store(user: Authenticated<User>, valid: ValidRequest<NewCollection>
     Ok(redirect_to_origin(&request, redirect!(show, &collection)).with("status", "تم إنشاء المجموعة بنجاح"))
 }
 
-pub async fn show(mut collection: Collection) -> laravel::Result<Page> {
+pub async fn show(Authenticated(user): Authenticated<User>, mut collection: Collection) -> laravel::Result<Page> {
     ensure_visible(&collection)?;
+    let can_view_restricted = user.can_view_restricted();
     collection
         .load((
             Collection::user,
-            Collection::books.query(|books| books.filter(Book::is_visible())),
-            Collection::manuscripts.query(|manuscripts| manuscripts.filter(Manuscript::is_visible())),
-            Collection::audios.query(|audios| audios.filter(Audio::is_visible())),
-            Collection::videos.query(|videos| videos.filter(Video::is_visible())),
+            Collection::books.query(|books| {
+                let mut query = books.filter(Book::is_visible());
+                if !can_view_restricted {
+                    query = query.filter(Book::is_restricted.eq(false));
+                }
+                query
+            }),
+            Collection::manuscripts.query(|manuscripts| {
+                let mut query = manuscripts.filter(Manuscript::is_visible());
+                if !can_view_restricted {
+                    query = query.filter(Manuscript::is_restricted.eq(false));
+                }
+                query
+            }),
+            Collection::audios.query(|audios| {
+                let mut query = audios.filter(Audio::is_visible());
+                if !can_view_restricted {
+                    query = query.filter(Audio::is_restricted.eq(false));
+                }
+                query
+            }),
+            Collection::videos.query(|videos| {
+                let mut query = videos.filter(Video::is_visible());
+                if !can_view_restricted {
+                    query = query.filter(Video::is_restricted.eq(false));
+                }
+                query
+            }),
         ))
         .await?;
 
@@ -76,7 +101,7 @@ pub async fn show(mut collection: Collection) -> laravel::Result<Page> {
         "Collections/Show",
         props! {
             collection,
-            entities => content_entity_options().await?,
+            entities => content_entity_options(can_view_restricted).await?,
         },
     ))
 }

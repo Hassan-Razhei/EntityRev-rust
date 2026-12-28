@@ -3,6 +3,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
+use laravel::time::Timestamp;
 use laravel::validation::{Sometimes, ValidRequest};
 use serde::Serialize;
 
@@ -18,8 +19,14 @@ pub struct BookFilters {
     pub q: String,
 }
 
-pub async fn index(Query(filters): Query<BookFilters>) -> laravel::Result<Page> {
+pub async fn index(
+    Authenticated(user): Authenticated<User>,
+    Query(filters): Query<BookFilters>,
+) -> laravel::Result<Page> {
     let mut query = Book::query().filter(Book::is_visible());
+    if !user.can_view_restricted() {
+        query = query.filter(Book::is_restricted.eq(false));
+    }
 
     if !filters.q.is_empty() {
         query = query.filter(
@@ -123,6 +130,9 @@ pub async fn show(user: Authenticated<User>, mut book: Book) -> laravel::Result<
 pub async fn edit(user: Authenticated<User>, mut book: Book) -> laravel::Result<Page> {
     user.authorize(UserPolicy::curate_metadata, ()).await?;
     ensure_visible(&book)?;
+    if book.is_restricted && !user.can_view_restricted() {
+        laravel::abort!(403, "هذا الكتاب مقيّد الوصول.");
+    }
     book.load((
         Book::authors,
         Book::categories.query(|categories| categories.filter(Category::is_visible())),
@@ -180,9 +190,16 @@ pub struct UpdateBook {
     pub category_ids: Sometimes<Vec<Uuid>>,
 }
 
-pub async fn update(mut book: Book, valid: ValidRequest<UpdateBook>) -> laravel::Result<Redirect> {
+pub async fn update(
+    Authenticated(user): Authenticated<User>,
+    mut book: Book,
+    valid: ValidRequest<UpdateBook>,
+) -> laravel::Result<Redirect> {
     let (input, request) = valid.into_parts();
     ensure_visible(&book)?;
+    if book.is_restricted && !user.can_view_restricted() {
+        laravel::abort!(403, "هذا الكتاب مقيّد الوصول.");
+    }
 
     update!(book { ..&input }).await?;
 
@@ -206,6 +223,17 @@ pub async fn destroy(user: Authenticated<User>, mut book: Book, request: Request
     .await?;
 
     Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تم حذف الكتاب بنجاح"))
+}
+
+pub async fn restore(user: Authenticated<User>, mut book: Book, request: Request) -> laravel::Result<Redirect> {
+    user.authorize(UserPolicy::soft_delete_records, ()).await?;
+
+    update!(book {
+        deleted_at: None::<Timestamp>
+    })
+    .await?;
+
+    Ok(redirect_to_origin(&request, redirect!(index)).with("status", "تمت استعادة الكتاب بنجاح"))
 }
 
 fn ensure_visible(book: &Book) -> laravel::Result<()> {
