@@ -1,5 +1,5 @@
 use app::models::{Audio, Book, ContentNode, Manuscript, ReadingPosition, StudioEntityType, User, UserRole, Video};
-use laravel::model::update;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 
 #[laravel::test]
@@ -306,6 +306,64 @@ async fn media_readers_expose_playback_fields_and_timed_segments(app: Applicatio
         .equals("entity.duration_ms", 0)
         .equals("entity.file_path", serde_json::Value::Null)
         .equals("entity.stream_url", "https://cdn.example.test/clip.mp4");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn manuscript_pages_strip_unsafe_html_from_stored_content(app: Application) -> laravel::Result<()> {
+    let manuscript = Manuscript::factory().create().await?;
+    let mut page = ContentNode::factory()
+        .for_entity(StudioEntityType::Manuscript, manuscript.id)
+        .create()
+        .await?;
+    update!(page {
+        content_html: Some("<p>safe</p><script>alert(1)</script><img src=\"x\" onerror=\"alert(2)\">".to_owned())
+    })
+    .await?;
+
+    app.get(format!("/reader/manuscript/{}", manuscript.slug))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("siblings_content.0.html_content", "<p>safe</p><img src=\"x\">");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn reader_hierarchy_lists_children_under_their_parent_before_siblings(app: Application) -> laravel::Result<()> {
+    let book = Book::factory().create().await?;
+    let root = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .titled("الجذر")
+        .ordered(1)
+        .create()
+        .await?;
+    let _sibling = ContentNode::factory()
+        .for_entity(StudioEntityType::Book, book.id)
+        .titled("الأخ")
+        .ordered(2)
+        .create()
+        .await?;
+    let _child = create!(ContentNode {
+        entity_type: StudioEntityType::Book,
+        entity_id: book.id,
+        parent_id: Some(root.id),
+        node_type: app::models::ContentNodeKind::Chapter,
+        title: "الابن",
+        slug: "child-node",
+        order: 5,
+    })
+    .await?;
+
+    app.get(format!("/reader/book/{}", book.slug))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("hierarchy.0.title", "الجذر")
+        .equals("hierarchy.1.title", "الابن")
+        .equals("hierarchy.2.title", "الأخ");
 
     Ok(())
 }

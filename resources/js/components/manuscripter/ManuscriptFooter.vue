@@ -31,24 +31,38 @@ const store = useManuscriptStore();
 
         <!-- Controls & info -->
         <div class="flex h-8 shrink-0 items-center gap-3 border-l border-white/10 pl-3">
-            <!-- Zoom controls: visual placeholders, like the reference viewer. -->
+            <!-- Zoom controls -->
             <div
                 class="flex items-center gap-1 rounded-full border border-white/5 bg-white/5 px-1.5 py-0.5 backdrop-blur-sm"
             >
                 <button
                     type="button"
-                    class="flex h-5 w-5 items-center justify-center rounded-full text-stone-400 transition-colors hover:bg-white/10 hover:text-stone-200"
+                    class="flex h-5 w-5 items-center justify-center rounded-full text-stone-400 transition-colors hover:bg-white/10 hover:text-stone-200 disabled:cursor-not-allowed disabled:opacity-40"
                     title="تصغير"
+                    aria-label="تصغير"
+                    :disabled="store.zoomLevel <= 0.5"
+                    @click="store.zoomOut()"
                 >
                     <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                         <path d="M5 12h14" />
                     </svg>
                 </button>
-                <span class="w-8 text-center font-mono text-[10px] font-bold text-stone-300">100%</span>
                 <button
                     type="button"
-                    class="flex h-5 w-5 items-center justify-center rounded-full text-stone-400 transition-colors hover:bg-white/10 hover:text-stone-200"
+                    class="w-10 text-center font-mono text-[10px] font-bold text-stone-300 transition-colors hover:text-white"
+                    title="إعادة تعيين التكبير"
+                    aria-label="إعادة تعيين التكبير"
+                    @click="store.resetZoom()"
+                >
+                    {{ Math.round(store.zoomLevel * 100) }}%
+                </button>
+                <button
+                    type="button"
+                    class="flex h-5 w-5 items-center justify-center rounded-full text-stone-400 transition-colors hover:bg-white/10 hover:text-stone-200 disabled:cursor-not-allowed disabled:opacity-40"
                     title="تكبير"
+                    aria-label="تكبير"
+                    :disabled="store.zoomLevel >= 3"
+                    @click="store.zoomIn()"
                 >
                     <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                         <path d="M5 12h14" />

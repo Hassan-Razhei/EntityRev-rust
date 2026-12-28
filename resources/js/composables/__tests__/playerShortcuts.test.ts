@@ -41,6 +41,25 @@ describe('getPlayerShortcut', () => {
         ).toBeNull();
     });
 
+    it('ignores shortcuts when a focused interactive control owns the keyboard', () => {
+        expect(getPlayerShortcut(event(' ', { target: { tagName: 'BUTTON' } }), { isOpen: true })).toBeNull();
+        expect(getPlayerShortcut(event('f', { target: { tagName: 'A' } }), { isOpen: true })).toBeNull();
+        expect(
+            getPlayerShortcut(
+                event('m', {
+                    target: {
+                        tagName: 'DIV',
+                        getAttribute: (name: string) => (name === 'role' ? 'button' : null),
+                    },
+                }),
+                { isOpen: true },
+            ),
+        ).toBeNull();
+        expect(
+            getPlayerVolumeShortcut(event('ArrowUp', { target: { tagName: 'BUTTON' } }), { isOpen: true }),
+        ).toBeNull();
+    });
+
     it('ignores shortcuts already handled by a focused control', () => {
         expect(getPlayerShortcut(event(' ', { defaultPrevented: true }), { isOpen: true })).toBeNull();
         expect(getPlayerShortcut(event('m', { defaultPrevented: true }), { isOpen: true })).toBeNull();

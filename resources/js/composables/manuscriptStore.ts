@@ -211,6 +211,21 @@ function createManuscriptStore() {
         versionShots.value = {};
     };
 
+    const MIN_ZOOM = 0.5;
+    const MAX_ZOOM = 3;
+    const ZOOM_STEP = 0.1;
+
+    const setZoom = (value: number) => {
+        if (!Number.isFinite(value)) return;
+
+        const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
+        zoomLevel.value = Math.round(clamped * 100) / 100;
+    };
+
+    const zoomIn = () => setZoom(zoomLevel.value + ZOOM_STEP);
+    const zoomOut = () => setZoom(zoomLevel.value - ZOOM_STEP);
+    const resetZoom = () => setZoom(1);
+
     const setVersionShot = (versionId: string, number: number | string) => {
         const version = allVersions.value.find((entry) => entry.id === versionId);
         const maxPages = version?.pages?.length || totalPages.value;
@@ -299,6 +314,10 @@ function createManuscriptStore() {
         setResource,
         setShot,
         setVersionShot,
+        setZoom,
+        zoomIn,
+        zoomOut,
+        resetZoom,
         toggleVersionSelection,
         distributeWidths,
         setCompareMode,

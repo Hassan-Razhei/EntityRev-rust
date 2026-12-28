@@ -1,7 +1,7 @@
 // ─── Player keyboard shortcuts ────────────────────────────────────────────
 // Map keydown events to player actions. Hidden/collapsed players ignore keys.
 
-import { hasModifier, isEditableTarget } from './keyboard';
+import { hasModifier, isEditableTarget, isInteractiveTarget } from './keyboard';
 
 export type PlayerShortcut = 'toggle-play' | 'seek-forward' | 'seek-backward' | 'toggle-mute' | 'toggle-fullscreen';
 
@@ -19,6 +19,7 @@ function isShortcutBlocked(event: KeyboardEvent | null | undefined, state: Playe
         !event ||
         event.defaultPrevented === true ||
         isEditableTarget(event.target) ||
+        isInteractiveTarget(event.target) ||
         hasModifier(event)
     );
 }

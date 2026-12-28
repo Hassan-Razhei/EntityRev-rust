@@ -3,7 +3,7 @@ use laravel::numeric::Decimal;
 use laravel::str::Uuid;
 use serde::Serialize;
 
-use crate::actions::studio::editor::StudioEntity;
+use crate::actions::studio::editor::{StudioEntity, sanitize_html};
 use crate::models::{ContentNode, ContentNodeKind, ReadingPosition, User};
 
 /// One entry of the reader's table of contents.
@@ -49,9 +49,52 @@ pub struct ReaderSibling {
     pub metadata: serde_json::Value,
 }
 
-/// The table of contents, in reading order.
+/// The table of contents, in reading order (depth-first through each parent's children).
 pub fn hierarchy(nodes: &[ContentNode]) -> Vec<ReaderNode> {
-    nodes.iter().map(ReaderNode::from).collect()
+    if nodes.is_empty() {
+        return Vec::new();
+    }
+
+    let ids: std::collections::HashSet<Uuid> = nodes.iter().map(|node| node.id).collect();
+    let mut children: std::collections::HashMap<Option<Uuid>, Vec<&ContentNode>> = std::collections::HashMap::new();
+
+    for node in nodes {
+        let parent = node.parent_id.filter(|id| ids.contains(id));
+        children.entry(parent).or_default().push(node);
+    }
+
+    let mut ordered = Vec::with_capacity(nodes.len());
+    let mut visited = std::collections::HashSet::new();
+
+    fn visit<'a>(
+        node: &'a ContentNode,
+        children: &std::collections::HashMap<Option<Uuid>, Vec<&'a ContentNode>>,
+        visited: &mut std::collections::HashSet<Uuid>,
+        ordered: &mut Vec<&'a ContentNode>,
+    ) {
+        if !visited.insert(node.id) {
+            return;
+        }
+
+        ordered.push(node);
+
+        for child in children.get(&Some(node.id)).into_iter().flatten() {
+            visit(child, children, visited, ordered);
+        }
+    }
+
+    for root in children.get(&None).into_iter().flatten() {
+        visit(root, &children, &mut visited, &mut ordered);
+    }
+
+    // Nodes whose parent is missing or cyclic still appear once, in their original order.
+    for node in nodes {
+        if visited.insert(node.id) {
+            ordered.push(node);
+        }
+    }
+
+    ordered.into_iter().map(ReaderNode::from).collect()
 }
 
 /// Every page of a manuscript, for the continuous vertical view.
@@ -63,7 +106,7 @@ pub fn manuscript_pages(nodes: &[ContentNode]) -> Vec<ReaderSibling> {
             slug: node.slug.clone(),
             title: node.title.clone(),
             content: node.content_json.clone(),
-            html_content: node.content().to_owned(),
+            html_content: sanitize_html(node.content()),
             metadata: node.metadata.clone(),
         })
         .collect()
@@ -74,7 +117,7 @@ pub fn manuscript_pages(nodes: &[ContentNode]) -> Vec<ReaderSibling> {
 /// Restricted entities need a verified researcher or a studio role, mirroring the
 /// reference app's view policy; everyone else gets a not-found answer.
 pub fn can_read(entity: &StudioEntity, user: Option<&User>) -> bool {
-    !entity.is_restricted() || user.is_some_and(|user| user.role.can_view_restricted())
+    !entity.is_restricted() || user.is_some_and(|user| user.is_active && user.role.can_view_restricted())
 }
 
 /// The saved position of one user inside an entity, if any.

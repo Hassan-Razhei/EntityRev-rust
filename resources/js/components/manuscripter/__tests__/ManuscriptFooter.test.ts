@@ -79,26 +79,30 @@ describe('ManuscriptFooter', () => {
         expect(updated[0]?.classes()).not.toContain('bg-blue-600');
     });
 
-    it('renders inert zoom placeholder buttons', async () => {
+    it('zooms, resets and clamps the viewer zoom from the footer controls', async () => {
         const wrapper = mountFooter();
         const zoomOut = wrapper.find('button[title="تصغير"]');
         const zoomIn = wrapper.find('button[title="تكبير"]');
-        const setShot = vi.spyOn(store, 'setShot');
+        const reset = wrapper.find('button[title="إعادة تعيين التكبير"]');
 
         expect(zoomOut.exists()).toBe(true);
         expect(zoomIn.exists()).toBe(true);
-        expect(zoomOut.attributes('type')).toBe('button');
-        expect(zoomIn.attributes('type')).toBe('button');
+        expect(reset.exists()).toBe(true);
         expect(wrapper.text()).toContain('100%');
 
-        await zoomOut.trigger('click');
         await zoomIn.trigger('click');
+        expect(store.zoomLevel).toBeCloseTo(1.1);
+        expect(wrapper.text()).toContain('110%');
 
-        expect(setShot).not.toHaveBeenCalled();
+        await zoomOut.trigger('click');
+        await zoomOut.trigger('click');
+        expect(store.zoomLevel).toBeCloseTo(0.9);
+        expect(wrapper.text()).toContain('90%');
+
+        await reset.trigger('click');
+        expect(store.zoomLevel).toBe(1);
         expect(store.shotNumber).toBe(1);
-        expect(store.zoomLevel).toBe(1.0);
         expect(store.viewMode).toBe('list');
         expect(store.isCompareMode).toBe(false);
-        expect(Object.keys(wrapper.emitted()).filter((event) => event !== 'click')).toEqual([]);
     });
 });

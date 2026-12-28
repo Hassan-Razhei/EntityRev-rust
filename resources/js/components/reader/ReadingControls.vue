@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
+import { inertBackgroundOf } from '../../composables/keyboard';
 import { useReaderStore } from '../../composables/readerStore';
 import { useTheme } from '../../composables/readerTheme';
 
@@ -12,6 +13,7 @@ const { themes, currentThemeClasses: themeClasses, setTheme } = useTheme();
 
 const dialogRef = ref<HTMLElement | null>(null);
 let previouslyFocused: HTMLElement | null = null;
+let releaseInert: (() => void) | null = null;
 
 const focusableSelector =
     'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -67,8 +69,14 @@ watch(
             previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
             document.addEventListener('keydown', handleKeydown);
             await focusFirst();
+
+            if (isOpen && dialogRef.value && !releaseInert) {
+                releaseInert = inertBackgroundOf(dialogRef.value);
+            }
         } else {
             document.removeEventListener('keydown', handleKeydown);
+            releaseInert?.();
+            releaseInert = null;
             previouslyFocused?.focus?.();
             previouslyFocused = null;
         }
@@ -84,6 +92,8 @@ onMounted(() => {
 
 onUnmounted(() => {
     document.removeEventListener('keydown', handleKeydown);
+    releaseInert?.();
+    releaseInert = null;
 });
 
 const themeLabel = (key: string): string => (key === 'light' ? 'فاتح' : key === 'dark' ? 'داكن' : 'قديم');

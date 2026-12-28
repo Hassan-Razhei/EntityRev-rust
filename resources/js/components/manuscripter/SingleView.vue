@@ -7,13 +7,14 @@ const pageUrl = (index: number): string => store.getPageUrl(index, store.display
 </script>
 
 <template>
-    <div class="h-full w-full overflow-y-auto">
+    <div class="h-full w-full overflow-auto">
         <div class="flex flex-col items-center gap-6 px-4 py-8 pb-20 pt-20 md:px-0">
             <div
                 v-for="i in store.totalPages"
                 :id="`shot-${i}`"
                 :key="i"
-                class="group relative w-full max-w-3xl bg-black shadow-2xl"
+                class="group relative w-full bg-black shadow-2xl"
+                :style="{ width: `calc(min(100%, 48rem) * ${store.zoomLevel})` }"
             >
                 <img
                     v-if="pageUrl(i)"

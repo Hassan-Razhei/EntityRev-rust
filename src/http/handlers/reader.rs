@@ -8,7 +8,8 @@ use serde_json::{Value, json};
 
 use crate::actions::reader::{self, ReaderNode, ReaderSibling, can_read, hierarchy, manuscript_pages, position_for};
 use crate::actions::studio::editor::{
-    StudioEntity, aggregate_content, find_node, nodes_for, resolve_entity, resolve_entity_by_id, resolve_entity_or_fail,
+    StudioEntity, aggregate_content, find_node, nodes_for, resolve_entity, resolve_entity_by_id,
+    resolve_entity_or_fail, sanitize_html,
 };
 use crate::models::{ReadingPosition, StudioEntityType, User};
 
@@ -198,7 +199,7 @@ async fn render_reader(
     };
 
     let html_content = match &active {
-        Some(node) => node.content().to_owned(),
+        Some(node) => sanitize_html(node.content()),
         None => aggregate_content(&nodes, entity_type),
     };
 
