@@ -49,7 +49,7 @@ Annotated map of application files outside dependencies and build output. Use th
 | `config/services.rs` | Example `Sentry { dsn }` config section from `SENTRY_DSN` |
 | `console/mod.rs` | Schedule: `inspire` hourly, `studio:cleanup-locks` every minute |
 | `console/inspire.rs` | `#[command("inspire")]` prints `Inspiring` quote |
-| `console/cleanup.rs` | `#[command("studio:cleanup-locks")]` calls `actions::studio::locks::cleanup_expired_locks`, prints deleted counts in Arabic |
+| `console/cleanup.rs` | `#[command("studio:cleanup-locks")]` calls `actions::studio::locks::cleanup_expired_locks` and processes pending tree operations, prints counts in Arabic |
 | `events/mod.rs` | Starter `ExampleEvent { id: u64 }` deriving `Event` |
 | `listeners/mod.rs` | Starter `handle_example` listener logging event id via `tracing::info!` |
 | `testing.rs` | Test builder, `entity_rust_test` guard, environment overrides, DB URL lookup from env/.env.testing/.env, unit tests for name parsing/guard |

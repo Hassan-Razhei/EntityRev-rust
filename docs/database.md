@@ -127,7 +127,7 @@ Foreign keys in content tree/version/link tables generally use `ON DELETE SET NU
 ### Functions (callable/introspection)
 
 - `move_content_node(p_node_id, p_new_parent_id, p_new_order default null)` — advisory-locked atomic subtree rewrite with same-entity check, cycle rejection, path/depth rewrite for subtree, order assignment, parent leaf refresh, and `entity.tree_move_in_progress` session toggle. **Currently no Rust caller found**; direct parent updates are guarded, so this function is the intended DB path.
-- `fn_process_pending_tree_operations_batch(p_limit default 10)` — processes `pending_tree_operations` (`soft_delete`, `restore` descendants; `hard_delete` currently marks 0 affected) with row locking and status updates. **Currently no Rust worker/job calls it**.
+- `fn_process_pending_tree_operations_batch(p_limit default 10)` — processes `pending_tree_operations` (`soft_delete`, `restore` descendants; `hard_delete` currently marks 0 affected) with row locking and status updates. The scheduled `studio:cleanup-locks` command runs a batch of 100 every minute alongside expired-lock cleanup.
 - `cleanup_orphaned_locks()` — deletes `studio_locks` expired or whose user no longer exists; returns deleted count. Called by `studio:cleanup-locks` (document locks deleted separately in Rust).
 - `fn_generate_entity_lock_key(namespace text, entity_id uuid)` — deterministic 64-bit advisory lock key.
 - `get_block_provenance(entity_type, entity_id, anchor_id)` — recursive provenance walk up to depth 10.

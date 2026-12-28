@@ -88,12 +88,12 @@ Handler resolves visible entity by ID (`resolve_entity_by_id`), 404 if missing; 
 
 - `ManuscriptClient` initializes store with `setResource(manuscript, siblings, activeChildId)`; watches entity id to reset state; watches `activeChildId` to update `shotNumber` from page id/slug; watches `shotNumber` to emit `navigate(pageId)` for route change (skipping initial default shot 1 without activeChildId); updates window width listener; on unmount cleans up listeners/timer.
 - View modes: `default` -> `DefaultView` (thumbnail list with double-click set shot/list), `grid` -> `GridView`, `list` -> `SingleView` or `CompareView` when compare mode.
-- Store state: `manuscript`, `siblings`, `shotNumber=1`, `versionShots`, `activeSlug`, `viewMode='list'`, `isCompareMode=false`, `selectedVersionIds=[main.id]`, `panelWidths`, `zoomLevel=1`, `isPanning`, `windowWidth=1024`.
+- Store state: `manuscript`, `siblings`, `shotNumber=1`, `versionShots`, `activeSlug`, `viewMode='list'`, `isCompareMode=false`, `selectedVersionIds=[main.id]`, `panelWidths`, `zoomLevel=1`, `isPanning`, `windowWidth=1024`; footer zoom controls call `zoomIn`/`zoomOut`/`resetZoom` (10% steps, clamped 0.5–3.0) and SingleView applies the zoom to page width.
 - Getters/actions: `allVersions` merges main + siblings with labels (`catalog_number || work_code || title || 'الأصل'` / `'نسخة أخرى'`), appending the copy title (and a counter if still duplicated) when several versions share the same label; `displayedVersions` filtered by selection, `totalPages` max pages among displayed, `getPageUrl` preference page `image_url` -> `metadata.image_url` -> `manuscript.file_path` -> `cover_path` -> `/stream/image/`; `getVersionShot`; `reset` clears resource/navigation/view/zoom (keeps windowWidth); `setResource` resets and maps initial child id/slug to shot; `setShot` updates global shot and clears per-version shots; `setVersionShot` validates 1..pages; `toggleVersionSelection` single mode switches to one version, compare mode toggles but never deselects last; `setCompareMode(true)` selects first two versions if <=1 selected and switches view to `list`; `distributeWidths` splits 100% across displayed.
 - `ManuscriptHeader` shows the full `work_code`; `ManuscriptClient` emits route navigation only when the main manuscript is among `displayedVersions`, so browsing a sibling copy remains local to the viewer instead of moving the studio editor or route to a main-manuscript page.
 - `useManuscript.ts`: `parseFilename` strips path/extension or `N/A`; `calculateResize(movementX, containerWidth, currentWidth, nextWidth)` uses RTL sign (`deltaPercent = (-movementX/containerWidth)*100`), returns null if either panel would drop below 10%.
 - Page navigation: `Viewer.vue` calls `router.get('/manuscripts/{id}/viewer/{pageId}', {}, { preserveState: true, preserveScroll: true })`.
-- Header/footer: view mode toggles, version selector, shot/slider controls, compare selects, zoom controls.
+- Header/footer: view mode toggles, version selector, shot/slider controls, compare selects, functional zoom controls.
 
 ## Media streaming
 
@@ -105,16 +105,17 @@ Public routes in `src/http/handlers/media.rs`:
 | `GET /stream/video/{*path}` | `videos/` | `video/mp4` |
 | `GET /stream/image/{*path}` | `images/` | `image/jpeg` |
 
-`stream(root, path, fallback_prefix, default_mime)`:
+`stream(request, root, path, fallback_prefix, default_mime)`:
 
-1. `relative = path.replace('\\', "/")`; `is_safe_relative` rejects empty, leading `/`, NUL byte, or any `..` segment -> `404`.
-2. `media_root(root)`: if `MEDIA_ROOT` absolute use as-is, else `config.app.base_path.join(root)`; canonicalize root, failure -> 404.
-3. Candidate `root.join(relative)`; if not a regular file and `relative` doesn't start with `fallback_prefix`, retry `root.join(fallback_prefix + relative)`.
-4. Canonicalize candidate; require final path `starts_with(canonical root)` and metadata is file; otherwise 404 (blocks symlink escape).
-5. Return `File::new(path).with_header("cache-control","public, max-age=31536000")`; if file has extension preserve detected MIME, else apply route default `content_type`.
-6. Framework `File` supports range requests (`Accept-Ranges: bytes`, 206 partial content) for audio/video seeking.
+1. `relative = path.replace('\\', "/")`; `is_safe_relative` rejects empty, leading `/`, NUL byte, or any `..` segment -> `404`. Extensions are restricted to the route allowlist (`mp3/wav/...` audio, `mp4/mov/...` video, `jpg/png/webp/gif/pdf/...` image); HTML/SVG and other active types -> 404.
+2. If the path belongs to a restricted entity (books/manuscripts/audios/videos fields or manuscript node `metadata.image_url`), require an active reader with `can_view_restricted`; otherwise 404.
+3. `media_root(root)`: if `MEDIA_ROOT` absolute use as-is, else `config.app.base_path.join(root)`; canonicalize root, failure -> 404.
+4. Candidate `root.join(relative)`; if not a regular file and `relative` doesn't start with `fallback_prefix`, retry `root.join(fallback_prefix + relative)`.
+5. Canonicalize candidate; require final path `starts_with(canonical root)` and metadata is file; otherwise 404 (blocks symlink escape).
+6. Return `File::new(path).with_header("cache-control","private, max-age=3600")`; if file has extension preserve detected MIME, else apply route default `content_type`.
+7. Framework `File` supports range requests (`Accept-Ranges: bytes`, 206 partial content) for audio/video seeking.
 
-Tests `tests/media.rs` cover range support, fallback dirs (`videos/` etc.), root stream, missing -> 404, `..`/percent-encoded traversal rejection, unix symlink escape rejection, default content-type for extensionless file, cache header.
+Tests `tests/media.rs` cover range support, fallback dirs (`videos/` etc.), root stream, missing -> 404, `..`/percent-encoded traversal rejection, unix symlink escape rejection, active content type rejection, restricted media clearance, default content-type for extensionless file, cache header.
 
 ## Media entities and player
 
@@ -142,3 +143,8 @@ Path encoding encodes each segment preserving slashes. `mediaImageUrl` returns h
 ## Reader/media tests
 
 `tests/reader.rs` covers public book reader, unknown entities/nodes 404, restricted access, slug book reader, manuscript pages payload, in-entity search, position save/move/restore, unknown entity position rejection, media playback fields/timed segments. `tests/media.rs` covers streaming/range/security. Frontend tests under `components/reader/__tests__`, `components/player/__tests__`, `components/manuscripter/__tests__`, `pages/Reader/__tests__`, and related composables cover store/theme/search/shortcuts/player/manuscript UI behavior.
+
+
+## Reader hierarchy
+
+`actions/reader.rs::hierarchy` traverses the entity's nodes in depth-first reading order: roots sorted by `order`, then each node's children recursively; orphan/cyclic nodes are appended once in their stored order.

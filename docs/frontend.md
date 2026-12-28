@@ -49,7 +49,7 @@ Exact prop field lists are in [Frontend reference](frontend-reference.md#page-pr
 
 ## Layouts and navigation
 
-- `layouts/AppLayout.vue`: `dir="rtl"`, `<Head :title>`, collapsible sidebar (`isSidebarOpen` persisted in `localStorage` as `'true'`/`'false'`), mobile overlay/drawer, `AppNavbar`, main card, flash `status` banner from `usePage().props.status`, `<slot />`.
+- `layouts/AppLayout.vue`: `dir="rtl"`, `<Head :title>`, collapsible sidebar (`isSidebarOpen` persisted in `localStorage` as `'true'`/`'false'`), mobile overlay/drawer with inert main content and focus trap/closed-sidebar inert state, `AppNavbar`, main card, flash `status` banner (`role="status"`, `aria-live="polite"`) from `usePage().props.status`, `<slot />`.
 - `layouts/navigation.ts`: `buildNavigation(auth)` groups:
   - main: dashboard, search
   - library: books, manuscripts, audios, videos

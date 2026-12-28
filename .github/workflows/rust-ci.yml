@@ -81,6 +81,9 @@ jobs:
       - name: Type-check the frontend
         run: npm run types:check
 
+      - name: Run the frontend test suite
+        run: npx vp test --run
+
       - name: Build the frontend
         run: npm run build
 

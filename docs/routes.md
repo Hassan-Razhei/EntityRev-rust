@@ -23,7 +23,7 @@ Order matters in `web.rs`:
 6. Public `/reader/{entity_type}/{slug}/{child_id?}` registered after the authenticated group so `/reader/{type}/{slug}/search` matches the search route first.
 7. Fallback `/{fallback}` -> 404.
 
-Framework `web` middleware includes appended `HandleInertiaRequests` (shared props, encrypted history, error page). Upload route middleware `LimitUploads::megabytes(55)` applies to books/manuscripts/audios uploads; `105` to video upload. Route role checks are layered with handler policies; see [Access control](access-control.md).
+Framework `web` middleware includes appended `HandleInertiaRequests` (shared props, encrypted history, error page). Upload route middleware applies `LimitUploads::megabytes(3)` to covers/logos/thumbnails, `55` to books/manuscripts/audios, `105` to video, and `12` to studio attachments. Entity uploads authorize `upload_media`; login/register POST routes are rate limited (`Throttle::per_minute(5)`/`10`). Route role checks are layered with handler policies; see [Access control](access-control.md).
 
 ## General routes
 
@@ -82,10 +82,10 @@ Each base path below exposes standard resource routes expanded as:
 | --- | --- | --- | --- |
 | `/categories` | `categories` | `POST /categories/bulk-destroy` (`category_bulk_deletions::store`) | create/edit/store/update `curate_metadata`; destroy/bulk `soft_delete_records`; show/index auth; soft delete |
 | `/authors` | `authors` | `POST /authors/bulk-destroy` (`author_bulk_deletions::store`), `POST /authors/{author}/restore` (`author_restorations::store`, `soft_delete_records`), `DELETE /authors/{author}/force-delete` (`author_force_deletions::destroy`, handler `is_super_admin`) | same; restore soft-deletes back; force delete hard + super admin only |
-| `/books` | `books` | — | create/edit/store/update `curate_metadata`; destroy `soft_delete_records`; show checks restricted 403; soft delete |
-| `/manuscripts` | `manuscripts` | `GET /manuscripts/{manuscript}/viewer/{child_id?}` (`manuscript_viewers::show`) | same; viewer checks visibility/restricted 403; soft delete |
-| `/audios` | `audios` | — | same as books; restricted show 403; soft delete |
-| `/videos` | `videos` | — | same as books; restricted show 403; soft delete |
+| `/books` | `books` | `POST /books/{book}/restore` (`books::restore`, `soft_delete_records`) | create/edit/store/update `curate_metadata`; destroy/restore `soft_delete_records`; show/index/edit/update check restricted access; soft delete |
+| `/manuscripts` | `manuscripts` | `GET /manuscripts/{manuscript}/viewer/{child_id?}` (`manuscript_viewers::show`), `POST /manuscripts/{manuscript}/restore` (`manuscripts::restore`, `soft_delete_records`) | same; viewer checks visibility/restricted 403; soft delete |
+| `/audios` | `audios` | `POST /audios/{audio}/restore` (`audios::restore`, `soft_delete_records`) | same as books; restricted show 403; soft delete |
+| `/videos` | `videos` | `POST /videos/{video}/restore` (`videos::restore`, `soft_delete_records`) | same as books; restricted show 403; soft delete |
 | `/publishers` | `publishers` | `POST /publishers/bulk-destroy` | create/edit/update `curate_metadata`; destroy/bulk `soft_delete_records`; soft delete |
 | `/topics` | `topics` | `POST /topics/bulk-destroy` | same as categories; soft delete |
 | `/series` | `series` | `POST /series/bulk-destroy`, `POST /series/{series}/entities` (`series::entities::store`) | CRUD policies; attach authorizes `curate_metadata`; soft delete |
@@ -119,7 +119,7 @@ Group middleware: `ensure_user_has_role("transcriber,editor,chief_editor,super_a
 | Method | URI | Handler | Notes |
 | --- | --- | --- | --- |
 | GET/HEAD | `/studio/resume` | `studio::resume` | Last position or first visible book/dashboard |
-| POST | `/studio/uploads` | `studio::uploads::store` | Attachment upload; `transcribe_in_studio`; max 10240 KB; extensions jpg/jpeg/png/webp/gif/pdf/docx |
+| POST | `/studio/uploads` | `studio::uploads::store` | Attachment upload; `transcribe_in_studio`; max 10240 KB; MIME allowlist jpg/jpeg/png/webp/gif/pdf/docx |
 | GET/HEAD | `/studio/{type}/{slug}/{child_id?}` | `studio::editor::show` | Render studio page (`type` book/manuscript/audio/video; `child_id` node UUID/slug or `full`) |
 | POST | `/studio/{type}/{slug}/save` | `studio::editor::save_full` | Full-document save |
 | POST | `/studio/{type}/{slug}/{child_id}/save` | `studio::editor::save` | Single-node save; `child_id="full"` delegates to full save |

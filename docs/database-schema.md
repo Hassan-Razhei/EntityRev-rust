@@ -1716,7 +1716,7 @@ Polymorphic knowledge links; referenced by SQL trigger, no Rust model.
 
 ### `pending_tree_operations`
 
-Deferred content-tree cascade operations; referenced by SQL functions, no Rust worker.
+Deferred content-tree cascade operations; processed by the scheduled `studio:cleanup-locks` command via `fn_process_pending_tree_operations_batch`.
 
 | Column | Type | Nullable | Default |
 | --- | --- | --- | --- |

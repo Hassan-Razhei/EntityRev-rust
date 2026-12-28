@@ -70,8 +70,8 @@ cargo test <filter>
 | `system.rs` | Legacy `/system/commands` redirect, forbidden non-super-admin, unknown commands rejected, sandbox path escape blocked, symlink escape rejected, whitelisted command run, sandbox listing, db:seed parse-only coverage |
 | `search.rs` | Guest redirect, matches across six groups and hides deleted rows, empty term returns empty |
 | `reader.rs` | Guest public book read, unknown entities/nodes 404, restricted clearance, book slug route, manuscript pages array, in-entity search, position save/move/restore/unknown entity, media playback fields/timed segments |
-| `media.rs` | Audio/video streaming + range requests, video fallback `videos/`, manuscript image stream, missing 404, traversal rejected, symlink escape rejected (unix), extensionless default MIME, percent-encoded paths |
-| `uploads.rs` | Auth/curation permission required, all upload kinds store to expected dirs/MIME/url, invalid/missing/oversized rejected, entity forms persist uploaded paths (uses `storage::fake("public")`, `Attachment::fake_image`/`from_data`) |
+| `media.rs` | Audio/video streaming + range requests, video fallback `videos/`, manuscript image stream, missing 404, traversal rejected, symlink escape rejected (unix), active content types rejected, restricted media clearance, extensionless default MIME, percent-encoded paths |
+| `uploads.rs` | Auth/upload_media permission required, all upload kinds store to expected dirs/MIME/url, invalid/missing/oversized/HTML-disguised rejected, entity forms persist uploaded paths (uses `storage::fake("public")`, `Attachment::fake_image`/`from_data`) |
 | `studio.rs` | Guest/role access, editor props/tree/visual maps/manuscript payload, unknown type/slug 404, media node order + playback fields, node lock required saves/milestones, other user's lock refused, versions list/preview/restore, full-view split save, book-child save/restore, node add order, segment time limit rejection, last studio position, attachment uploads/limits/roles, resume behavior/fallback, full child route, rollback on stale focused lock, revision type filtering, lock node scoping |
 | `studio_locks.rs` | Node lock acquire/renew/release + conflict for other user, expired takeover via `app.travel(46.seconds())`, per-entity document locks, entity validation, non-studio denied, document heartbeat real-entity check, expired lock cleanup |
 | `segments.rs` | Create/reorder/update/delete segments, media-only validation, studio roles, end-time update/ordering, guest denial, input/entity validation, audio/video default node kinds/end times, entity scoping for update/delete |
@@ -117,6 +117,7 @@ npx vp test <file-or-filter>
 | Backend tests | `cargo test` | Yes |
 | Frontend deps install | `npm ci` | Yes |
 | TypeScript/Vue types | `npm run types:check` (`vue-tsc --noEmit`) | Yes |
+| Frontend tests | `npx vp test --run` | Yes |
 | Client build | `npm run build` (`vp build`) | Yes |
 | Vite Plus format/lint/type-aware checks | `npm run check` / `npm run check:fix` | No |
 | Frontend tests | `npx vp test` | No |

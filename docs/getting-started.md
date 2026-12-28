@@ -164,7 +164,7 @@ laravel schedule:work
 `src/console/mod.rs` defines:
 
 - `inspire` — hourly.
-- `studio:cleanup-locks` — every minute (`src/console/cleanup.rs` deletes expired node/document locks and node locks of deleted users via `cleanup_orphaned_locks()` and expired document locks; prints counts).
+- `studio:cleanup-locks` — every minute (`src/console/cleanup.rs` deletes expired node/document locks and node locks of deleted users via `cleanup_orphaned_locks()`, deletes expired document locks, and processes pending tree operations; prints counts).
 
 Inspect with `laravel schedule:list` or run one pass with `laravel schedule:run`.
 

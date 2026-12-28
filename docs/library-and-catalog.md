@@ -103,17 +103,17 @@ All upload endpoints require active authenticated user and `UserPolicy::curate_m
 
 | Endpoint | Input rules | Stored dir | Route limit |
 | --- | --- | --- | --- |
-| `POST /uploads/covers` | required file image max 2048 KB | `covers` | default multipart limit |
-| `POST /uploads/logos` | same | `logos` | default |
-| `POST /uploads/thumbnails` | same | `thumbs` | default |
-| `POST /uploads/books` | file mimes `pdf`, max 51200 KB | `books` | `LimitUploads` 55 MB |
-| `POST /uploads/manuscripts` | file mimes `pdf`, max 51200 KB | `manuscripts` | 55 MB |
-| `POST /uploads/audios` | file mimes `mp3`,`wav`, max 51200 KB | `audio` | 55 MB |
-| `POST /uploads/videos` | file mimes `mp4`,`mov`,`avi`, max 102400 KB | `videos` | 105 MB |
+| `POST /uploads/covers` | required file image max 2048 KB; `upload_media` | `covers` | `LimitUploads` 3 MB |
+| `POST /uploads/logos` | same | `logos` | `LimitUploads` 3 MB |
+| `POST /uploads/thumbnails` | same | `thumbs` | `LimitUploads` 3 MB |
+| `POST /uploads/books` | file mimes `pdf`, max 51200 KB; `upload_media` | `books` | `LimitUploads` 55 MB |
+| `POST /uploads/manuscripts` | file mimes `pdf`, max 51200 KB; `upload_media` | `manuscripts` | 55 MB |
+| `POST /uploads/audios` | file mimes `mp3`,`wav`, max 51200 KB; `upload_media` | `audio` | 55 MB |
+| `POST /uploads/videos` | file mimes `mp4`,`mov`,`avi`, max 102400 KB; `upload_media` | `videos` | 105 MB |
 
 - Frontend `resourceUpload.ts` client validation constants: images max 2048 KB / mime list including jpeg/png/webp/gif/bmp; PDF max 51200 KB; audio max 51200 KB; video max 102400 KB; `uploadResourceFile` uses XHR for progress/abort and sends CSRF header. Server validation is authoritative (server image validator may accept formats beyond client list).
 - `FileUploadField.vue` displays upload field with progress; CRUD forms persist returned path values into entity fields (`cover_path`, etc.).
-- Studio attachment endpoint `POST /studio/uploads` is separate (studio roles + `transcribe_in_studio`, extensions jpg/jpeg/png/webp/gif/pdf/docx max 10240 KB, stored `uploads/{user_id}`); see [Studio](studio.md#studio-uploads).
+- Studio attachment endpoint `POST /studio/uploads` is separate (studio roles + `transcribe_in_studio`, MIME allowlist jpg/jpeg/png/webp/gif/pdf/docx max 10240 KB, stored `uploads/{user_id}`, route `LimitUploads` 12 MB); see [Studio](studio.md#studio-uploads).
 
 ## Boundaries and placeholders
 

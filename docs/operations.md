@@ -11,7 +11,7 @@ Run commands with `laravel <command>` (or `cargo run -- <command>`); use `larave
 | Command | Implementation | Behavior |
 | --- | --- | --- |
 | `inspire` | `inspire.rs` | Async handler injects `Inspiring` service and prints a quote via `console.line` |
-| `studio:cleanup-locks` | `cleanup.rs` | Calls `actions::studio::locks::cleanup_expired_locks()`; SQL `cleanup_orphaned_locks()` deletes expired node locks and node locks whose user was deleted, then deletes expired document locks; prints Arabic message with both counts |
+| `studio:cleanup-locks` | `cleanup.rs` | Calls `actions::studio::locks::cleanup_expired_locks()`; SQL `cleanup_orphaned_locks()` deletes expired node locks and node locks whose user was deleted, deletes expired document locks, then processes pending tree operations via `fn_process_pending_tree_operations_batch(100)`; prints Arabic message with counts |
 
 ### Schedule (`src/console/mod.rs`)
 
