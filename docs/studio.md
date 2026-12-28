@@ -49,7 +49,7 @@ Stored values are kebab-case (`sub-book`, etc.); labels are Arabic (`كتاب ف
 Handler `studio::editor::show`:
 
 1. Parses entity type, resolves visible entity by slug (404 if missing), loads ordered nodes.
-2. For manuscripts builds `manuscript: ViewerManuscript` and `siblings: Vec<ViewerManuscript>` (same-`work_code` visible siblings filtered by `can_view_restricted`).
+2. For manuscripts builds `manuscript: ViewerManuscript` and `siblings: Vec<ViewerManuscript>` (same-`work_code` visible siblings filtered by `can_view_restricted`); the studio reference pane keeps showing the Manuscripter in full view as well, while `FullViewSegments` is used for non-manuscript full views.
 3. Resolves active node:
    - `child_id` absent or `"full"` -> full view: `content_node=null`, `is_full_view=true`, `active_child_id=null`; `editor_content=full_content`.
    - `child_id` UUID or slug -> finds node (404 `"عقدة المحتوى غير موجودة."`); `is_full_view=false`; `content_node=Some(node)`; `editor_content = node.content()` for media, else `branch_content(nodes, node.id)`.

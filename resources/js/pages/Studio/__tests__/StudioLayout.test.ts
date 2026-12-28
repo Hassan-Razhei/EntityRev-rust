@@ -388,6 +388,36 @@ describe('StudioLayout', () => {
         expect(wrapper.find('[data-test="reference-pane"]').exists()).toBe(true);
     });
 
+    it('keeps the manuscript viewer in the reference pane during full view', async () => {
+        const wrapper = mountLayout({
+            entity: { ...ENTITY, entity_type: 'manuscript', is_media: false, label: 'مخطوطة' },
+            is_full_view: true,
+            content_node: null,
+            active_child_id: null,
+        });
+        wrappers.push(wrapper);
+        await flushPromises();
+        await nextTick();
+
+        expect(wrapper.find('[data-test="reference-pane"]').exists()).toBe(true);
+        expect(wrapper.find('full-view-segments-stub').exists()).toBe(false);
+    });
+
+    it('keeps full-view segments for non-manuscript entities', async () => {
+        const wrapper = mountLayout({
+            entity: { ...ENTITY, entity_type: 'book', is_media: false, label: 'كتاب' },
+            is_full_view: true,
+            content_node: null,
+            active_child_id: null,
+        });
+        wrappers.push(wrapper);
+        await flushPromises();
+        await nextTick();
+
+        expect(wrapper.find('[data-test="reference-pane"]').exists()).toBe(false);
+        expect(wrapper.find('full-view-segments-stub').exists()).toBe(true);
+    });
+
     it('loads media segments and playback metadata into the shared player store', async () => {
         const secondId = '22222222-2222-4222-8222-222222222222';
         const nodes = [

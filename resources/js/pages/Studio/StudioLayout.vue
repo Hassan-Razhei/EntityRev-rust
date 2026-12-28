@@ -1122,7 +1122,7 @@ onUnmounted(() => {
                 </template>
                 <template #pane-2>
                     <FullViewSegments
-                        v-if="localFullView"
+                        v-if="localFullView && entity.entity_type !== 'manuscript'"
                         :active-child-id="active_child_id"
                         @navigate="navigateToChild"
                     />
