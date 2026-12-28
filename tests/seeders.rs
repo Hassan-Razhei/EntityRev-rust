@@ -1,7 +1,7 @@
 use app::actions::system::commands::SystemCommand;
 use app::models::{
-    Activity, Audio, Book, Category, Comment, ContentNode, Deletion, Language, Manuscript, Note, Publisher, Series,
-    Tag, Topic, User, UserRole, Version, Video,
+    Activity, Audio, Book, Category, Comment, ContentNode, Deletion, Language, Manuscript, NodeRevision, Note,
+    Publisher, Series, Tag, Topic, User, UserRole, Version, Video,
 };
 use laravel::testing::prelude::*;
 
@@ -180,6 +180,23 @@ async fn the_db_seed_command_populates_the_archive_once(_app: Application) -> la
     assert_eq!(version.file_size_bytes, 26_738_688);
     assert_eq!(version.edition_number, 3);
     assert_eq!(version.publisher_id, Some(publisher.id));
+
+    SystemCommand::DbSeed.run().await?;
+    let content_revisions = NodeRevision::query()
+        .filter(NodeRevision::is_content_revision())
+        .count()
+        .await?;
+    assert!(
+        content_revisions > 0,
+        "seeded content revisions use the content_node type"
+    );
+    assert_eq!(
+        NodeRevision::query()
+            .filter(NodeRevision::node_type.ne(NodeRevision::CONTENT_NODE_TYPE) & NodeRevision::node_type.ne(""))
+            .count()
+            .await?,
+        0
+    );
 
     SystemCommand::DbSeed.run().await?;
     assert_eq!(counts().await?, first);

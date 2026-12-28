@@ -395,7 +395,7 @@ async fn revision(node: &ContentNode) -> laravel::Result<()> {
     }
 
     create!(NodeRevision::factory().for_node(node) {
-        node_type: node.node_type.value(),
+        node_type: NodeRevision::CONTENT_NODE_TYPE,
         title: node.title.as_str(),
         content_hash: node.slug.chars().take(64).collect::<String>(),
         content_html: node.content_html.clone(),

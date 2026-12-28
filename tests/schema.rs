@@ -45,7 +45,7 @@ async fn the_php_triggers_are_preserved(_app: Application) -> laravel::Result<()
     .await?
     .unwrap_or_default();
 
-    assert_eq!(triggers, 9);
+    assert_eq!(triggers, 10);
 
     Ok(())
 }
@@ -57,6 +57,7 @@ async fn the_content_tree_functions_are_preserved(_app: Application) -> laravel:
         "normalize_arabic_text",
         "fn_generate_entity_lock_key",
         "trg_sync_category_path",
+        "trg_sync_topic_path",
     ];
 
     for name in names {
@@ -349,6 +350,84 @@ async fn assert_constraint(table: &str, name: &str, expected: &[&str]) -> larave
             "expected constraint `{name}` to contain `{expected}`, found: {definition}"
         );
     }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn moving_a_category_updates_its_descendant_paths_and_depth(_app: Application) -> laravel::Result<()> {
+    use app::models::Category;
+    use laravel::model::update;
+
+    let root = Category::factory().create().await?;
+    let mut parent = Category::factory().child_of(&root).create().await?;
+    let child = Category::factory().child_of(&parent).create().await?;
+
+    let root_id = root.id;
+    let root_path: Option<String> = db::query!("SELECT path::text AS path FROM categories WHERE id = {root_id}")
+        .scalar()
+        .await?;
+    assert!(root_path.as_deref().is_some_and(|path| !path.is_empty()));
+
+    update!(parent {
+        parent_id: None::<laravel::str::Uuid>
+    })
+    .await?;
+
+    let parent_id = parent.id;
+    let child_id = child.id;
+    let parent_path: Option<String> = db::query!("SELECT path::text AS path FROM categories WHERE id = {parent_id}")
+        .scalar()
+        .await?;
+    let child_path: Option<String> = db::query!("SELECT path::text AS path FROM categories WHERE id = {child_id}")
+        .scalar()
+        .await?;
+    let child_depth: Option<i16> = db::query!("SELECT depth FROM categories WHERE id = {child_id}")
+        .scalar()
+        .await?;
+
+    let parent_path = parent_path.expect("the moved parent has a path");
+    let child_path = child_path.expect("the child has a path");
+    assert_ne!(child_path, parent_path);
+    assert!(
+        child_path.starts_with(&format!("{parent_path}.")),
+        "{child_path} should descend from {parent_path}"
+    );
+    assert_eq!(child_depth, Some(1));
+
+    Ok(())
+}
+
+async fn topic_path(id: laravel::str::Uuid) -> laravel::Result<Option<String>> {
+    db::query!("SELECT path::text AS path FROM topics WHERE id = {id}")
+        .scalar()
+        .await
+}
+
+#[laravel::test]
+async fn topics_maintain_ltree_paths_when_created_and_moved(_app: Application) -> laravel::Result<()> {
+    use app::models::Topic;
+    use laravel::model::update;
+
+    let root = Topic::factory().create().await?;
+    let mut child = Topic::factory().child_of(&root).create().await?;
+    let grandchild = Topic::factory().child_of(&child).create().await?;
+
+    let root_path = topic_path(root.id).await?.expect("the root has a path");
+    let child_path = topic_path(child.id).await?.expect("the child has a path");
+    let grandchild_path = topic_path(grandchild.id).await?.expect("the grandchild has a path");
+    assert!(child_path.starts_with(&format!("{root_path}.")));
+    assert!(grandchild_path.starts_with(&format!("{child_path}.")));
+
+    update!(child {
+        parent_id: None::<laravel::str::Uuid>
+    })
+    .await?;
+
+    let moved_child_path = topic_path(child.id).await?.expect("the moved child has a path");
+    let moved_grandchild_path = topic_path(grandchild.id).await?.expect("the descendant has a path");
+    assert!(!moved_child_path.starts_with(&format!("{root_path}.")));
+    assert!(moved_grandchild_path.starts_with(&format!("{moved_child_path}.")));
 
     Ok(())
 }
