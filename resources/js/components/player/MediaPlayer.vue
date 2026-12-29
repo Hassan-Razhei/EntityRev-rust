@@ -21,6 +21,7 @@ const props = withDefaults(
     defineProps<{
         src?: string | null;
         title?: string;
+        subtitle?: string | null;
         type?: MediaType;
         poster?: string | null;
         segments?: MediaSegment[];
@@ -28,6 +29,7 @@ const props = withDefaults(
         canManageSegments?: boolean;
         isStudioContext?: boolean;
         formatLabel?: string | null;
+        copySymbol?: string | null;
         channelsLabel?: string | null;
         sampleRateLabel?: string | null;
         durationHint?: number | null;
@@ -35,6 +37,7 @@ const props = withDefaults(
     {
         src: null,
         title: '',
+        subtitle: null,
         type: 'video',
         poster: null,
         segments: () => [],
@@ -42,6 +45,7 @@ const props = withDefaults(
         canManageSegments: true,
         isStudioContext: false,
         formatLabel: null,
+        copySymbol: null,
         channelsLabel: null,
         sampleRateLabel: null,
         durationHint: null,
@@ -418,12 +422,14 @@ const playlistWrapperClass = computed(() =>
                 <div class="flex min-w-0 flex-1 flex-col" :class="isWindowMode ? 'border-r border-[#222]' : ''">
                     <PlayerHeader
                         :title="title"
+                        :subtitle="subtitle"
                         :is-docked="isWindowMode ? store.isDocked : false"
                         :is-integrated="isWindowMode ? store.isIntegrated : false"
                         :is-collapsed="isCollapsed"
                         :size-mode="sizeMode"
                         :embedded="!isWindowMode"
                         :format-label="formatLabel"
+                        :copy-symbol="copySymbol"
                         @start-drag="startDrag"
                         @toggle-dock="handleToggleDock"
                         @cycle-size="cycleSize"

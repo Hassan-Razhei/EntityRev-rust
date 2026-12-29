@@ -65,6 +65,8 @@ beforeEach(() => {
     store.entity = {
         id: 'book-1',
         title: 'Book One',
+        subtitle: null,
+        copy_symbol: null,
         slug: 'book-one',
         entity_type: 'book',
         label: 'كتاب',

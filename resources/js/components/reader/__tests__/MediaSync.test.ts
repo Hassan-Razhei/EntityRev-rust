@@ -67,6 +67,8 @@ beforeEach(() => {
     reader.entity = {
         id: 'audio-1',
         title: 'Audio',
+        subtitle: null,
+        copy_symbol: null,
         slug: 'audio',
         entity_type: 'audio',
         label: 'صوتي',

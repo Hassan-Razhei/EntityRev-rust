@@ -82,6 +82,8 @@
                                 :src="source.src"
                                 :poster="posterUrl"
                                 :title="audio.title"
+                                :subtitle="audio.subtitle"
+                                :copy-symbol="audio.copy_symbol"
                                 type="audio"
                                 embedded
                                 :can-manage-segments="false"

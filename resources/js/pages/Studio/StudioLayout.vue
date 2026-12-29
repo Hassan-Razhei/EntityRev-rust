@@ -127,6 +127,8 @@ const loadMediaDocument = (): void => {
         {
             id: props.entity.id,
             title: props.entity.title,
+            subtitle: props.entity.subtitle,
+            copy_symbol: props.entity.copy_symbol,
             slug: props.entity.slug,
             entity_type: props.entity.entity_type,
             duration:

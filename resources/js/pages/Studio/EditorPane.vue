@@ -263,6 +263,8 @@ const handlePlayerSegmentChange = (segment: MediaSegment): void => {
                 <MediaPlayer
                     :src="mediaSource.src"
                     :title="entity.title"
+                    :subtitle="entity.subtitle"
+                    :copy-symbol="entity.copy_symbol"
                     :type="mediaType"
                     :segments="mediaStore.segments"
                     :can-manage-segments="true"

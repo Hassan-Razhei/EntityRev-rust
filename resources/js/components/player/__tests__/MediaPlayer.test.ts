@@ -109,7 +109,17 @@ const makeVideoScreenStub = (media: FakeMedia) =>
 
 const PlayerHeaderStub = defineComponent({
     name: 'PlayerHeader',
-    props: ['title', 'isDocked', 'isIntegrated', 'isCollapsed', 'sizeMode', 'embedded', 'formatLabel'],
+    props: [
+        'title',
+        'subtitle',
+        'copySymbol',
+        'isDocked',
+        'isIntegrated',
+        'isCollapsed',
+        'sizeMode',
+        'embedded',
+        'formatLabel',
+    ],
     emits: ['start-drag', 'toggle-dock', 'cycle-size', 'toggle-collapse', 'close'],
     template: `
         <div data-test="header">
@@ -386,6 +396,8 @@ describe('MediaPlayer source and child wiring', () => {
             {
                 src: '/stream/audio/lesson.mp3',
                 title: 'Lesson',
+                subtitle: 'Lesson Subtitle',
+                copySymbol: 'أ',
                 type: 'audio',
                 poster: '/poster.jpg',
                 durationHint: 90,
@@ -399,6 +411,8 @@ describe('MediaPlayer source and child wiring', () => {
         const header = wrapper.findComponent(PlayerHeaderStub);
         expect(header.props()).toMatchObject({
             title: 'Lesson',
+            subtitle: 'Lesson Subtitle',
+            copySymbol: 'أ',
             isCollapsed: true,
             embedded: false,
             formatLabel: 'MP3',

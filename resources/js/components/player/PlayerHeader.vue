@@ -4,7 +4,7 @@
 // from pointerdown on the bar; the embedded variant keeps only the title and
 // the collapse toggle.
 
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import PlayerIcon from './PlayerIcon.vue';
 import PlayerMenu from './PlayerMenu.vue';
@@ -12,21 +12,25 @@ import PlayerMenu from './PlayerMenu.vue';
 const props = withDefaults(
     defineProps<{
         title?: string;
+        subtitle?: string | null;
         isDocked?: boolean;
         isIntegrated?: boolean;
         isCollapsed?: boolean;
         sizeMode?: string;
         embedded?: boolean;
         formatLabel?: string | null;
+        copySymbol?: string | null;
     }>(),
     {
         title: '',
+        subtitle: null,
         isDocked: false,
         isIntegrated: false,
         isCollapsed: false,
         sizeMode: 'standard',
         embedded: false,
         formatLabel: null,
+        copySymbol: null,
     },
 );
 
@@ -37,6 +41,9 @@ const emit = defineEmits<{
     'start-drag': [event: PointerEvent];
     'toggle-collapse': [];
 }>();
+
+const headerTitle = computed(() => props.subtitle?.trim() || props.title);
+const copySymbolLabel = computed(() => props.copySymbol?.trim() ?? '');
 
 const isMenuOpen = ref(false);
 const toggleMenu = (): void => {
@@ -150,13 +157,20 @@ const sizeIcon = (): string => {
             <PlayerIcon :name="isCollapsed ? 'plus' : 'minus'" class="h-3 w-3" />
         </button>
 
-        <!-- Centered title. -->
+        <!-- Centered title and copy symbol. -->
         <div
-            class="pointer-events-none absolute top-1/2 left-1/2 flex h-full max-w-[40%] -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden select-none"
+            class="pointer-events-none absolute top-1/2 left-1/2 flex h-full max-w-[40%] -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-1.5 overflow-hidden select-none"
         >
-            <div class="marquee-container flex items-center whitespace-nowrap">
-                <div class="track-title text-[11px] font-medium text-[#aaaaaa]">{{ title }}</div>
+            <div class="marquee-container flex min-w-0 items-center overflow-hidden whitespace-nowrap">
+                <div class="track-title truncate text-[11px] font-medium text-[#aaaaaa]">{{ headerTitle }}</div>
             </div>
+            <span
+                v-if="copySymbolLabel"
+                class="copy-symbol shrink-0 rounded border border-yellow-500/30 bg-yellow-500/10 px-1.5 py-0.5 font-mono text-[9px] leading-none font-bold text-yellow-400"
+                dir="auto"
+            >
+                {{ copySymbolLabel }}
+            </span>
         </div>
 
         <!-- Brand (hidden when embedded). -->
@@ -197,6 +211,6 @@ const sizeIcon = (): string => {
 }
 
 .track-title {
-    flex-shrink: 0;
+    min-width: 0;
 }
 </style>

@@ -24,6 +24,8 @@ export interface ReaderHierarchyNode {
 export interface ReaderEntity {
     id: string;
     title: string;
+    subtitle: string | null;
+    copy_symbol: string | null;
     slug: string;
     entity_type: string;
     label: string;

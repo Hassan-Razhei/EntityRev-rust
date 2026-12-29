@@ -20,7 +20,7 @@
 | Prop | Shape/meaning |
 | --- | --- |
 | `type` | `"book" \| "manuscript" \| "audio" \| "video"` (`entity_kind` serialized as `type`) |
-| `entity` | `id`, `title`, `slug`, `entity_type`, `label` (Arabic type label), `is_media`, `is_restricted`, `stream_url`, `file_path`, `duration_ms` |
+| `entity` | `id`, `title`, `subtitle`, `copy_symbol`, `slug`, `entity_type`, `label` (Arabic type label), `is_media`, `is_restricted`, `stream_url`, `file_path`, `duration_ms` |
 | `content` | active node `content_json` or null |
 | `html_content` | active node `node.content()` (HTML else plain text) or `aggregate_content(nodes, type)` in full view |
 | `is_full_view` | true when no valid `child_id` given |
@@ -135,10 +135,10 @@ Path encoding encodes each segment preserving slashes. `mediaImageUrl` returns h
 ### Player store and element binding
 
 - `mediaStore.ts` singleton (`useMediaStore()`): floating window state (`isOpen=true`, `isCollapsed`, `isDocked`, `isIntegrated`, `isMaximized`, `isPlaylistOpen`, `sizeMode='standard'` values `mini|standard|theater|full`), `windowPos {left:343,top:150}`, `dimensions {width:500,height:480}` (audio height 240 on load), `currentMedia`, `segments`, `activeSegmentSlug`, `type='video'`, `currentTime`, `mediaDuration`, `seekRequest`, `isFloating` computed; actions clamp position to viewport, enforce 300x150 min dimensions, reset layout, cycle size, add/remove/update segments sorted by start, set active, request seek with timestamp, format/parse time.
-- `MediaPlayer.vue`: floating window mode uses shared store; `embedded` mode uses local collapsed/playlist/active state; emits timeupdate/ready/ended/segment-change/close/toggle-dock/toggle-playlist/add-segment/delete-segment/update-segment/navigate-full; integrates `VideoScreen` media element ref with `useMedia`; watches external seek requests; tracks active segment from currentTime while playing unless user navigates; supports segment management events.
+- `MediaPlayer.vue`: floating window mode uses shared store; `embedded` mode uses local collapsed/playlist/active state; passes `subtitle` and `copySymbol` to `PlayerHeader`, which shows the subtitle instead of `title` when non-empty (falling back to `title`) and `copySymbol` as a badge beside it when non-empty; emits timeupdate/ready/ended/segment-change/close/toggle-dock/toggle-playlist/add-segment/delete-segment/update-segment/navigate-full; integrates `VideoScreen` media element ref with `useMedia`; watches external seek requests; tracks active segment from currentTime while playing unless user navigates; supports segment management events.
 - `useMedia(mediaRef, events)`: unwraps ref/nested ref/element; binds play/pause/waiting/playing/timeupdate/loadedmetadata/ended/progress events on element change and cleans up on unmount; throttles timeupdate state/events to 250ms (`TIME_UPDATE_INTERVAL_MS`), enforces loop range every timeupdate before throttle; seek clamps `[0, duration || el.duration || Infinity]` with generation/fallback timers; volume preserves `lastAudibleVolume`, mute toggle; playback rate; loop point cycle start->end->clear; `formatMediaTime` mm:ss/hh:mm:ss; `parseMediaTime` validates HH:MM:SS, MM:SS, raw seconds bounds.
 - Keyboard shortcuts (`playerShortcuts.ts`): Space play/pause, ArrowRight seek forward, ArrowLeft backward, M mute, F fullscreen, ArrowUp/Down volume; blocked if player closed/collapsed, event defaultPrevented, editable or interactive target, or modifier.
-- `components/player/`: `MediaPlayer`, `PlayerControls`, `PlayerHeader`, `PlayerIcon`, `PlayerMenu`, `PlayerPlaylist`, `ResizeHandles`, `VideoScreen`.
+- `components/player/`: `MediaPlayer`, `PlayerControls`, `PlayerHeader` (subtitle falling back to title, plus optional `copy_symbol` badge), `PlayerIcon`, `PlayerMenu`, `PlayerPlaylist`, `ResizeHandles`, `VideoScreen`.
 
 ## Reader/media tests
 

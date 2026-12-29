@@ -273,8 +273,13 @@ async fn saving_a_position_requires_a_known_entity(app: Application) -> laravel:
 
 #[laravel::test]
 async fn media_readers_expose_playback_fields_and_timed_segments(app: Application) -> laravel::Result<()> {
-    let mut audio = Audio::factory().titled("Lesson One").create().await?;
+    let mut audio = Audio::factory()
+        .titled("Lesson One")
+        .with_copy_symbol("أ")
+        .create()
+        .await?;
     update!(audio {
+        subtitle: Some("Audio Subtitle".to_owned()),
         duration_ms: 65_000,
         file_path: Some("audio/lesson one.mp3".to_owned()),
         stream_url: Some("https://cdn.example.test/lesson.mp3".to_owned()),
@@ -305,6 +310,8 @@ async fn media_readers_expose_playback_fields_and_timed_segments(app: Applicatio
         .equals("entity.entity_type", "audio")
         .equals("entity.is_media", true)
         .equals("entity.duration_ms", 65_000)
+        .equals("entity.subtitle", "Audio Subtitle")
+        .equals("entity.copy_symbol", "أ")
         .equals("entity.file_path", "audio/lesson one.mp3")
         .equals("entity.stream_url", "https://cdn.example.test/lesson.mp3")
         .equals("hierarchy.0.id", first.id.to_string())
@@ -313,8 +320,9 @@ async fn media_readers_expose_playback_fields_and_timed_segments(app: Applicatio
         .equals("hierarchy.1.id", later.id.to_string())
         .equals("hierarchy.1.start_ms", 20_000);
 
-    let mut video = Video::factory().create().await?;
+    let mut video = Video::factory().with_copy_symbol("ب").create().await?;
     update!(video {
+        subtitle: Some("Video Subtitle".to_owned()),
         duration_ms: 0,
         stream_url: Some("https://cdn.example.test/clip.mp4".to_owned()),
         file_path: None,
@@ -329,6 +337,8 @@ async fn media_readers_expose_playback_fields_and_timed_segments(app: Applicatio
         .equals("entity.entity_type", "video")
         .equals("entity.is_media", true)
         .equals("entity.duration_ms", 0)
+        .equals("entity.subtitle", "Video Subtitle")
+        .equals("entity.copy_symbol", "ب")
         .equals("entity.file_path", serde_json::Value::Null)
         .equals("entity.stream_url", "https://cdn.example.test/clip.mp4");
 

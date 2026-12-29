@@ -67,6 +67,33 @@ describe('PlayerHeader window controls', () => {
         expect(wrapper.find('.pot-logo').text()).toContain('EntPlayer');
     });
 
+    it('shows the subtitle instead of the title and falls back when missing', async () => {
+        const wrapper = mountHeader({ title: 'Lesson', subtitle: '  Intro  ', copySymbol: '001' });
+
+        expect(wrapper.find('.track-title').text()).toBe('Intro');
+        expect(wrapper.find('.copy-symbol').text()).toBe('001');
+
+        await wrapper.setProps({ subtitle: null });
+        expect(wrapper.find('.track-title').text()).toBe('Lesson');
+
+        await wrapper.setProps({ subtitle: '   ' });
+        expect(wrapper.find('.track-title').text()).toBe('Lesson');
+    });
+
+    it('shows the copy symbol as a badge beside the title only when present', async () => {
+        const wrapper = mountHeader({ title: 'Lesson', copySymbol: '  ج-1  ' });
+
+        const badge = wrapper.find('.copy-symbol');
+        expect(badge.exists()).toBe(true);
+        expect(badge.text()).toBe('ج-1');
+
+        await wrapper.setProps({ copySymbol: null });
+        expect(wrapper.find('.copy-symbol').exists()).toBe(false);
+
+        await wrapper.setProps({ copySymbol: '   ' });
+        expect(wrapper.find('.copy-symbol').exists()).toBe(false);
+    });
+
     it('reflects size mode icons and labels', async () => {
         const wrapper = mountHeader({ sizeMode: 'mini' });
         const size = wrapper.find('[aria-label="تغيير حجم المشغّل"]');
@@ -158,6 +185,13 @@ describe('PlayerHeader embedded variant and menu', () => {
         const expand = wrapper.find('button[aria-label="توسيع المشغّل"]');
         expect(expand.attributes('aria-pressed')).toBe('true');
         expect(expand.find('[data-icon]').attributes('data-icon')).toBe('plus');
+    });
+
+    it('keeps the copy symbol badge in the embedded header when present', () => {
+        const wrapper = mountHeader({ embedded: true, title: 'Reader Title', copySymbol: '001' });
+
+        expect(wrapper.find('.copy-symbol').text()).toBe('001');
+        expect(wrapper.find('.track-title').text()).toBe('Reader Title');
     });
 
     it('toggles the brand menu with mouse and keyboard and closes on its events', async () => {

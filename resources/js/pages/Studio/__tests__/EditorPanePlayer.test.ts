@@ -53,7 +53,9 @@ const ENTITY: StudioEntity = {
     id: 'entity-1',
     entity_type: 'audio',
     title: 'Lesson One',
+    subtitle: 'Lesson Subtitle',
     original_title: null,
+    copy_symbol: '001',
     slug: 'lesson-one',
     label: 'صوتي',
     is_media: true,
@@ -175,6 +177,8 @@ describe('Studio EditorPane media player hosting', () => {
         expect(player.props()).toMatchObject({
             src: '/stream/audio/audio/lesson%20one.mp3',
             title: 'Lesson One',
+            subtitle: 'Lesson Subtitle',
+            copySymbol: '001',
             type: 'audio',
             durationHint: 120,
             canManageSegments: true,

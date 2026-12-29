@@ -82,6 +82,8 @@
                                 :src="source.src"
                                 :poster="posterUrl"
                                 :title="video.title"
+                                :subtitle="video.subtitle"
+                                :copy-symbol="video.copy_symbol"
                                 type="video"
                                 embedded
                                 :can-manage-segments="false"

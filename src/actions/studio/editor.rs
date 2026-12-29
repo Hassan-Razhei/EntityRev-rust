@@ -41,11 +41,29 @@ impl StudioEntity {
         }
     }
 
+    pub fn subtitle(&self) -> Option<&str> {
+        match self {
+            Self::Book(book) => book.subtitle.as_deref(),
+            Self::Manuscript(_) => None,
+            Self::Audio(audio) => audio.subtitle.as_deref(),
+            Self::Video(video) => video.subtitle.as_deref(),
+        }
+    }
+
     pub fn original_title(&self) -> Option<&str> {
         match self {
             Self::Book(book) => book.original_title.as_deref(),
             Self::Manuscript(manuscript) => manuscript.original_title.as_deref(),
             Self::Audio(_) | Self::Video(_) => None,
+        }
+    }
+
+    pub fn copy_symbol(&self) -> Option<&str> {
+        match self {
+            Self::Book(_) => None,
+            Self::Manuscript(manuscript) => manuscript.copy_symbol.as_deref(),
+            Self::Audio(audio) => audio.copy_symbol.as_deref(),
+            Self::Video(video) => video.copy_symbol.as_deref(),
         }
     }
 
@@ -111,7 +129,9 @@ pub struct StudioEntityProps {
     pub id: Uuid,
     pub entity_type: StudioEntityType,
     pub title: String,
+    pub subtitle: Option<String>,
     pub original_title: Option<String>,
+    pub copy_symbol: Option<String>,
     pub slug: String,
     pub label: &'static str,
     pub is_media: bool,
@@ -126,7 +146,9 @@ impl From<&StudioEntity> for StudioEntityProps {
             id: entity.id(),
             entity_type: entity.entity_type(),
             title: entity.title().to_owned(),
+            subtitle: entity.subtitle().map(str::to_owned),
             original_title: entity.original_title().map(str::to_owned),
+            copy_symbol: entity.copy_symbol().map(str::to_owned),
             slug: entity.slug().to_owned(),
             label: entity.entity_type().label(),
             is_media: entity.entity_type().is_media(),

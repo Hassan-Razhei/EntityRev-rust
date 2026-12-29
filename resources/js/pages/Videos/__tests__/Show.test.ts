@@ -124,6 +124,7 @@ describe('Videos/Show player integration', () => {
             makeVideo({
                 stream_url: 'https://cdn.example.test/lecture.mp4',
                 file_path: 'videos/lecture.mp4',
+                copy_symbol: 'د-2',
             }),
         );
         const player = wrapper.findComponent(MediaPlayer);
@@ -133,6 +134,8 @@ describe('Videos/Show player integration', () => {
         expect(player.props()).toMatchObject({
             src: 'https://cdn.example.test/lecture.mp4',
             title: 'Lecture One',
+            subtitle: 'Introduction',
+            copySymbol: 'د-2',
             type: 'video',
             embedded: true,
             canManageSegments: false,

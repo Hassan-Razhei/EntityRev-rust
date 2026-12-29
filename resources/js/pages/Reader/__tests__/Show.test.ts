@@ -56,6 +56,8 @@ const baseProps = (overrides: Partial<ReaderPageProps> = {}): ReaderPageProps =>
     entity: {
         id: 'audio-1',
         title: 'Lesson One',
+        subtitle: null,
+        copy_symbol: null,
         slug: 'lesson-one',
         entity_type: 'audio',
         label: 'صوتي',
@@ -198,7 +200,9 @@ afterEach(() => {
 
 describe('Reader hosting the player', () => {
     it('passes the resolved audio source and mapped segments to the embedded player', async () => {
-        const wrapper = mountReader();
+        const wrapper = mountReader({
+            entity: { ...baseProps().entity, subtitle: 'Lesson Subtitle', copy_symbol: 'ط-1' },
+        });
         const player = wrapper.findComponent(MediaPlayer);
 
         expect(player.exists()).toBe(true);
@@ -206,6 +210,8 @@ describe('Reader hosting the player', () => {
             src: '/stream/audio/audio/lesson%20one.mp3',
             type: 'audio',
             title: 'Lesson One',
+            subtitle: 'Lesson Subtitle',
+            copySymbol: 'ط-1',
             embedded: true,
             canManageSegments: false,
             durationHint: 65,

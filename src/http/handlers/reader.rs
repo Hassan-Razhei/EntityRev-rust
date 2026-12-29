@@ -27,6 +27,8 @@ pub struct ReaderSearchFilters {
 struct ReaderEntityProps {
     id: Uuid,
     title: String,
+    subtitle: Option<String>,
+    copy_symbol: Option<String>,
     slug: String,
     entity_type: StudioEntityType,
     label: &'static str,
@@ -42,6 +44,8 @@ impl From<&StudioEntity> for ReaderEntityProps {
         Self {
             id: entity.id(),
             title: entity.title().to_owned(),
+            subtitle: entity.subtitle().map(str::to_owned),
+            copy_symbol: entity.copy_symbol().map(str::to_owned),
             slug: entity.slug().to_owned(),
             entity_type: entity.entity_type(),
             label: entity.entity_type().label(),

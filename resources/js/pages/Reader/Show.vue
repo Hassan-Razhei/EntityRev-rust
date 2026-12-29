@@ -473,6 +473,8 @@ watch(
                         :src="source.src"
                         :type="entity.entity_type === 'audio' ? 'audio' : 'video'"
                         :title="entity.title"
+                        :subtitle="entity.subtitle"
+                        :copy-symbol="entity.copy_symbol"
                         :segments="mediaSegments"
                         :can-manage-segments="false"
                         :duration-hint="entity.duration_ms !== null ? entity.duration_ms / 1000 : null"

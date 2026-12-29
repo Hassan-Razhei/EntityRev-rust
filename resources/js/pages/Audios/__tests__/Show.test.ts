@@ -118,6 +118,7 @@ describe('Audios/Show player integration', () => {
             makeAudio({
                 stream_url: 'https://cdn.example.test/lecture.mp3',
                 file_path: 'audio/lesson.mp3',
+                copy_symbol: 'ج-1',
             }),
         );
         const player = wrapper.findComponent(MediaPlayer);
@@ -127,6 +128,8 @@ describe('Audios/Show player integration', () => {
         expect(player.props()).toMatchObject({
             src: 'https://cdn.example.test/lecture.mp3',
             title: 'Lesson One',
+            subtitle: 'Introduction',
+            copySymbol: 'ج-1',
             type: 'audio',
             embedded: true,
             canManageSegments: false,

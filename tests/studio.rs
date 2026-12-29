@@ -172,6 +172,90 @@ async fn studio_entity_props_include_original_title_for_books_and_manuscripts(ap
 }
 
 #[laravel::test]
+async fn studio_entity_props_include_copy_symbol_for_manuscripts_and_media(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let book = Book::factory().create().await?;
+    let manuscript = Manuscript::factory().with_copy_symbol("أ").create().await?;
+    let audio = Audio::factory().with_copy_symbol("ج-1").create().await?;
+    let video = Video::factory().with_copy_symbol("د-2").create().await?;
+
+    app.get(studio_url("book", &book.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entity.copy_symbol", serde_json::Value::Null);
+    app.get(studio_url("manuscript", &manuscript.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entity.copy_symbol", "أ");
+    app.get(studio_url("audio", &audio.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entity.copy_symbol", "ج-1");
+    app.get(studio_url("video", &video.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entity.copy_symbol", "د-2");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn studio_entity_props_include_subtitle_for_books_and_media(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let mut book = Book::factory().create().await?;
+    update!(book {
+        subtitle: Some("Book Subtitle".to_owned())
+    })
+    .await?;
+    let manuscript = Manuscript::factory().create().await?;
+    let mut audio = Audio::factory().create().await?;
+    update!(audio {
+        subtitle: Some("Audio Subtitle".to_owned())
+    })
+    .await?;
+    let mut video = Video::factory().create().await?;
+    update!(video {
+        subtitle: Some("Video Subtitle".to_owned())
+    })
+    .await?;
+
+    app.get(studio_url("book", &book.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entity.subtitle", "Book Subtitle");
+    app.get(studio_url("manuscript", &manuscript.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entity.subtitle", serde_json::Value::Null);
+    app.get(studio_url("audio", &audio.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entity.subtitle", "Audio Subtitle");
+    app.get(studio_url("video", &video.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entity.subtitle", "Video Subtitle");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn studio_props_include_the_visual_map_for_each_entity_type(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Editor).create().await?;
 

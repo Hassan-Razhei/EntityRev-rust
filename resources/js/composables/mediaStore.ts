@@ -19,6 +19,8 @@ export interface MediaWindowDimensions {
 /** The media object loaded into the player. */
 export interface MediaItem {
     title?: string;
+    subtitle?: string | null;
+    copy_symbol?: string | null;
     poster?: string;
     duration?: number;
     [key: string]: unknown;
