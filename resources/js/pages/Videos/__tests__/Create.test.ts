@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const mocks = vi.hoisted(() => ({
@@ -45,6 +46,35 @@ const wrappers: Array<{ unmount: () => void }> = [];
 const mountPage = () => { const w = mount(VideosCreate, { props: options, global: { stubs: { AppLayout: AppLayoutStub } } }); wrappers.push(w); return w; };
 afterEach(() => { while (wrappers.length > 0) wrappers.pop()?.unmount(); mocks.post.mockReset(); mocks.patch.mockReset(); mocks.uploadResourceFile.mockReset(); mocks.forms.length = 0; document.body.innerHTML = ''; });
 describe('Videos/Create form', () => {
+    it('renders the copy symbol field with an event hint and submits its value', async () => {
+        const wrapper = mountPage();
+        const input = wrapper.find('#copy_symbol');
+        expect(input.exists()).toBe(true);
+        expect(input.attributes('type')).toBe('text');
+        expect(input.attributes('maxlength')).toBe('20');
+        expect(input.attributes('dir')).toBe('auto');
+        expect(wrapper.text()).toContain('رمز التسجيل');
+        expect(wrapper.text()).toContain('أدخل رمز الحدث أولًا؛ الرمز بلا مجموعة قد يفقد معناه.');
+        await wrapper.find('#event_code').setValue('EV-1');
+        await nextTick();
+        expect(wrapper.text()).not.toContain('أدخل رمز الحدث أولًا؛ الرمز بلا مجموعة قد يفقد معناه.');
+        await wrapper.find('#title').setValue('المحاضرة الأولى');
+        await wrapper.find('#copy_symbol').setValue('ج');
+        await wrapper.find('form').trigger('submit');
+        expect(mocks.post).toHaveBeenCalledWith(
+            '/videos',
+            expect.objectContaining({
+                event_code: 'EV-1',
+                copy_symbol: 'ج',
+            }),
+        );
+    });
+    it('shows the copy symbol validation error', async () => {
+        const wrapper = mountPage();
+        mocks.forms[0]!.errors.copy_symbol = 'رمز التسجيل مستخدم مسبقًا داخل نفس الحدث.';
+        await nextTick();
+        expect(wrapper.text()).toContain('رمز التسجيل مستخدم مسبقًا داخل نفس الحدث.');
+    });
     it('submits transformed video fields', async () => {
         const wrapper = mountPage();
         await wrapper.find('#title').setValue('المحاضرة الأولى');
@@ -61,7 +91,7 @@ describe('Videos/Create form', () => {
         await wrapper.find('#category_ids').setValue(['category-1']);
         await wrapper.find('form').trigger('submit');
         expect(mocks.post).toHaveBeenCalledWith('/videos', expect.objectContaining({
-            title: 'المحاضرة الأولى', season_number: 2, episode_number: null, duration_ms: 90000,
+            title: 'المحاضرة الأولى', copy_symbol: '', season_number: 2, episode_number: null, duration_ms: 90000,
             series_id: 'series-1', base_video_id: 'video-1', keep_priority: 10,
             animated_preview_path: 'previews/lecture.gif', audio_id: null, book_id: 'book-1',
             author_ids: ['author-1'], category_ids: ['category-1'],

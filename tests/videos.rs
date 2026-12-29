@@ -281,6 +281,7 @@ async fn the_show_page_displays_a_video(app: Application) -> laravel::Result<()>
         .with_keep_priority(8)
         .with_source("imports/videos/lecture", modified_at)
         .with_animated_preview("previews/lecture.gif")
+        .with_copy_symbol("أ")
         .create()
         .await?;
 
@@ -292,6 +293,7 @@ async fn the_show_page_displays_a_video(app: Application) -> laravel::Result<()>
         .component("Videos/Show")
         .equals("video.title", "Lecture One")
         .equals("video.slug", video.slug)
+        .equals("video.copy_symbol", "أ")
         .equals("video.base_video.title", "Original Lecture")
         .equals("video.keep_priority", 8)
         .equals("video.folder", "imports/videos/lecture")
@@ -335,7 +337,11 @@ async fn the_show_page_exposes_video_playback_fields(app: Application) -> larave
 #[laravel::test]
 async fn the_edit_form_is_filled_with_the_video(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Cataloger).create().await?;
-    let video = Video::factory().titled("Lecture One").create().await?;
+    let video = Video::factory()
+        .titled("Lecture One")
+        .with_copy_symbol("ب")
+        .create()
+        .await?;
     Video::factory().titled("Original Lecture").create().await?;
 
     app.get(format!("/videos/{}/edit", video.id))
@@ -345,6 +351,7 @@ async fn the_edit_form_is_filled_with_the_video(app: Application) -> laravel::Re
         .assert_inertia()
         .component("Videos/Edit")
         .equals("video.title", "Lecture One")
+        .equals("video.copy_symbol", "ب")
         .equals("statuses.0.value", "draft")
         .equals("base_videos.0.label", "Original Lecture")
         .missing("base_videos.1");
@@ -389,6 +396,275 @@ async fn a_curator_can_update_a_video(app: Application) -> laravel::Result<()> {
         .await
         .assert_redirect()
         .assert_invalid(&["base_video_id"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn video_copy_symbol_is_trimmed_blank_is_null_and_length_is_limited(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    app.post("/videos")
+        .acting_as(&user)
+        .form([
+            ("title", "Padded video symbol"),
+            ("event_code", "VID-PAD"),
+            ("copy_symbol", "  أ  "),
+        ])
+        .await
+        .assert_redirect();
+
+    let padded = Video::first_where(Video::title.eq("Padded video symbol"))
+        .await?
+        .expect("the padded video was stored");
+    assert_eq!(padded.copy_symbol.as_deref(), Some("أ"));
+
+    app.post("/videos")
+        .acting_as(&user)
+        .form([
+            ("title", "Blank video symbol"),
+            ("event_code", "VID-BLANK"),
+            ("copy_symbol", "   "),
+        ])
+        .await
+        .assert_redirect();
+
+    let blank = Video::first_where(Video::title.eq("Blank video symbol"))
+        .await?
+        .expect("the blank video was stored");
+    assert_eq!(blank.copy_symbol, None);
+
+    let too_long = "أ".repeat(21);
+    app.post("/videos")
+        .acting_as(&user)
+        .form([
+            ("title", "Too long video symbol"),
+            ("event_code", "VID-LONG"),
+            ("copy_symbol", too_long.as_str()),
+        ])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["copy_symbol"]);
+    assert!(
+        Video::first_where(Video::title.eq("Too long video symbol"))
+            .await?
+            .is_none()
+    );
+
+    let exact = "أ".repeat(20);
+    app.post("/videos")
+        .acting_as(&user)
+        .form([
+            ("title", "Exact video symbol"),
+            ("event_code", "VID-EXACT"),
+            ("copy_symbol", exact.as_str()),
+        ])
+        .await
+        .assert_redirect();
+    let exact_row = Video::first_where(Video::title.eq("Exact video symbol"))
+        .await?
+        .expect("the exact-length symbol was stored");
+    assert_eq!(exact_row.copy_symbol.as_deref(), Some(exact.as_str()));
+
+    for (title, symbol) in [("Hamza video symbol", "أ"), ("Alef video symbol", "ا")] {
+        app.post("/videos")
+            .acting_as(&user)
+            .form([("title", title), ("event_code", "VID-HAMZA"), ("copy_symbol", symbol)])
+            .await
+            .assert_redirect();
+    }
+    let hamza_symbols = Video::query().filter(Video::event_code.eq("VID-HAMZA")).get().await?;
+    assert_eq!(hamza_symbols.len(), 2);
+    assert!(hamza_symbols.iter().any(|row| row.copy_symbol.as_deref() == Some("أ")));
+    assert!(hamza_symbols.iter().any(|row| row.copy_symbol.as_deref() == Some("ا")));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn video_copy_symbol_is_unique_per_event_code_including_soft_deleted_rows(
+    app: Application,
+) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let mut existing = Video::factory()
+        .titled("Existing video")
+        .with_copy_symbol("أ")
+        .create()
+        .await?;
+    update!(existing {
+        event_code: Some("VID-GRP".to_owned())
+    })
+    .await?;
+
+    app.post("/videos")
+        .acting_as(&user)
+        .form([
+            ("title", "Duplicate video"),
+            ("event_code", "VID-GRP"),
+            ("copy_symbol", "أ"),
+        ])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["copy_symbol"])
+        .assert_invalid_messages(&[("copy_symbol", "رمز التسجيل مستخدم مسبقًا داخل نفس الحدث.")]);
+    assert!(Video::first_where(Video::title.eq("Duplicate video")).await?.is_none());
+
+    app.post("/videos")
+        .acting_as(&user)
+        .form([
+            ("title", "Other event video"),
+            ("event_code", "VID-OTHER"),
+            ("copy_symbol", "أ"),
+        ])
+        .await
+        .assert_redirect();
+    let other = Video::first_where(Video::title.eq("Other event video"))
+        .await?
+        .expect("the video under another event code was stored");
+    assert_eq!(other.copy_symbol.as_deref(), Some("أ"));
+
+    for title in ["Null video one", "Null video two"] {
+        app.post("/videos")
+            .acting_as(&user)
+            .form([("title", title), ("event_code", "VID-NULL"), ("copy_symbol", "")])
+            .await
+            .assert_redirect();
+    }
+    let null_symbols = Video::query().filter(Video::event_code.eq("VID-NULL")).get().await?;
+    assert_eq!(null_symbols.len(), 2);
+    assert!(null_symbols.iter().all(|video| video.copy_symbol.is_none()));
+
+    update!(existing {
+        deleted_at: Some(laravel::now())
+    })
+    .await?;
+    app.post("/videos")
+        .acting_as(&user)
+        .form([
+            ("title", "Reuses deleted video symbol"),
+            ("event_code", "VID-GRP"),
+            ("copy_symbol", "  أ  "),
+        ])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["copy_symbol"])
+        .assert_invalid_messages(&[("copy_symbol", "رمز التسجيل مستخدم مسبقًا داخل نفس الحدث.")]);
+    assert!(
+        Video::first_where(Video::title.eq("Reuses deleted video symbol"))
+            .await?
+            .is_none()
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn updating_a_video_copy_symbol_enforces_uniqueness_and_supports_partial_updates(
+    app: Application,
+) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let mut first = Video::factory()
+        .titled("First video copy")
+        .with_copy_symbol("أ")
+        .create()
+        .await?;
+    update!(first {
+        event_code: Some("VID-UPD".to_owned())
+    })
+    .await?;
+    let mut second = Video::factory()
+        .titled("Second video copy")
+        .with_copy_symbol("ب")
+        .create()
+        .await?;
+    update!(second {
+        event_code: Some("VID-UPD".to_owned())
+    })
+    .await?;
+    let mut third = Video::factory()
+        .titled("Third video copy")
+        .with_copy_symbol("أ")
+        .create()
+        .await?;
+    update!(third {
+        event_code: Some("VID-OTHER".to_owned())
+    })
+    .await?;
+
+    let second_uri = format!("/videos/{}", second.id);
+    let third_uri = format!("/videos/{}", third.id);
+
+    app.patch(&second_uri)
+        .acting_as(&user)
+        .form([("copy_symbol", "أ")])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["copy_symbol"])
+        .assert_invalid_messages(&[("copy_symbol", "رمز التسجيل مستخدم مسبقًا داخل نفس الحدث.")]);
+    assert_eq!(Video::find_or_fail(second.id).await?.copy_symbol.as_deref(), Some("ب"));
+
+    app.patch(&third_uri)
+        .acting_as(&user)
+        .form([("event_code", "VID-UPD")])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["copy_symbol"]);
+    assert_eq!(
+        Video::find_or_fail(third.id).await?.event_code.as_deref(),
+        Some("VID-OTHER")
+    );
+
+    update!(first {
+        deleted_at: Some(laravel::now())
+    })
+    .await?;
+    app.patch(&third_uri)
+        .acting_as(&user)
+        .form([("event_code", "VID-UPD")])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["copy_symbol"]);
+
+    app.patch(&second_uri)
+        .acting_as(&user)
+        .form([("title", "Second video renamed")])
+        .await
+        .assert_redirect_to(format!("/videos/{}", second.id));
+    let renamed = Video::find_or_fail(second.id).await?;
+    assert_eq!(renamed.title, "Second video renamed");
+    assert_eq!(renamed.copy_symbol.as_deref(), Some("ب"));
+
+    app.patch(&second_uri)
+        .acting_as(&user)
+        .form([("event_code", "VID-UPD"), ("copy_symbol", "ب")])
+        .await
+        .assert_redirect_to(format!("/videos/{}", second.id));
+    assert_eq!(Video::find_or_fail(second.id).await?.copy_symbol.as_deref(), Some("ب"));
+
+    app.patch(&second_uri)
+        .acting_as(&user)
+        .form([("copy_symbol", "ج")])
+        .await
+        .assert_redirect_to(format!("/videos/{}", second.id));
+    assert_eq!(Video::find_or_fail(second.id).await?.copy_symbol.as_deref(), Some("ج"));
+
+    let patch_too_long = "ب".repeat(21);
+    app.patch(&second_uri)
+        .acting_as(&user)
+        .form([("copy_symbol", patch_too_long.as_str())])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["copy_symbol"]);
+    assert_eq!(Video::find_or_fail(second.id).await?.copy_symbol.as_deref(), Some("ج"));
+
+    app.patch(&second_uri)
+        .acting_as(&user)
+        .form([("copy_symbol", "   ")])
+        .await
+        .assert_redirect_to(format!("/videos/{}", second.id));
+    let cleared = Video::find_or_fail(second.id).await?;
+    assert_eq!(cleared.copy_symbol, None);
+    assert_eq!(cleared.event_code.as_deref(), Some("VID-UPD"));
 
     Ok(())
 }

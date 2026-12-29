@@ -52,12 +52,13 @@ Use sibling handlers as templates:
 
 ## Add a migration
 
-- Create a new timestamped migration under `database/migrations/`; `laravel make:migration` exists, or follow existing naming conventions.
+- Create a new timestamped migration under `database/migrations/`; `laravel make:migration` exists, or follow existing naming conventions. During local pre-release development before deploy you may instead edit an existing unshipped migration (see policy below).
 - Raw SQL dumps use `const SQL: &str = r#"..."#;` with `pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()>` calling `tx.query(SQL).unprepared().await?`.
 - Schema-builder style is allowed (see `2026_12_15_000000_create_rust_sessions_table.rs`).
 - `build.rs` watches `database/migrations`; tests automatically rebuild isolated DB copies when source/migrations change (`touch src/app.rs` forces it).
 - Avoid destructive migrations without explicit need; update `docs/database.md` and `docs/database-schema.md` when schema changes.
-- Current pre-release schema additions (series hierarchy, nullable `seriables.position`, media provenance columns) live inside the existing imported migrations (`000020`, `000023`, `000024`, `000040`); existing local databases need a rebuild (`laravel migrate:fresh`) to pick them up.
+- Current pre-release schema additions live inside the existing imported migrations: series hierarchy, nullable `seriables.position`, media provenance columns, and `copy_symbol` columns/comments with full composite unique indexes (`000019`, `000020`, `000023`, `000024`, `000040`). Existing local databases need a rebuild (`laravel migrate:fresh --seed`) to pick them up.
+- Migration policy: the framework has no down/rollback. After a migration has been released or applied to a shared/production database, write a new forward migration only and never edit applied migrations. Editing existing unshipped migrations is allowed only during local pre-release development before deploy, followed by `laravel migrate:fresh --seed` on local databases.
 
 ## Add a console command or schedule
 

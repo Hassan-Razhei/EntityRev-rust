@@ -85,6 +85,8 @@ pub struct NewAudio {
     pub subtitle: Option<String>,
     #[validate(max_length(50))]
     pub event_code: Option<String>,
+    #[validate(max_length(20))]
+    pub copy_symbol: Option<String>,
     #[serde(default)]
     pub status: MediaStatus,
     #[serde(default)]
@@ -153,9 +155,19 @@ pub struct NewAudio {
 }
 
 pub async fn store(valid: ValidRequest<NewAudio>) -> laravel::Result<Redirect> {
-    let (input, request) = valid.into_parts();
+    let (mut input, request) = valid.into_parts();
+    input.copy_symbol = normalize_copy_symbol(input.copy_symbol);
+    if copy_symbol_taken(input.event_code.as_deref(), input.copy_symbol.as_deref(), None).await? {
+        invalid!(copy_symbol => "رمز التسجيل مستخدم مسبقًا داخل نفس الحدث.");
+    }
     let slug = Audio::unique_slug(&input.title).await?;
-    let audio = create!(Audio { slug, ..&input }).await?;
+    let audio = match create!(Audio { slug, ..&input }).await {
+        Ok(audio) => audio,
+        Err(error) if is_copy_symbol_conflict(&error) => {
+            invalid!(copy_symbol => "رمز التسجيل مستخدم مسبقًا داخل نفس الحدث.");
+        }
+        Err(error) => return Err(error),
+    };
 
     audio.authors().sync(&input.author_ids).await?;
     audio.categories().sync(&input.category_ids).await?;
@@ -222,6 +234,8 @@ pub struct UpdateAudio {
     pub subtitle: Sometimes<Option<String>>,
     #[validate(max_length(50))]
     pub event_code: Sometimes<Option<String>>,
+    #[validate(max_length(20))]
+    pub copy_symbol: Sometimes<Option<String>>,
     pub status: Sometimes<MediaStatus>,
     pub is_restricted: Sometimes<bool>,
     #[validate(max_length(50))]
@@ -283,7 +297,7 @@ pub async fn update(
     mut audio: Audio,
     valid: ValidRequest<UpdateAudio>,
 ) -> laravel::Result<Redirect> {
-    let (input, request) = valid.into_parts();
+    let (mut input, request) = valid.into_parts();
     ensure_visible(&audio)?;
     if audio.is_restricted && !user.can_view_restricted() {
         laravel::abort!(403, "هذا التسجيل الصوتي مقيّد الوصول.");
@@ -295,7 +309,27 @@ pub async fn update(
         invalid!(base_audio_id => "لا يمكن أن يكون التسجيل الأصلي هو نفسه.");
     }
 
-    update!(audio { ..&input }).await?;
+    input.copy_symbol = normalize_sometimes_copy_symbol(input.copy_symbol);
+    let effective_event_code = input
+        .event_code
+        .present()
+        .map(|code| code.as_deref())
+        .unwrap_or(audio.event_code.as_deref());
+    let effective_copy_symbol = input
+        .copy_symbol
+        .present()
+        .map(|symbol| symbol.as_deref())
+        .unwrap_or(audio.copy_symbol.as_deref());
+    if copy_symbol_taken(effective_event_code, effective_copy_symbol, Some(audio.id)).await? {
+        invalid!(copy_symbol => "رمز التسجيل مستخدم مسبقًا داخل نفس الحدث.");
+    }
+
+    if let Err(error) = update!(audio { ..&input }).await {
+        if is_copy_symbol_conflict(&error) {
+            invalid!(copy_symbol => "رمز التسجيل مستخدم مسبقًا داخل نفس الحدث.");
+        }
+        return Err(error);
+    }
 
     if let Some(author_ids) = input.author_ids.present() {
         audio.authors().sync(author_ids).await?;
@@ -336,6 +370,51 @@ fn ensure_visible(audio: &Audio) -> laravel::Result<()> {
     }
 
     Ok(())
+}
+
+fn is_copy_symbol_conflict(error: &laravel::Error) -> bool {
+    if !laravel::db::is_unique_violation(error) {
+        return false;
+    }
+
+    error
+        .downcast_ref::<laravel::db::DatabaseError>()
+        .and_then(|error| error.as_server_error())
+        .and_then(|error| error.constraint.as_deref())
+        == Some("uq_audios_event_copy_symbol")
+}
+
+async fn copy_symbol_taken(
+    event_code: Option<&str>,
+    copy_symbol: Option<&str>,
+    ignore_id: Option<Uuid>,
+) -> laravel::Result<bool> {
+    let Some(event_code) = event_code.filter(|code| !code.trim().is_empty()) else {
+        return Ok(false);
+    };
+    let Some(copy_symbol) = copy_symbol else {
+        return Ok(false);
+    };
+
+    let mut query = Audio::query().filter(Audio::event_code.eq(event_code) & Audio::copy_symbol.eq(copy_symbol));
+    if let Some(id) = ignore_id {
+        query = query.filter(Audio::id.ne(id));
+    }
+
+    query.exists().await
+}
+
+fn normalize_sometimes_copy_symbol(symbol: Sometimes<Option<String>>) -> Sometimes<Option<String>> {
+    match symbol {
+        Sometimes::Missing => Sometimes::Missing,
+        Sometimes::Present(value) => Sometimes::Present(normalize_copy_symbol(value)),
+    }
+}
+
+fn normalize_copy_symbol(symbol: Option<String>) -> Option<String> {
+    symbol
+        .map(|symbol| symbol.trim().to_owned())
+        .filter(|symbol| !symbol.is_empty())
 }
 
 fn lecture() -> String {

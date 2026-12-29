@@ -169,6 +169,7 @@ pub struct ManuscriptRow {
     pub id: Uuid,
     pub serial: String,
     pub work_code: Option<String>,
+    pub copy_symbol: Option<String>,
     pub title: String,
     pub original_title: Option<String>,
     pub slug: String,
@@ -200,6 +201,7 @@ pub struct AudioRow {
     pub id: Uuid,
     pub serial: String,
     pub event_code: Option<String>,
+    pub copy_symbol: Option<String>,
     pub title: String,
     pub slug: String,
     pub author: Option<String>,
@@ -222,6 +224,7 @@ pub struct VideoRow {
     pub id: Uuid,
     pub serial: String,
     pub event_code: Option<String>,
+    pub copy_symbol: Option<String>,
     pub title: String,
     pub slug: String,
     pub author: Option<String>,
@@ -520,6 +523,7 @@ fn manuscripts(filters: &CockpitFilters) -> db::Builder<Manuscript> {
         "الأقدم" => (Manuscript::created_at, "asc"),
         "أبجدياً" => (Manuscript::title, "asc"),
         "الأجزاء" => (Manuscript::parts, "desc"),
+        "رمز النسخة" => (Manuscript::copy_symbol, "asc"),
     })
 }
 
@@ -543,6 +547,7 @@ fn audios(filters: &CockpitFilters) -> db::Builder<Audio> {
         "الأقدم" => (Audio::created_at, "asc"),
         "أبجدياً" => (Audio::title, "asc"),
         "المدة" => (Audio::duration_ms, "desc"),
+        "رمز التسجيل" => (Audio::copy_symbol, "asc"),
     })
 }
 
@@ -566,6 +571,7 @@ fn videos(filters: &CockpitFilters) -> db::Builder<Video> {
         "الأقدم" => (Video::created_at, "asc"),
         "أبجدياً" => (Video::title, "asc"),
         "المدة" => (Video::duration_ms, "desc"),
+        "رمز التسجيل" => (Video::copy_symbol, "asc"),
     })
 }
 
@@ -805,6 +811,7 @@ fn manuscript_row(manuscript: Manuscript) -> ManuscriptRow {
         id: manuscript.id,
         serial: serial(manuscript.serial_number),
         work_code: optional_text(manuscript.work_code),
+        copy_symbol: optional_text(manuscript.copy_symbol),
         title: manuscript.title,
         original_title,
         slug: manuscript.slug,
@@ -848,6 +855,7 @@ fn audio_row(audio: Audio) -> AudioRow {
         id: audio.id,
         serial: serial(audio.serial_number),
         event_code: optional_text(audio.event_code),
+        copy_symbol: optional_text(audio.copy_symbol),
         title: audio.title,
         slug: audio.slug,
         author,
@@ -880,6 +888,7 @@ fn video_row(video: Video) -> VideoRow {
         id: video.id,
         serial: serial(video.serial_number),
         event_code: optional_text(video.event_code),
+        copy_symbol: optional_text(video.copy_symbol),
         title: video.title,
         slug: video.slug,
         author,
@@ -1597,6 +1606,7 @@ const MANUSCRIPT_COLUMNS: &[&str] = &[
     "status",
     "is_restricted",
     "work_code",
+    "copy_symbol",
     "catalog_number",
     "parts",
     "book_id",
@@ -1659,6 +1669,7 @@ const AUDIO_COLUMNS: &[&str] = &[
     "subtitle",
     "slug",
     "event_code",
+    "copy_symbol",
     "status",
     "is_restricted",
     "content_type",
@@ -1716,6 +1727,7 @@ const VIDEO_COLUMNS: &[&str] = &[
     "subtitle",
     "slug",
     "event_code",
+    "copy_symbol",
     "status",
     "is_restricted",
     "content_type",

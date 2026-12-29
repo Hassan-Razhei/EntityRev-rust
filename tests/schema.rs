@@ -269,6 +269,67 @@ async fn entity_code_columns_are_renamed_to_work_code_and_event_code(_app: Appli
 }
 
 #[laravel::test]
+async fn copy_symbol_columns_and_composite_unique_indexes_exist(_app: Application) -> laravel::Result<()> {
+    for (table, group_column, comment, index_name) in [
+        (
+            "manuscripts",
+            "work_code",
+            "رمز النسخة",
+            "uq_manuscripts_work_copy_symbol",
+        ),
+        ("audios", "event_code", "رمز التسجيل", "uq_audios_event_copy_symbol"),
+        ("videos", "event_code", "رمز التسجيل", "uq_videos_event_copy_symbol"),
+    ] {
+        assert_column(table, "copy_symbol", "character varying", "YES").await?;
+
+        let length = db::query!(
+            "SELECT character_maximum_length FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = {table} AND column_name = 'copy_symbol'"
+        )
+        .scalar::<i32>()
+        .await?;
+        assert_eq!(length, Some(20), "expected {table}.copy_symbol to be varchar(20)");
+        let default = db::query!(
+            "SELECT column_default FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = {table} AND column_name = 'copy_symbol'"
+        )
+        .scalar::<Option<String>>()
+        .await?
+        .flatten();
+        assert!(default.is_none(), "expected {table}.copy_symbol to have no default");
+
+        let column_comment = db::query!(
+            "SELECT d.description FROM pg_description d
+             JOIN pg_class c ON c.oid = d.objoid
+             JOIN pg_namespace n ON n.oid = c.relnamespace
+             JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = d.objsubid
+             WHERE n.nspname = 'public' AND c.relname = {table} AND a.attname = 'copy_symbol'
+               AND d.classoid = 'pg_class'::regclass"
+        )
+        .scalar::<String>()
+        .await?;
+        assert_eq!(column_comment.as_deref(), Some(comment));
+
+        let definition = db::query!(
+            "SELECT indexdef FROM pg_indexes
+             WHERE schemaname = 'public' AND tablename = {table} AND indexname = {index_name}"
+        )
+        .scalar::<String>()
+        .await?;
+        let expected =
+            format!("CREATE UNIQUE INDEX {index_name} ON public.{table} USING btree ({group_column}, copy_symbol)");
+        assert_eq!(
+            definition.as_deref(),
+            Some(expected.as_str()),
+            "expected a full composite unique index without a partial predicate"
+        );
+        assert!(!definition.as_deref().unwrap_or_default().contains("WHERE"));
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_categorizables_pivot_stays_unique(_app: Application) -> laravel::Result<()> {
     let definition = db::query!(
         "SELECT indexdef FROM pg_indexes

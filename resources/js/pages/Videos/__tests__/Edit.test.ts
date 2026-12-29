@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const mocks = vi.hoisted(() => ({
@@ -36,7 +37,7 @@ vi.mock('../../../composables/resourceUpload', async (importOriginal) => {
 import VideosEdit from '../Edit.vue';
 const AppLayoutStub = { name: 'AppLayout', props: ['title'], template: '<div><slot /></div>' };
 const makeVideo = (overrides: Record<string, unknown> = {}) => ({
-    id: 'video-1', title: 'المحاضرة الأولى', subtitle: 'مقدمة', event_code: 'VD-1', status: 'published', is_restricted: false,
+    id: 'video-1', title: 'المحاضرة الأولى', subtitle: 'مقدمة', event_code: 'VD-1', copy_symbol: 'ج', status: 'published', is_restricted: false,
     content_type: 'lecture', speaker: 'ابن سينا', series_id: 'series-1', base_video_id: 'video-2', keep_priority: 4,
     animated_preview_path: 'previews/old.gif', folder: 'imports/videos/lecture',
     file_last_modified_at: '2026-12-01T10:00:00Z', season_number: 2, episode_number: 4,
@@ -62,7 +63,9 @@ describe('Videos/Edit form', () => {
         expect((wrapper.find('#title').element as HTMLInputElement).value).toBe('المحاضرة الأولى');
         expect((wrapper.find('#file_path').element as HTMLInputElement).value).toBe('videos/lecture.mp4');
         expect((wrapper.find('#keep_priority').element as HTMLInputElement).value).toBe('4');
+        expect((wrapper.find('#copy_symbol').element as HTMLInputElement).value).toBe('ج');
         await wrapper.find('#title').setValue('المحاضرة الثانية');
+        await wrapper.find('#copy_symbol').setValue('د');
         await wrapper.find('#season_number').setValue('');
         await wrapper.find('#series_id').setValue('');
         await wrapper.find('#base_video_id').setValue('');
@@ -71,10 +74,19 @@ describe('Videos/Edit form', () => {
         await wrapper.find('form').trigger('submit');
         expect(mocks.post).not.toHaveBeenCalled();
         expect(mocks.patch).toHaveBeenCalledWith('/videos/video-1', expect.objectContaining({
-            title: 'المحاضرة الثانية', season_number: null, series_id: null, base_video_id: null,
+            title: 'المحاضرة الثانية', copy_symbol: 'د', season_number: null, series_id: null, base_video_id: null,
             keep_priority: 8, animated_preview_path: 'previews/updated.gif', duration_ms: 90000,
             file_path: 'videos/lecture.mp4', cover_path: 'covers/lecture.jpg', thumbnail_path: 'thumbs/lecture.jpg',
             audio_id: 'audio-1', book_id: 'book-1', author_ids: ['author-1'], category_ids: ['category-1'],
         }));
+    });
+
+    it('initializes a null copy symbol as empty, shows the missing event hint and validation errors', async () => {
+        const wrapper = mountPage(makeVideo({ event_code: '', copy_symbol: null }));
+        expect((wrapper.find('#copy_symbol').element as HTMLInputElement).value).toBe('');
+        expect(wrapper.text()).toContain('أدخل رمز الحدث أولًا؛ الرمز بلا مجموعة قد يفقد معناه.');
+        mocks.forms[0]!.errors.copy_symbol = 'رمز التسجيل مستخدم مسبقًا داخل نفس الحدث.';
+        await nextTick();
+        expect(wrapper.text()).toContain('رمز التسجيل مستخدم مسبقًا داخل نفس الحدث.');
     });
 });

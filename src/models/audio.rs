@@ -23,6 +23,7 @@ pub struct Audio {
     pub subtitle: Option<String>,
     pub slug: String,
     pub event_code: Option<String>,
+    pub copy_symbol: Option<String>,
     #[default]
     pub status: MediaStatus,
     #[default]
@@ -186,5 +187,11 @@ impl AudioFactory {
                 .folder(Some(folder.clone()))
                 .file_last_modified_at(Some(modified_at))
         })
+    }
+
+    pub fn with_copy_symbol(self, symbol: &str) -> Self {
+        let symbol = symbol.to_owned();
+
+        self.state(move |audio, _| audio.copy_symbol(Some(symbol.clone())))
     }
 }

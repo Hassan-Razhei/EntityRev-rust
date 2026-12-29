@@ -10,6 +10,8 @@ import { audioColumnSpecs, bookColumnSpecs, manuscriptColumnSpecs, videoColumnSp
 const newestFirst: SortOption = { label: 'الأحدث', sort: 'الأحدث', direction: 'desc' };
 const oldestFirst: SortOption = { label: 'الأقدم', sort: 'الأقدم', direction: 'asc' };
 const alphabetical: SortOption = { label: 'أبجدياً', sort: 'أبجدياً', direction: 'asc' };
+const manuscriptCopySymbol: SortOption = { label: 'رمز النسخة', sort: 'رمز النسخة', direction: 'asc' };
+const recordingCopySymbol: SortOption = { label: 'رمز التسجيل', sort: 'رمز التسجيل', direction: 'asc' };
 
 const attachAction: RowAction = {
     key: 'attach',
@@ -58,9 +60,16 @@ const manuscripts: AssetTableConfig<ManuscriptRow> = {
         meta: [
             { field: 'author', label: 'المؤلف', icon: '👤' },
             { field: 'work_code', label: 'رمز المصنف', icon: '🔗', mono: true },
+            { field: 'copy_symbol', label: 'رمز النسخة', icon: '🏷️' },
         ],
     },
-    sortOptions: [newestFirst, oldestFirst, alphabetical, { label: 'الأجزاء', sort: 'الأجزاء', direction: 'desc' }],
+    sortOptions: [
+        newestFirst,
+        oldestFirst,
+        alphabetical,
+        { label: 'الأجزاء', sort: 'الأجزاء', direction: 'desc' },
+        manuscriptCopySymbol,
+    ],
     searchPlaceholder: 'ابحث بالعنوان أو الناسخ أو الرقم المفهرس أو رمز المصنف…',
     emptyTitle: 'لا توجد مخطوطات بعد',
     emptyDescription: 'أضف أول مخطوطة إلى الخزانة ليظهر هنا.',
@@ -83,9 +92,16 @@ const audios: AssetTableConfig<AudioRow> = {
         meta: [
             { field: 'author', label: 'المؤلف', icon: '👤' },
             { field: 'duration', label: 'المدة', icon: '⏱️' },
+            { field: 'copy_symbol', label: 'رمز التسجيل', icon: '🏷️' },
         ],
     },
-    sortOptions: [newestFirst, oldestFirst, alphabetical, { label: 'المدة', sort: 'المدة', direction: 'desc' }],
+    sortOptions: [
+        newestFirst,
+        oldestFirst,
+        alphabetical,
+        { label: 'المدة', sort: 'المدة', direction: 'desc' },
+        recordingCopySymbol,
+    ],
     searchPlaceholder: 'ابحث بالعنوان أو رمز الحدث…',
     emptyTitle: 'لا توجد تسجيلات صوتية بعد',
     emptyDescription: 'أضف أول تسجيل صوتي إلى المكتبة ليظهر هنا.',
@@ -108,9 +124,16 @@ const videos: AssetTableConfig<VideoRow> = {
         meta: [
             { field: 'author', label: 'المؤلف', icon: '👤' },
             { field: 'duration', label: 'المدة', icon: '⏱️' },
+            { field: 'copy_symbol', label: 'رمز التسجيل', icon: '🏷️' },
         ],
     },
-    sortOptions: [newestFirst, oldestFirst, alphabetical, { label: 'المدة', sort: 'المدة', direction: 'desc' }],
+    sortOptions: [
+        newestFirst,
+        oldestFirst,
+        alphabetical,
+        { label: 'المدة', sort: 'المدة', direction: 'desc' },
+        recordingCopySymbol,
+    ],
     searchPlaceholder: 'ابحث بالعنوان أو رمز الحدث…',
     emptyTitle: 'لا توجد تسجيلات مرئية بعد',
     emptyDescription: 'أضف أول تسجيل مرئي إلى المكتبة ليظهر هنا.',

@@ -8,7 +8,7 @@
                     <span class="text-sky-400">{{ video.title }}</span>
                 </nav>
 
-                <div class="flex items-center gap-2 text-xs font-bold">
+                <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
                     <Link
                         :href="`/reader/video/${video.slug}`"
                         class="rounded-xl border border-sky-500/20 px-5 py-2.5 text-sky-400 transition hover:border-sky-500/50"
@@ -140,7 +140,7 @@
             </section>
 
             <section class="grid gap-6 sm:grid-cols-2">
-                <div class="rounded-2xl border border-white/10 bg-white/5 p-6">
+                <div class="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-6">
                     <h2 class="mb-4 text-lg font-black text-white">الملف التقني</h2>
                     <dl class="space-y-3 text-sm">
                         <div class="flex items-center justify-between gap-4">
@@ -175,13 +175,13 @@
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">مسار الملف</dt>
-                            <dd class="max-w-[60%] truncate font-bold text-white" dir="ltr">
+                            <dd class="min-w-0 max-w-[60%] truncate font-bold text-white" dir="ltr">
                                 {{ video.file_path ?? '—' }}
                             </dd>
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">التسجيل الأصلي</dt>
-                            <dd class="max-w-[60%] truncate font-bold text-white">
+                            <dd class="min-w-0 max-w-[60%] truncate font-bold text-white">
                                 <Link
                                     v-if="video.base_video"
                                     :href="`/videos/${video.base_video.id}`"
@@ -198,13 +198,13 @@
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">المعاينة المتحركة</dt>
-                            <dd class="max-w-[60%] truncate font-bold text-white" dir="ltr">
+                            <dd class="min-w-0 max-w-[60%] truncate font-bold text-white" dir="ltr">
                                 {{ video.animated_preview_path ?? '—' }}
                             </dd>
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">المجلد المصدر</dt>
-                            <dd class="max-w-[60%] truncate font-bold text-white" dir="ltr">
+                            <dd class="min-w-0 max-w-[60%] truncate font-bold text-white" dir="ltr">
                                 {{ video.folder ?? '—' }}
                             </dd>
                         </div>
@@ -215,9 +215,13 @@
                     </dl>
                 </div>
 
-                <div class="rounded-2xl border border-white/10 bg-white/5 p-6">
+                <div class="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-6">
                     <h2 class="mb-4 text-lg font-black text-white">التسجيل والسياق</h2>
                     <dl class="space-y-3 text-sm">
+                        <div class="flex items-center justify-between gap-4">
+                            <dt class="text-gray-500">رمز التسجيل</dt>
+                            <dd class="font-bold text-white" dir="auto">{{ video.copy_symbol ?? '—' }}</dd>
+                        </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">تاريخ التسجيل</dt>
                             <dd class="font-bold text-white">{{ video.recording_date ?? '—' }}</dd>
@@ -228,7 +232,7 @@
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">المكان</dt>
-                            <dd class="max-w-[60%] truncate font-bold text-white">
+                            <dd class="min-w-0 max-w-[60%] truncate font-bold text-white">
                                 {{ video.recording_location ?? '—' }}
                             </dd>
                         </div>
@@ -240,7 +244,7 @@
                         </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">الكتاب / السلسلة / الصوت</dt>
-                            <dd class="max-w-[60%] truncate font-bold text-white">
+                            <dd class="min-w-0 max-w-[60%] truncate font-bold text-white">
                                 {{
                                     [video.book?.title, video.series?.title, video.audio?.title]
                                         .filter(Boolean)
@@ -280,6 +284,7 @@ interface Video {
     serial_number: number;
     title: string;
     subtitle: string | null;
+    copy_symbol: string | null;
     slug: string;
     status: string;
     is_restricted: boolean;

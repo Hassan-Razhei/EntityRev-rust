@@ -40,6 +40,7 @@ export interface ManuscriptRow {
     id: string;
     serial: string;
     work_code: string | null;
+    copy_symbol: string | null;
     title: string;
     original_title: string | null;
     slug: string;
@@ -70,6 +71,7 @@ export interface AudioRow {
     id: string;
     serial: string;
     event_code: string | null;
+    copy_symbol: string | null;
     title: string;
     slug: string;
     author: string | null;
@@ -91,6 +93,7 @@ export interface VideoRow {
     id: string;
     serial: string;
     event_code: string | null;
+    copy_symbol: string | null;
     title: string;
     slug: string;
     author: string | null;

@@ -28,6 +28,7 @@ const makeManuscript = (overrides: Record<string, unknown> = {}) => ({
     serial_number: 12,
     title: 'كتاب الشفاء',
     original_title: 'الشقاء',
+    copy_symbol: 'A',
     slug: 'kitab-al-shifa',
     status: 'published',
     completeness_status: 'complete',
@@ -108,11 +109,13 @@ describe('Manuscripts/Show details', () => {
 
         const bookLink = wrapper.findAll('a').find((link) => link.attributes('href') === '/books/book-1');
         expect(bookLink?.text()).toBe('الشفاء');
+        expect(detailValue(wrapper, 'رمز النسخة')).toBe('A');
     });
 
     it('renders fallback dashes when the optional fields and linked book are missing', () => {
         const wrapper = mountPage(
             makeManuscript({
+                copy_symbol: null,
                 parts: null,
                 quires_count: null,
                 lines_per_page: null,
@@ -121,6 +124,7 @@ describe('Manuscripts/Show details', () => {
             }),
         );
 
+        expect(detailValue(wrapper, 'رمز النسخة')).toBe('—');
         expect(detailValue(wrapper, 'عدد الأجزاء')).toBe('—');
         expect(detailValue(wrapper, 'عدد الكراسات')).toBe('—');
         expect(detailValue(wrapper, 'الأسطر في الصفحة')).toBe('—');

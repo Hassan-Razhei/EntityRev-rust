@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const mocks = vi.hoisted(() => ({
@@ -91,6 +92,43 @@ afterEach(() => {
 });
 
 describe('Audios/Create form', () => {
+    it('renders the copy symbol field with an event hint and submits its value', async () => {
+        const wrapper = mountPage();
+        const input = wrapper.find('#copy_symbol');
+
+        expect(input.exists()).toBe(true);
+        expect(input.attributes('type')).toBe('text');
+        expect(input.attributes('maxlength')).toBe('20');
+        expect(input.attributes('dir')).toBe('auto');
+        expect(wrapper.text()).toContain('رمز التسجيل');
+        expect(wrapper.text()).toContain('أدخل رمز الحدث أولًا؛ الرمز بلا مجموعة قد يفقد معناه.');
+
+        await wrapper.find('#event_code').setValue('EV-1');
+        await nextTick();
+        expect(wrapper.text()).not.toContain('أدخل رمز الحدث أولًا؛ الرمز بلا مجموعة قد يفقد معناه.');
+
+        await wrapper.find('#title').setValue('الدرس الأول');
+        await wrapper.find('#copy_symbol').setValue('ج');
+        await wrapper.find('form').trigger('submit');
+
+        expect(mocks.post).toHaveBeenCalledWith(
+            '/audios',
+            expect.objectContaining({
+                event_code: 'EV-1',
+                copy_symbol: 'ج',
+            }),
+        );
+    });
+
+    it('shows the copy symbol validation error', async () => {
+        const wrapper = mountPage();
+
+        mocks.forms[0]!.errors.copy_symbol = 'رمز التسجيل مستخدم مسبقًا داخل نفس الحدث.';
+        await nextTick();
+
+        expect(wrapper.text()).toContain('رمز التسجيل مستخدم مسبقًا داخل نفس الحدث.');
+    });
+
     it('submits relation arrays, numeric coercions and null IDs', async () => {
         const wrapper = mountPage();
 
@@ -146,6 +184,7 @@ describe('Audios/Create form', () => {
             '/audios',
             expect.objectContaining({
                 title: 'تسجيل',
+                copy_symbol: '',
                 series_id: null,
                 base_audio_id: null,
                 keep_priority: 1,

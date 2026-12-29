@@ -103,6 +103,34 @@ describe('Manuscripts/Create form', () => {
         expect(wrapper.find('#inscriptions').exists()).toBe(true);
     });
 
+    it('renders the copy symbol field with a group hint and submits its value', async () => {
+        const wrapper = mountPage();
+        const input = wrapper.find('#copy_symbol');
+
+        expect(input.exists()).toBe(true);
+        expect(input.attributes('type')).toBe('text');
+        expect(input.attributes('maxlength')).toBe('20');
+        expect(input.attributes('dir')).toBe('auto');
+        expect(wrapper.text()).toContain('رمز النسخة');
+        expect(wrapper.text()).toContain('أدخل رمز المصنف أولًا؛ الرمز بلا مجموعة قد يفقد معناه.');
+
+        await wrapper.find('#work_code').setValue('MS-1');
+        await nextTick();
+        expect(wrapper.text()).not.toContain('أدخل رمز المصنف أولًا؛ الرمز بلا مجموعة قد يفقد معناه.');
+
+        await wrapper.find('#title').setValue('كتاب الشفاء');
+        await wrapper.find('#copy_symbol').setValue('A');
+        await wrapper.find('form').trigger('submit');
+
+        expect(mocks.post).toHaveBeenCalledWith(
+            '/manuscripts',
+            expect.objectContaining({
+                work_code: 'MS-1',
+                copy_symbol: 'A',
+            }),
+        );
+    });
+
     it('submits the new fields with numeric coercion and preserves existing fields', async () => {
         const wrapper = mountPage();
 
@@ -143,6 +171,7 @@ describe('Manuscripts/Create form', () => {
             '/manuscripts',
             expect.objectContaining({
                 title: 'مخطوطة',
+                copy_symbol: '',
                 parts: '',
                 quires_count: null,
                 lines_per_page: null,
@@ -163,11 +192,13 @@ describe('Manuscripts/Create form', () => {
         mocks.forms[0]!.errors.quires_count = 'عدد الكراسات غير صالح';
         mocks.forms[0]!.errors.lines_per_page = 'عدد الأسطر غير صالح';
         mocks.forms[0]!.errors.inscriptions = 'القيود غير صالحة';
+        mocks.forms[0]!.errors.copy_symbol = 'رمز النسخة مستخدم مسبقًا داخل نفس المصنف.';
         await nextTick();
 
         expect(wrapper.text()).toContain('الأجزاء طويلة جداً');
         expect(wrapper.text()).toContain('عدد الكراسات غير صالح');
         expect(wrapper.text()).toContain('عدد الأسطر غير صالح');
         expect(wrapper.text()).toContain('القيود غير صالحة');
+        expect(wrapper.text()).toContain('رمز النسخة مستخدم مسبقًا داخل نفس المصنف.');
     });
 });

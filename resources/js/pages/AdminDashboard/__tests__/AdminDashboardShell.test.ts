@@ -70,6 +70,7 @@ vi.mock('@inertiajs/vue3', async () => {
 });
 
 import { useAdminCockpit } from '../../../composables/useAdminCockpit';
+import { libraryConfigs } from '../assets/library';
 import AdminDashboardIndex from '../Index.vue';
 import AdminDashboardNavbar from '../AdminDashboardNavbar.vue';
 import AdminDashboardSidebar from '../AdminDashboardSidebar.vue';
@@ -108,6 +109,29 @@ afterEach(() => {
     wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
     document.documentElement.classList.remove('dark');
     localStorage.clear();
+});
+
+describe('library cockpit config', () => {
+    it('adds the copy symbol column, sort option and card field for each library asset', () => {
+        const checks = [
+            { config: libraryConfigs.manuscripts, label: 'رمز النسخة', after: 'work_code' },
+            { config: libraryConfigs.audios, label: 'رمز التسجيل', after: 'event_code' },
+            { config: libraryConfigs.videos, label: 'رمز التسجيل', after: 'event_code' },
+        ];
+
+        for (const { config, label, after } of checks) {
+            const copyIndex = config.columns.findIndex((column) => column.key === 'copy_symbol');
+
+            expect(copyIndex).toBe(config.columns.findIndex((column) => column.key === after) + 1);
+            expect(config.columns[copyIndex]).toMatchObject({
+                label,
+                sortKey: label,
+                sortInitial: 'asc',
+            });
+            expect(config.sortOptions).toContainEqual({ label, sort: label, direction: 'asc' });
+            expect(config.cards?.meta).toContainEqual(expect.objectContaining({ field: 'copy_symbol', label }));
+        }
+    });
 });
 
 describe('useAdminCockpit sidebar persistence', () => {

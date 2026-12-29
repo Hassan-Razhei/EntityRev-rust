@@ -8,7 +8,7 @@
                     <span class="text-emerald-400">{{ audio.title }}</span>
                 </nav>
 
-                <div class="flex items-center gap-2 text-xs font-bold">
+                <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
                     <Link
                         :href="`/reader/audio/${audio.slug}`"
                         class="rounded-xl border border-sky-500/20 px-5 py-2.5 text-sky-400 transition hover:border-sky-500/50"
@@ -203,6 +203,10 @@
                     <h2 class="mb-4 text-lg font-black text-white">التسجيل والسياق</h2>
                     <dl class="space-y-3 text-sm">
                         <div class="flex items-center justify-between gap-4">
+                            <dt class="text-gray-500">رمز التسجيل</dt>
+                            <dd class="font-bold text-white" dir="auto">{{ audio.copy_symbol ?? '—' }}</dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">تاريخ التسجيل</dt>
                             <dd class="font-bold text-white">{{ audio.recording_date ?? '—' }}</dd>
                         </div>
@@ -260,6 +264,7 @@ interface Audio {
     serial_number: number;
     title: string;
     subtitle: string | null;
+    copy_symbol: string | null;
     slug: string;
     status: string;
     is_restricted: boolean;

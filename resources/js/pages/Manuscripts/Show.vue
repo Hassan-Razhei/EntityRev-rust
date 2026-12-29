@@ -8,7 +8,7 @@
                     <span class="text-amber-400">{{ manuscript.title }}</span>
                 </nav>
 
-                <div class="flex items-center gap-2 text-xs font-bold">
+                <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
                     <Link
                         :href="`/reader/manuscript/${manuscript.slug}`"
                         class="rounded-xl border border-sky-500/20 px-5 py-2.5 text-sky-400 transition hover:border-sky-500/50"
@@ -135,6 +135,10 @@
                 <div class="rounded-2xl border border-white/10 bg-white/5 p-6">
                     <h2 class="mb-4 text-lg font-black text-white">وصف النسخة</h2>
                     <dl class="space-y-3 text-sm">
+                        <div class="flex items-center justify-between gap-4">
+                            <dt class="text-gray-500">رمز النسخة</dt>
+                            <dd class="font-bold text-white" dir="auto">{{ manuscript.copy_symbol ?? '—' }}</dd>
+                        </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="text-gray-500">اكتمال النسخة</dt>
                             <dd class="font-bold text-white">
@@ -270,7 +274,7 @@
                                 </template>
                             </p>
                         </div>
-                        <div class="flex items-center gap-2 text-xs font-bold">
+                        <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
                             <span class="rounded-full border border-white/10 px-3 py-1 text-gray-400">
                                 {{ version.format }}
                             </span>
@@ -325,6 +329,7 @@ interface Manuscript {
     serial_number: number;
     title: string;
     original_title: string | null;
+    copy_symbol: string | null;
     slug: string;
     status: string;
     completeness_status: string;

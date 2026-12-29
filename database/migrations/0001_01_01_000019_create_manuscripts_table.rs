@@ -18,6 +18,7 @@ CREATE TABLE public.manuscripts (
     status character varying(30) DEFAULT 'draft'::character varying NOT NULL,
     is_restricted boolean DEFAULT false NOT NULL,
     work_code character varying(50),
+    copy_symbol character varying(20),
     catalog_number character varying(100),
     parts character varying(255),
     book_id uuid,
@@ -128,6 +129,8 @@ CREATE INDEX idx_manuscripts_repo_shelf ON public.manuscripts USING btree (repos
 
 CREATE INDEX idx_manuscripts_year_status ON public.manuscripts USING btree (copy_hijri_year, status);
 
+CREATE UNIQUE INDEX uq_manuscripts_work_copy_symbol ON public.manuscripts USING btree (work_code, copy_symbol);
+
 COMMENT ON TABLE public.manuscripts IS 'النسخ الخطية';
 
 COMMENT ON COLUMN public.manuscripts.id IS 'المعرّف';
@@ -147,6 +150,8 @@ COMMENT ON COLUMN public.manuscripts.status IS 'حالة النسخة';
 COMMENT ON COLUMN public.manuscripts.is_restricted IS 'الكيان مقيد ويحتاج صلاحية استعراض خاصة';
 
 COMMENT ON COLUMN public.manuscripts.work_code IS 'رمز المصنف';
+
+COMMENT ON COLUMN public.manuscripts.copy_symbol IS 'رمز النسخة';
 
 COMMENT ON COLUMN public.manuscripts.catalog_number IS 'رقم الفهرس';
 

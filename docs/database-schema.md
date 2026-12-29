@@ -98,6 +98,7 @@ Handwritten copies with codicological metadata; soft-deletable archive entity.
 | `status` | `character varying(30)` | NO | `'draft'::character varying` |
 | `is_restricted` | `boolean` | NO | `false` |
 | `work_code` | `character varying(50)` | YES |  |
+| `copy_symbol` | `character varying(20)` | YES |  |
 | `catalog_number` | `character varying(100)` | YES |  |
 | `parts` | `character varying(255)` | YES |  |
 | `book_id` | `uuid` | YES |  |
@@ -181,6 +182,7 @@ Handwritten copies with codicological metadata; soft-deletable archive entity.
 - `manuscripts_canonical_urn_unique`: UNIQUE INDEX manuscripts_canonical_urn_unique USING btree (canonical_urn)
 - `manuscripts_serial_number_unique`: UNIQUE INDEX manuscripts_serial_number_unique USING btree (serial_number)
 - `manuscripts_slug_unique`: UNIQUE INDEX manuscripts_slug_unique USING btree (slug)
+- `uq_manuscripts_work_copy_symbol`: UNIQUE INDEX uq_manuscripts_work_copy_symbol USING btree (work_code, copy_symbol)
 
 ### `audios`
 
@@ -195,6 +197,7 @@ Recorded audio with media/transcription metadata; soft-deletable archive entity.
 | `subtitle` | `character varying(500)` | YES |  |
 | `slug` | `character varying(255)` | NO |  |
 | `event_code` | `character varying(50)` | YES |  |
+| `copy_symbol` | `character varying(20)` | YES |  |
 | `status` | `character varying(30)` | NO | `'draft'::character varying` |
 | `is_restricted` | `boolean` | NO | `false` |
 | `content_type` | `character varying(50)` | NO | `'lecture'::character varying` |
@@ -273,6 +276,7 @@ Recorded audio with media/transcription metadata; soft-deletable archive entity.
 - `idx_audios_metadata_gin`: INDEX idx_audios_metadata_gin USING gin (metadata)
 - `idx_audios_series_episode`: INDEX idx_audios_series_episode USING btree (series_id, episode_number)
 - `idx_audios_year_status`: INDEX idx_audios_year_status USING btree (recording_hijri_year, status)
+- `uq_audios_event_copy_symbol`: UNIQUE INDEX uq_audios_event_copy_symbol USING btree (event_code, copy_symbol)
 
 ### `videos`
 
@@ -287,6 +291,7 @@ Recorded video with media/transcription metadata; soft-deletable archive entity.
 | `subtitle` | `character varying(500)` | YES |  |
 | `slug` | `character varying(255)` | NO |  |
 | `event_code` | `character varying(50)` | YES |  |
+| `copy_symbol` | `character varying(20)` | YES |  |
 | `status` | `character varying(30)` | NO | `'draft'::character varying` |
 | `is_restricted` | `boolean` | NO | `false` |
 | `content_type` | `character varying(50)` | NO | `'lecture'::character varying` |
@@ -373,6 +378,7 @@ Recorded video with media/transcription metadata; soft-deletable archive entity.
 - `idx_videos_metadata_gin`: INDEX idx_videos_metadata_gin USING gin (metadata)
 - `idx_videos_series_season_ep`: INDEX idx_videos_series_season_ep USING btree (series_id, season_number, episode_number)
 - `idx_videos_year_status`: INDEX idx_videos_year_status USING btree (recording_hijri_year, status)
+- `uq_videos_event_copy_symbol`: UNIQUE INDEX uq_videos_event_copy_symbol USING btree (event_code, copy_symbol)
 - `videos_canonical_urn_unique`: UNIQUE INDEX videos_canonical_urn_unique USING btree (canonical_urn)
 - `videos_serial_number_unique`: UNIQUE INDEX videos_serial_number_unique USING btree (serial_number)
 - `videos_slug_unique`: UNIQUE INDEX videos_slug_unique USING btree (slug)

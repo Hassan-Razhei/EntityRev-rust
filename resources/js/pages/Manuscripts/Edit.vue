@@ -40,6 +40,42 @@
                         </div>
 
                         <div class="space-y-2">
+                            <label for="copy_symbol" class="text-sm font-medium text-gray-300">رمز النسخة</label>
+                            <input
+                                id="copy_symbol"
+                                v-model="form.copy_symbol"
+                                type="text"
+                                maxlength="20"
+                                dir="auto"
+                                class="input"
+                                :aria-invalid="form.errors.copy_symbol ? 'true' : undefined"
+                                :aria-describedby="
+                                    [
+                                        !form.work_code?.trim() ? 'copy_symbol_hint' : null,
+                                        form.errors.copy_symbol ? 'copy_symbol_error' : null,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' ') || undefined
+                                "
+                            />
+                            <p
+                                v-if="!form.work_code?.trim()"
+                                id="copy_symbol_hint"
+                                class="text-xs text-amber-400/80"
+                            >
+                                أدخل رمز المصنف أولًا؛ الرمز بلا مجموعة قد يفقد معناه.
+                            </p>
+                            <p
+                                v-if="form.errors.copy_symbol"
+                                id="copy_symbol_error"
+                                role="alert"
+                                class="text-xs text-red-400"
+                            >
+                                {{ form.errors.copy_symbol }}
+                            </p>
+                        </div>
+
+                        <div class="space-y-2">
                             <label for="status" class="text-sm font-medium text-gray-300">الحالة التحريرية</label>
                             <select id="status" v-model="form.status" class="input">
                                 <option v-for="option in statuses" :key="option.value" :value="option.value">
@@ -361,6 +397,7 @@ interface Manuscript {
     title: string;
     original_title: string | null;
     work_code: string | null;
+    copy_symbol: string | null;
     status: string;
     completeness_status: string;
     is_restricted: boolean;
@@ -409,6 +446,7 @@ const form = useForm({
     title: props.manuscript.title,
     original_title: props.manuscript.original_title ?? '',
     work_code: props.manuscript.work_code ?? '',
+    copy_symbol: props.manuscript.copy_symbol ?? '',
     status: props.manuscript.status,
     completeness_status: props.manuscript.completeness_status,
     is_restricted: props.manuscript.is_restricted,

@@ -566,6 +566,60 @@ async fn dashboard_sorts_books_by_title_and_by_serial(app: Application) -> larav
 }
 
 #[laravel::test]
+async fn dashboard_sorts_manuscripts_and_media_by_copy_symbol(app: Application) -> laravel::Result<()> {
+    use app::models::{Audio, Video};
+    use laravel::time::ToSpan;
+
+    let admin = User::factory().super_admin().create().await?;
+    for symbol in ["C", "A", "B"] {
+        Manuscript::factory()
+            .titled(&format!("Manuscript {symbol}"))
+            .with_copy_symbol(symbol)
+            .create()
+            .await?;
+        Audio::factory()
+            .titled(&format!("Audio {symbol}"))
+            .with_copy_symbol(symbol)
+            .create()
+            .await?;
+        Video::factory()
+            .titled(&format!("Video {symbol}"))
+            .with_copy_symbol(symbol)
+            .create()
+            .await?;
+        app.travel(2.seconds());
+    }
+
+    let manuscript_sort = query_value("رمز النسخة");
+    app.get(format!("/superadmin/dashboard?sort={manuscript_sort}"))
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("manuscripts.meta.total", 3)
+        .equals("manuscripts.data.0.copy_symbol", "A")
+        .equals("manuscripts.data.1.copy_symbol", "B")
+        .equals("manuscripts.data.2.copy_symbol", "C");
+
+    let recording_sort = query_value("رمز التسجيل");
+    app.get(format!("/superadmin/dashboard?sort={recording_sort}"))
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("audios.meta.total", 3)
+        .equals("audios.data.0.copy_symbol", "A")
+        .equals("audios.data.1.copy_symbol", "B")
+        .equals("audios.data.2.copy_symbol", "C")
+        .equals("videos.meta.total", 3)
+        .equals("videos.data.0.copy_symbol", "A")
+        .equals("videos.data.1.copy_symbol", "B")
+        .equals("videos.data.2.copy_symbol", "C");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn dashboard_sorts_authors_by_their_book_count(app: Application) -> laravel::Result<()> {
     let admin = User::factory().super_admin().create().await?;
     let prolific = Author::factory().named("Prolific").create().await?;
@@ -891,6 +945,7 @@ async fn dashboard_returns_null_for_every_missing_optional_value(app: Applicatio
         ("books.data.0.isbn", "isbn"),
         ("books.data.0.description", "description"),
         ("manuscripts.data.0.work_code", "work_code"),
+        ("manuscripts.data.0.copy_symbol", "copy_symbol"),
         ("manuscripts.data.0.original_title", "original_title"),
         ("manuscripts.data.0.author", "author"),
         ("manuscripts.data.0.scribe", "scribe"),
@@ -906,6 +961,7 @@ async fn dashboard_returns_null_for_every_missing_optional_value(app: Applicatio
         ("manuscripts.data.0.notes", "notes"),
         ("manuscripts.data.0.description", "description"),
         ("audios.data.0.event_code", "event_code"),
+        ("audios.data.0.copy_symbol", "copy_symbol"),
         ("audios.data.0.author", "author"),
         ("audios.data.0.duration", "duration"),
         ("audios.data.0.format", "format"),
@@ -914,6 +970,7 @@ async fn dashboard_returns_null_for_every_missing_optional_value(app: Applicatio
         ("audios.data.0.file_size", "file_size"),
         ("audios.data.0.description", "description"),
         ("videos.data.0.event_code", "event_code"),
+        ("videos.data.0.copy_symbol", "copy_symbol"),
         ("videos.data.0.author", "author"),
         ("videos.data.0.duration", "duration"),
         ("videos.data.0.format", "format"),
@@ -946,7 +1003,10 @@ async fn dashboard_returns_null_for_every_missing_optional_value(app: Applicatio
         page.equals(path, json!(null));
     }
 
-    page.equals("publishers.data.0.is_academic", false)
+    page.equals("manuscripts.data.0.db.copy_symbol", json!(null))
+        .equals("audios.data.0.db.copy_symbol", json!(null))
+        .equals("videos.data.0.db.copy_symbol", json!(null))
+        .equals("publishers.data.0.is_academic", false)
         .equals("publishers.data.0.versions_count", 0)
         .equals("versions.0.format", "PDF")
         .equals("versions.0.edition_number", 1)
@@ -1055,6 +1115,7 @@ async fn dashboard_maps_real_asset_columns_and_derived_values(app: Application) 
     let mut manuscript = Manuscript::factory().titled("Real manuscript").create().await?;
     update!(manuscript {
         work_code: Some("MS-REAL".to_owned()),
+        copy_symbol: Some("أ".to_owned()),
         original_title: Some("Original title".to_owned()),
         scribe: Some("Real scribe".to_owned()),
         copy_date: Some("812 هـ".to_owned()),
@@ -1077,6 +1138,7 @@ async fn dashboard_maps_real_asset_columns_and_derived_values(app: Application) 
     let mut audio = Audio::factory().titled("Real audio").create().await?;
     update!(audio {
         event_code: Some("AUD-REAL".to_owned()),
+        copy_symbol: Some("ب".to_owned()),
         speaker: Some("Speaker A".to_owned()),
         duration_ms: 3_723_000,
         format: "wav".to_owned(),
@@ -1090,6 +1152,7 @@ async fn dashboard_maps_real_asset_columns_and_derived_values(app: Application) 
     let mut video = Video::factory().titled("Real video").create().await?;
     update!(video {
         event_code: Some("VID-REAL".to_owned()),
+        copy_symbol: Some("ج".to_owned()),
         speaker: None::<String>,
         duration_ms: 4_500_000,
         format: "mkv".to_owned(),
@@ -1221,6 +1284,7 @@ async fn dashboard_maps_real_asset_columns_and_derived_values(app: Application) 
 
     page.equals("manuscripts.data.0.title", "Real manuscript")
         .equals("manuscripts.data.0.work_code", "MS-REAL")
+        .equals("manuscripts.data.0.copy_symbol", "أ")
         .equals("manuscripts.data.0.original_title", "Original title")
         .equals("manuscripts.data.0.author", "Real author")
         .equals("manuscripts.data.0.scribe", "Real scribe")
@@ -1238,6 +1302,7 @@ async fn dashboard_maps_real_asset_columns_and_derived_values(app: Application) 
 
     page.equals("audios.data.0.title", "Real audio")
         .equals("audios.data.0.event_code", "AUD-REAL")
+        .equals("audios.data.0.copy_symbol", "ب")
         .equals("audios.data.0.author", "Speaker A")
         .equals("audios.data.0.duration", "01:02:03")
         .equals("audios.data.0.format", "WAV")
@@ -1248,6 +1313,7 @@ async fn dashboard_maps_real_asset_columns_and_derived_values(app: Application) 
 
     page.equals("videos.data.0.title", "Real video")
         .equals("videos.data.0.event_code", "VID-REAL")
+        .equals("videos.data.0.copy_symbol", "ج")
         .equals("videos.data.0.author", "Real author")
         .equals("videos.data.0.duration", "01:15:00")
         .equals("videos.data.0.format", "MKV")
@@ -1387,6 +1453,7 @@ async fn dashboard_rows_expose_every_database_column_without_secrets(app: Applic
     let mut manuscript = Manuscript::factory().titled("Db manuscript").create().await?;
     update!(manuscript {
         canonical_urn: Some("urn:manuscript:db".to_owned()),
+        copy_symbol: Some("أ".to_owned()),
         width_cm: Some("24.50".parse::<Decimal>().expect("decimal")),
         height_cm: Some("32".parse::<Decimal>().expect("decimal")),
         incipit: Some("Incipit raw".to_owned()),
@@ -1397,6 +1464,7 @@ async fn dashboard_rows_expose_every_database_column_without_secrets(app: Applic
     let mut audio = Audio::factory().titled("Db audio").create().await?;
     update!(audio {
         canonical_urn: Some("urn:audio:db".to_owned()),
+        copy_symbol: Some("ب".to_owned()),
         format: "wav".to_owned(),
         bitrate: Some(192),
         sample_rate: Some(48_000),
@@ -1407,6 +1475,7 @@ async fn dashboard_rows_expose_every_database_column_without_secrets(app: Applic
     let mut video = Video::factory().titled("Db video").create().await?;
     update!(video {
         canonical_urn: Some("urn:video:db".to_owned()),
+        copy_symbol: Some("ج".to_owned()),
         format: "mkv".to_owned(),
         resolution: Some("1080p".to_owned()),
         video_codec: Some("h264".to_owned()),
@@ -1532,15 +1601,18 @@ async fn dashboard_rows_expose_every_database_column_without_secrets(app: Applic
         .equals("books.data.0.db.metadata.page", 12)
         .equals("books.data.0.db.is_featured", true)
         .equals("manuscripts.data.0.db.canonical_urn", "urn:manuscript:db")
+        .equals("manuscripts.data.0.db.copy_symbol", "أ")
         .equals("manuscripts.data.0.db.incipit", "Incipit raw")
         .equals("manuscripts.data.0.db.physical_condition", "جيدة")
         .equals("audios.data.0.db.canonical_urn", "urn:audio:db")
+        .equals("audios.data.0.db.copy_symbol", "ب")
         .equals("audios.data.0.db.format", "wav")
         .equals("audios.data.0.format", "WAV")
         .equals("audios.data.0.db.bitrate", 192)
         .equals("audios.data.0.db.sample_rate", 48_000)
         .equals("audios.data.0.db.file_size_bytes", 2_097_152)
         .equals("videos.data.0.db.format", "mkv")
+        .equals("videos.data.0.db.copy_symbol", "ج")
         .equals("videos.data.0.db.resolution", "1080p")
         .equals("videos.data.0.db.video_codec", "h264")
         .equals("authors.data.0.db.kunya", "أبو علي")

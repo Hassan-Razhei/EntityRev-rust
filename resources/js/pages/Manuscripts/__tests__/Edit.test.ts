@@ -63,6 +63,7 @@ const makeManuscript = (overrides: Record<string, unknown> = {}) => ({
     title: 'كتاب الشفاء',
     original_title: 'الشقاء',
     work_code: 'MS-1',
+    copy_symbol: 'A',
     status: 'draft',
     completeness_status: 'complete',
     is_restricted: false,
@@ -140,12 +141,21 @@ describe('Manuscripts/Edit form', () => {
         expect((wrapper.find('#quires_count').element as HTMLInputElement).value).toBe('14');
         expect((wrapper.find('#lines_per_page').element as HTMLInputElement).value).toBe('21');
         expect((wrapper.find('#inscriptions').element as HTMLTextAreaElement).value).toBe('وقف على المدرسة');
+        expect((wrapper.find('#copy_symbol').element as HTMLInputElement).value).toBe('A');
+    });
+
+    it('initializes an empty copy symbol when null and shows the missing group hint', () => {
+        const wrapper = mountPage(makeManuscript({ work_code: '', copy_symbol: null }));
+
+        expect((wrapper.find('#copy_symbol').element as HTMLInputElement).value).toBe('');
+        expect(wrapper.text()).toContain('أدخل رمز المصنف أولًا؛ الرمز بلا مجموعة قد يفقد معناه.');
     });
 
     it('patches the manuscript with transformed fields and preserves existing fields', async () => {
         const wrapper = mountPage();
 
         await wrapper.find('#title').setValue('كتاب الشفاء المنقح');
+        await wrapper.find('#copy_symbol').setValue('B');
         await wrapper.find('#parts').setValue('ثلاثة أجزاء');
         await wrapper.find('#quires_count').setValue('18');
         await wrapper.find('#lines_per_page').setValue('23');
@@ -158,6 +168,7 @@ describe('Manuscripts/Edit form', () => {
             '/manuscripts/manuscript-1',
             expect.objectContaining({
                 title: 'كتاب الشفاء المنقح',
+                copy_symbol: 'B',
                 parts: 'ثلاثة أجزاء',
                 quires_count: 18,
                 lines_per_page: 23,
@@ -194,11 +205,13 @@ describe('Manuscripts/Edit form', () => {
         mocks.forms[0]!.errors.quires_count = 'عدد الكراسات غير صالح';
         mocks.forms[0]!.errors.lines_per_page = 'عدد الأسطر غير صالح';
         mocks.forms[0]!.errors.inscriptions = 'القيود غير صالحة';
+        mocks.forms[0]!.errors.copy_symbol = 'رمز النسخة مستخدم مسبقًا داخل نفس المصنف.';
         await nextTick();
 
         expect(wrapper.text()).toContain('الأجزاء طويلة جداً');
         expect(wrapper.text()).toContain('عدد الكراسات غير صالح');
         expect(wrapper.text()).toContain('عدد الأسطر غير صالح');
         expect(wrapper.text()).toContain('القيود غير صالحة');
+        expect(wrapper.text()).toContain('رمز النسخة مستخدم مسبقًا داخل نفس المصنف.');
     });
 });

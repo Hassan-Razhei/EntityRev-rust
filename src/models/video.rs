@@ -24,6 +24,7 @@ pub struct Video {
     pub subtitle: Option<String>,
     pub slug: String,
     pub event_code: Option<String>,
+    pub copy_symbol: Option<String>,
     #[default]
     pub status: MediaStatus,
     #[default]
@@ -203,5 +204,11 @@ impl VideoFactory {
         let path = path.to_owned();
 
         self.state(move |video, _| video.animated_preview_path(Some(path.clone())))
+    }
+
+    pub fn with_copy_symbol(self, symbol: &str) -> Self {
+        let symbol = symbol.to_owned();
+
+        self.state(move |video, _| video.copy_symbol(Some(symbol.clone())))
     }
 }

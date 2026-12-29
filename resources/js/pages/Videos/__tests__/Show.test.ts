@@ -40,6 +40,7 @@ const makeVideo = (overrides: Record<string, unknown> = {}) => ({
     is_restricted: false,
     is_featured: false,
     speaker: 'Ibn Sina',
+    copy_symbol: null,
     duration_ms: 90_000,
     resolution: '1080p',
     width_pixels: 1920,
@@ -89,6 +90,12 @@ const mountPage = (video = makeVideo()) => {
     return wrapper;
 };
 
+const detailValue = (wrapper: ReturnType<typeof mountPage>, label: string): string | undefined => {
+    const term = wrapper.findAll('dt').find((element) => element.text() === label);
+
+    return term?.element.nextElementSibling?.textContent?.trim();
+};
+
 afterEach(() => {
     while (wrappers.length > 0) {
         wrappers.pop()?.unmount();
@@ -99,6 +106,16 @@ afterEach(() => {
     confirmMock.mockReset();
     page.props.auth = { user: { can: { access_studio: false, curate_metadata: true, soft_delete: true } } };
     document.body.innerHTML = '';
+});
+
+describe('Videos/Show details', () => {
+    it('displays the recording copy symbol and falls back to a dash when missing', () => {
+        const withSymbol = mountPage(makeVideo({ copy_symbol: 'ج-1' }));
+        expect(detailValue(withSymbol, 'رمز التسجيل')).toBe('ج-1');
+
+        const withoutSymbol = mountPage(makeVideo({ copy_symbol: null }));
+        expect(detailValue(withoutSymbol, 'رمز التسجيل')).toBe('—');
+    });
 });
 
 describe('Videos/Show player integration', () => {

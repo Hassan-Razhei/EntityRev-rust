@@ -130,6 +130,14 @@ describe('manuscriptStore entity state', () => {
         expect(store.shotNumber).toBe(3);
     });
 
+    it('keeps the copy symbol exposed on version data', () => {
+        const main = makeManuscript('main', 'M-1', ['first']);
+        main.copy_symbol = 'A';
+        store.setResource(main, []);
+
+        expect(store.displayedVersions[0]?.manuscript.copy_symbol).toBe('A');
+    });
+
     it('resolves page images and falls back to the manuscript file', () => {
         const main = makeManuscript('main', 'M-1', ['first']);
         main.children![0]!.image_url = 'https://example.test/first.jpg';

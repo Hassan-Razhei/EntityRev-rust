@@ -96,6 +96,7 @@ pub struct Manuscript {
     #[default]
     pub is_restricted: bool,
     pub work_code: Option<String>,
+    pub copy_symbol: Option<String>,
     pub catalog_number: Option<String>,
     pub parts: Option<String>,
     pub book_id: Option<Uuid>,
@@ -270,5 +271,11 @@ impl ManuscriptFactory {
 
     pub fn with_status(self, status: ManuscriptStatus) -> Self {
         self.state(move |manuscript, _| manuscript.status(status))
+    }
+
+    pub fn with_copy_symbol(self, symbol: &str) -> Self {
+        let symbol = symbol.to_owned();
+
+        self.state(move |manuscript, _| manuscript.copy_symbol(Some(symbol.clone())))
     }
 }

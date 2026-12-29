@@ -16,6 +16,7 @@ CREATE TABLE public.videos (
     subtitle character varying(500),
     slug character varying(255) NOT NULL,
     event_code character varying(50),
+    copy_symbol character varying(20),
     status character varying(30) DEFAULT 'draft'::character varying NOT NULL,
     is_restricted boolean DEFAULT false NOT NULL,
     content_type character varying(50) DEFAULT 'lecture'::character varying NOT NULL,
@@ -135,6 +136,8 @@ CREATE INDEX idx_videos_series_season_ep ON public.videos USING btree (series_id
 
 CREATE INDEX idx_videos_year_status ON public.videos USING btree (recording_hijri_year, status);
 
+CREATE UNIQUE INDEX uq_videos_event_copy_symbol ON public.videos USING btree (event_code, copy_symbol);
+
 COMMENT ON TABLE public.videos IS 'المرئيات';
 
 COMMENT ON COLUMN public.videos.id IS 'المعرّف';
@@ -150,6 +153,8 @@ COMMENT ON COLUMN public.videos.subtitle IS 'العنوان الفرعي';
 COMMENT ON COLUMN public.videos.slug IS 'المعرف النصي';
 
 COMMENT ON COLUMN public.videos.event_code IS 'رمز الحدث';
+
+COMMENT ON COLUMN public.videos.copy_symbol IS 'رمز التسجيل';
 
 COMMENT ON COLUMN public.videos.status IS 'حالة التسجيل';
 

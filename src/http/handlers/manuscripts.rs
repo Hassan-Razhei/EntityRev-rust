@@ -4,7 +4,7 @@ use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::str::Uuid;
 use laravel::time::Timestamp;
-use laravel::validation::{Sometimes, ValidRequest};
+use laravel::validation::{Sometimes, ValidRequest, invalid};
 use serde::Serialize;
 
 use crate::http::handlers::options::{author_options, book_options, category_options, status_options};
@@ -87,6 +87,8 @@ pub struct NewManuscript {
     pub original_title: Option<String>,
     #[validate(max_length(50))]
     pub work_code: Option<String>,
+    #[validate(max_length(20))]
+    pub copy_symbol: Option<String>,
     #[serde(default)]
     pub status: ManuscriptStatus,
     #[serde(default)]
@@ -155,9 +157,19 @@ pub struct NewManuscript {
 }
 
 pub async fn store(valid: ValidRequest<NewManuscript>) -> laravel::Result<Redirect> {
-    let (input, request) = valid.into_parts();
+    let (mut input, request) = valid.into_parts();
+    input.copy_symbol = normalize_copy_symbol(input.copy_symbol);
+    if copy_symbol_taken(input.work_code.as_deref(), input.copy_symbol.as_deref(), None).await? {
+        invalid!(copy_symbol => "رمز النسخة مستخدم مسبقًا داخل نفس المصنف.");
+    }
     let slug = Manuscript::unique_slug(&input.title).await?;
-    let manuscript = create!(Manuscript { slug, ..&input }).await?;
+    let manuscript = match create!(Manuscript { slug, ..&input }).await {
+        Ok(manuscript) => manuscript,
+        Err(error) if is_copy_symbol_conflict(&error) => {
+            invalid!(copy_symbol => "رمز النسخة مستخدم مسبقًا داخل نفس المصنف.");
+        }
+        Err(error) => return Err(error),
+    };
 
     manuscript.authors().sync(&input.author_ids).await?;
     manuscript.categories().sync(&input.category_ids).await?;
@@ -226,6 +238,8 @@ pub struct UpdateManuscript {
     pub original_title: Sometimes<Option<String>>,
     #[validate(max_length(50))]
     pub work_code: Sometimes<Option<String>>,
+    #[validate(max_length(20))]
+    pub copy_symbol: Sometimes<Option<String>>,
     pub status: Sometimes<ManuscriptStatus>,
     pub is_restricted: Sometimes<bool>,
     #[validate(max_length(100))]
@@ -290,13 +304,33 @@ pub async fn update(
     mut manuscript: Manuscript,
     valid: ValidRequest<UpdateManuscript>,
 ) -> laravel::Result<Redirect> {
-    let (input, request) = valid.into_parts();
+    let (mut input, request) = valid.into_parts();
     ensure_visible(&manuscript)?;
     if manuscript.is_restricted && !user.can_view_restricted() {
         laravel::abort!(403, "هذا المخطوطة مقيّد الوصول.");
     }
 
-    update!(manuscript { ..&input }).await?;
+    input.copy_symbol = normalize_sometimes_copy_symbol(input.copy_symbol);
+    let effective_work_code = input
+        .work_code
+        .present()
+        .map(|code| code.as_deref())
+        .unwrap_or(manuscript.work_code.as_deref());
+    let effective_copy_symbol = input
+        .copy_symbol
+        .present()
+        .map(|symbol| symbol.as_deref())
+        .unwrap_or(manuscript.copy_symbol.as_deref());
+    if copy_symbol_taken(effective_work_code, effective_copy_symbol, Some(manuscript.id)).await? {
+        invalid!(copy_symbol => "رمز النسخة مستخدم مسبقًا داخل نفس المصنف.");
+    }
+
+    if let Err(error) = update!(manuscript { ..&input }).await {
+        if is_copy_symbol_conflict(&error) {
+            invalid!(copy_symbol => "رمز النسخة مستخدم مسبقًا داخل نفس المصنف.");
+        }
+        return Err(error);
+    }
 
     if let Some(author_ids) = input.author_ids.present() {
         manuscript.authors().sync(author_ids).await?;
@@ -345,4 +379,50 @@ pub(crate) fn ensure_visible(manuscript: &Manuscript) -> laravel::Result<()> {
     }
 
     Ok(())
+}
+
+fn is_copy_symbol_conflict(error: &laravel::Error) -> bool {
+    if !laravel::db::is_unique_violation(error) {
+        return false;
+    }
+
+    error
+        .downcast_ref::<laravel::db::DatabaseError>()
+        .and_then(|error| error.as_server_error())
+        .and_then(|error| error.constraint.as_deref())
+        == Some("uq_manuscripts_work_copy_symbol")
+}
+
+async fn copy_symbol_taken(
+    work_code: Option<&str>,
+    copy_symbol: Option<&str>,
+    ignore_id: Option<Uuid>,
+) -> laravel::Result<bool> {
+    let Some(work_code) = work_code.filter(|code| !code.trim().is_empty()) else {
+        return Ok(false);
+    };
+    let Some(copy_symbol) = copy_symbol else {
+        return Ok(false);
+    };
+
+    let mut query =
+        Manuscript::query().filter(Manuscript::work_code.eq(work_code) & Manuscript::copy_symbol.eq(copy_symbol));
+    if let Some(id) = ignore_id {
+        query = query.filter(Manuscript::id.ne(id));
+    }
+
+    query.exists().await
+}
+
+fn normalize_sometimes_copy_symbol(symbol: Sometimes<Option<String>>) -> Sometimes<Option<String>> {
+    match symbol {
+        Sometimes::Missing => Sometimes::Missing,
+        Sometimes::Present(value) => Sometimes::Present(normalize_copy_symbol(value)),
+    }
+}
+
+fn normalize_copy_symbol(symbol: Option<String>) -> Option<String> {
+    symbol
+        .map(|symbol| symbol.trim().to_owned())
+        .filter(|symbol| !symbol.is_empty())
 }

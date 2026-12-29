@@ -23,6 +23,7 @@ export interface ManuscriptVersionData {
     id: string;
     catalog_number?: string;
     work_code?: string;
+    copy_symbol?: string | null;
     title?: string;
     children?: ManuscriptPageData[];
     file_path?: string;

@@ -267,6 +267,7 @@ async fn the_show_page_displays_an_audio(app: Application) -> laravel::Result<()
         .based_on(&base_audio)
         .with_keep_priority(7)
         .with_source("imports/audio/lesson", modified_at)
+        .with_copy_symbol("أ")
         .create()
         .await?;
 
@@ -278,6 +279,7 @@ async fn the_show_page_displays_an_audio(app: Application) -> laravel::Result<()
         .component("Audios/Show")
         .equals("audio.title", "Lesson One")
         .equals("audio.slug", audio.slug)
+        .equals("audio.copy_symbol", "أ")
         .equals("audio.base_audio.title", "Original Recording")
         .equals("audio.keep_priority", 7)
         .equals("audio.folder", "imports/audio/lesson");
@@ -320,7 +322,11 @@ async fn the_show_page_exposes_audio_playback_fields(app: Application) -> larave
 #[laravel::test]
 async fn the_edit_form_is_filled_with_the_audio(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Cataloger).create().await?;
-    let audio = Audio::factory().titled("Lesson One").create().await?;
+    let audio = Audio::factory()
+        .titled("Lesson One")
+        .with_copy_symbol("ب")
+        .create()
+        .await?;
     Audio::factory().titled("Original Recording").create().await?;
 
     app.get(format!("/audios/{}/edit", audio.id))
@@ -330,6 +336,7 @@ async fn the_edit_form_is_filled_with_the_audio(app: Application) -> laravel::Re
         .assert_inertia()
         .component("Audios/Edit")
         .equals("audio.title", "Lesson One")
+        .equals("audio.copy_symbol", "ب")
         .equals("statuses.0.value", "draft")
         .equals("base_audios.0.label", "Original Recording")
         .missing("base_audios.1");
@@ -372,6 +379,275 @@ async fn a_curator_can_update_an_audio(app: Application) -> laravel::Result<()> 
         .await
         .assert_redirect()
         .assert_invalid(&["base_audio_id"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn audio_copy_symbol_is_trimmed_blank_is_null_and_length_is_limited(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+
+    app.post("/audios")
+        .acting_as(&user)
+        .form([
+            ("title", "Padded audio symbol"),
+            ("event_code", "AUD-PAD"),
+            ("copy_symbol", "  أ  "),
+        ])
+        .await
+        .assert_redirect();
+
+    let padded = Audio::first_where(Audio::title.eq("Padded audio symbol"))
+        .await?
+        .expect("the padded audio was stored");
+    assert_eq!(padded.copy_symbol.as_deref(), Some("أ"));
+
+    app.post("/audios")
+        .acting_as(&user)
+        .form([
+            ("title", "Blank audio symbol"),
+            ("event_code", "AUD-BLANK"),
+            ("copy_symbol", "   "),
+        ])
+        .await
+        .assert_redirect();
+
+    let blank = Audio::first_where(Audio::title.eq("Blank audio symbol"))
+        .await?
+        .expect("the blank audio was stored");
+    assert_eq!(blank.copy_symbol, None);
+
+    let too_long = "أ".repeat(21);
+    app.post("/audios")
+        .acting_as(&user)
+        .form([
+            ("title", "Too long audio symbol"),
+            ("event_code", "AUD-LONG"),
+            ("copy_symbol", too_long.as_str()),
+        ])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["copy_symbol"]);
+    assert!(
+        Audio::first_where(Audio::title.eq("Too long audio symbol"))
+            .await?
+            .is_none()
+    );
+
+    let exact = "أ".repeat(20);
+    app.post("/audios")
+        .acting_as(&user)
+        .form([
+            ("title", "Exact audio symbol"),
+            ("event_code", "AUD-EXACT"),
+            ("copy_symbol", exact.as_str()),
+        ])
+        .await
+        .assert_redirect();
+    let exact_row = Audio::first_where(Audio::title.eq("Exact audio symbol"))
+        .await?
+        .expect("the exact-length symbol was stored");
+    assert_eq!(exact_row.copy_symbol.as_deref(), Some(exact.as_str()));
+
+    for (title, symbol) in [("Hamza audio symbol", "أ"), ("Alef audio symbol", "ا")] {
+        app.post("/audios")
+            .acting_as(&user)
+            .form([("title", title), ("event_code", "AUD-HAMZA"), ("copy_symbol", symbol)])
+            .await
+            .assert_redirect();
+    }
+    let hamza_symbols = Audio::query().filter(Audio::event_code.eq("AUD-HAMZA")).get().await?;
+    assert_eq!(hamza_symbols.len(), 2);
+    assert!(hamza_symbols.iter().any(|row| row.copy_symbol.as_deref() == Some("أ")));
+    assert!(hamza_symbols.iter().any(|row| row.copy_symbol.as_deref() == Some("ا")));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn audio_copy_symbol_is_unique_per_event_code_including_soft_deleted_rows(
+    app: Application,
+) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Cataloger).create().await?;
+    let mut existing = Audio::factory()
+        .titled("Existing audio")
+        .with_copy_symbol("أ")
+        .create()
+        .await?;
+    update!(existing {
+        event_code: Some("AUD-GRP".to_owned())
+    })
+    .await?;
+
+    app.post("/audios")
+        .acting_as(&user)
+        .form([
+            ("title", "Duplicate audio"),
+            ("event_code", "AUD-GRP"),
+            ("copy_symbol", "أ"),
+        ])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["copy_symbol"])
+        .assert_invalid_messages(&[("copy_symbol", "رمز التسجيل مستخدم مسبقًا داخل نفس الحدث.")]);
+    assert!(Audio::first_where(Audio::title.eq("Duplicate audio")).await?.is_none());
+
+    app.post("/audios")
+        .acting_as(&user)
+        .form([
+            ("title", "Other event audio"),
+            ("event_code", "AUD-OTHER"),
+            ("copy_symbol", "أ"),
+        ])
+        .await
+        .assert_redirect();
+    let other = Audio::first_where(Audio::title.eq("Other event audio"))
+        .await?
+        .expect("the audio under another event code was stored");
+    assert_eq!(other.copy_symbol.as_deref(), Some("أ"));
+
+    for title in ["Null audio one", "Null audio two"] {
+        app.post("/audios")
+            .acting_as(&user)
+            .form([("title", title), ("event_code", "AUD-NULL"), ("copy_symbol", "")])
+            .await
+            .assert_redirect();
+    }
+    let null_symbols = Audio::query().filter(Audio::event_code.eq("AUD-NULL")).get().await?;
+    assert_eq!(null_symbols.len(), 2);
+    assert!(null_symbols.iter().all(|audio| audio.copy_symbol.is_none()));
+
+    update!(existing {
+        deleted_at: Some(laravel::now())
+    })
+    .await?;
+    app.post("/audios")
+        .acting_as(&user)
+        .form([
+            ("title", "Reuses deleted audio symbol"),
+            ("event_code", "AUD-GRP"),
+            ("copy_symbol", "  أ  "),
+        ])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["copy_symbol"])
+        .assert_invalid_messages(&[("copy_symbol", "رمز التسجيل مستخدم مسبقًا داخل نفس الحدث.")]);
+    assert!(
+        Audio::first_where(Audio::title.eq("Reuses deleted audio symbol"))
+            .await?
+            .is_none()
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn updating_an_audio_copy_symbol_enforces_uniqueness_and_supports_partial_updates(
+    app: Application,
+) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let mut first = Audio::factory()
+        .titled("First audio copy")
+        .with_copy_symbol("أ")
+        .create()
+        .await?;
+    update!(first {
+        event_code: Some("AUD-UPD".to_owned())
+    })
+    .await?;
+    let mut second = Audio::factory()
+        .titled("Second audio copy")
+        .with_copy_symbol("ب")
+        .create()
+        .await?;
+    update!(second {
+        event_code: Some("AUD-UPD".to_owned())
+    })
+    .await?;
+    let mut third = Audio::factory()
+        .titled("Third audio copy")
+        .with_copy_symbol("أ")
+        .create()
+        .await?;
+    update!(third {
+        event_code: Some("AUD-OTHER".to_owned())
+    })
+    .await?;
+
+    let second_uri = format!("/audios/{}", second.id);
+    let third_uri = format!("/audios/{}", third.id);
+
+    app.patch(&second_uri)
+        .acting_as(&user)
+        .form([("copy_symbol", "أ")])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["copy_symbol"])
+        .assert_invalid_messages(&[("copy_symbol", "رمز التسجيل مستخدم مسبقًا داخل نفس الحدث.")]);
+    assert_eq!(Audio::find_or_fail(second.id).await?.copy_symbol.as_deref(), Some("ب"));
+
+    app.patch(&third_uri)
+        .acting_as(&user)
+        .form([("event_code", "AUD-UPD")])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["copy_symbol"]);
+    assert_eq!(
+        Audio::find_or_fail(third.id).await?.event_code.as_deref(),
+        Some("AUD-OTHER")
+    );
+
+    update!(first {
+        deleted_at: Some(laravel::now())
+    })
+    .await?;
+    app.patch(&third_uri)
+        .acting_as(&user)
+        .form([("event_code", "AUD-UPD")])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["copy_symbol"]);
+
+    app.patch(&second_uri)
+        .acting_as(&user)
+        .form([("title", "Second audio renamed")])
+        .await
+        .assert_redirect_to(format!("/audios/{}", second.id));
+    let renamed = Audio::find_or_fail(second.id).await?;
+    assert_eq!(renamed.title, "Second audio renamed");
+    assert_eq!(renamed.copy_symbol.as_deref(), Some("ب"));
+
+    app.patch(&second_uri)
+        .acting_as(&user)
+        .form([("event_code", "AUD-UPD"), ("copy_symbol", "ب")])
+        .await
+        .assert_redirect_to(format!("/audios/{}", second.id));
+    assert_eq!(Audio::find_or_fail(second.id).await?.copy_symbol.as_deref(), Some("ب"));
+
+    app.patch(&second_uri)
+        .acting_as(&user)
+        .form([("copy_symbol", "ج")])
+        .await
+        .assert_redirect_to(format!("/audios/{}", second.id));
+    assert_eq!(Audio::find_or_fail(second.id).await?.copy_symbol.as_deref(), Some("ج"));
+
+    let patch_too_long = "ب".repeat(21);
+    app.patch(&second_uri)
+        .acting_as(&user)
+        .form([("copy_symbol", patch_too_long.as_str())])
+        .await
+        .assert_redirect()
+        .assert_invalid(&["copy_symbol"]);
+    assert_eq!(Audio::find_or_fail(second.id).await?.copy_symbol.as_deref(), Some("ج"));
+
+    app.patch(&second_uri)
+        .acting_as(&user)
+        .form([("copy_symbol", "   ")])
+        .await
+        .assert_redirect_to(format!("/audios/{}", second.id));
+    let cleared = Audio::find_or_fail(second.id).await?;
+    assert_eq!(cleared.copy_symbol, None);
+    assert_eq!(cleared.event_code.as_deref(), Some("AUD-UPD"));
 
     Ok(())
 }
