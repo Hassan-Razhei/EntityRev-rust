@@ -76,7 +76,7 @@ This reference maps the Vue/Inertia frontend under `resources/js/` to its module
 ### Studio pages
 
 - `pages/Studio/Show.vue`: thin component forwarding props to `StudioLayout`.
-- `StudioLayout.vue`: owns full-screen workspace; header shows `entity.original_title` when present (falling back to `entity.title`); initializes editor/media/manuscript stores; lock lifecycles (`useStudioLock`, `useDocumentLock`), `useEditorSave({autoStart: true})`, navigation, insert flow, save mode (`autosave`/`milestone`), change summary, version history panel, media deletion reload, `documentLockToken` into editor store.
+- `StudioLayout.vue`: owns full-screen workspace; header shows media `entity.subtitle` when present, otherwise `entity.original_title` when present (falling back to `entity.title`); initializes editor/media/manuscript stores; lock lifecycles (`useStudioLock`, `useDocumentLock`), `useEditorSave({autoStart: true})`, navigation, insert flow, save mode (`autosave`/`milestone`), change summary, version history panel, media deletion reload, `documentLockToken` into editor store.
 - `EditorPane.vue`: Tiptap `EditorSurface` + toolbar + media player for media entities + footnote editor + segment controls.
 - `ReferencePane.vue`: manuscript reference (`ManuscriptClient`) or reference/helper panel.
 - `FullViewSegments.vue`: derives segment list from `splitFullViewSegments(store.editor?.state.doc)` (reactive via `store.revision`), shows count/snippet and jumps to child.

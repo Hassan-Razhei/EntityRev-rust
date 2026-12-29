@@ -307,6 +307,20 @@ describe('StudioLayout', () => {
         expect(consumeMediaAutoplay('entity-1')).toBe(false);
     });
 
+    it('shows the media subtitle in the header and falls back to the title when absent', async () => {
+        const withSubtitle = mountLayout({
+            entity: { ...ENTITY, subtitle: '  Audio subtitle  ' },
+        });
+        wrappers.push(withSubtitle);
+        await flushPromises();
+        expect(withSubtitle.find('h1').text()).toBe('Audio subtitle');
+
+        const blank = mountLayout({ entity: { ...ENTITY, subtitle: '   ' } });
+        wrappers.push(blank);
+        await flushPromises();
+        expect(blank.find('h1').text()).toBe('Audio One');
+    });
+
     it('shows the original title in the header and falls back to the title when absent', async () => {
         const withOriginal = mountLayout({
             entity: { ...ENTITY, original_title: 'مفتاح الفايض في علم الفرايض' },

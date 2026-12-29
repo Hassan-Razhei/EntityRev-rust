@@ -103,7 +103,15 @@ const ENTITY_PATH: Record<StudioEntityType, string> = {
     video: 'videos',
 };
 
-const entityTitle = computed(() => props.entity.original_title?.trim() || props.entity.title);
+const entityTitle = computed(() => {
+    const subtitle = props.entity.subtitle?.trim();
+
+    if (props.entity.is_media && subtitle) {
+        return subtitle;
+    }
+
+    return props.entity.original_title?.trim() || props.entity.title;
+});
 const entityUrl = computed(() => `/${ENTITY_PATH[props.entity.entity_type] ?? 'dashboard'}/${props.entity.id}`);
 const fullViewUrl = computed(() => studioVisitUrl(props.entity.entity_type, props.entity.slug));
 const mediaType = computed<MediaType>(() => (props.entity.entity_type === 'video' ? 'video' : 'audio'));
