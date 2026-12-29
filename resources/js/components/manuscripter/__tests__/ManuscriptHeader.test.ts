@@ -215,6 +215,29 @@ describe('ManuscriptHeader', () => {
         expect(store.shotNumber).toBe(3);
     });
 
+    it('hides the shared shot control in compare mode and keeps independent per-version shot inputs', async () => {
+        const wrapper = mountHeader();
+        expect(wrapper.find('input[max]').exists()).toBe(true);
+
+        await buttonByText(wrapper, 'مقارنة').trigger('click');
+        await nextTick();
+
+        expect(store.isCompareMode).toBe(true);
+        expect(wrapper.find('input[max]').exists()).toBe(false);
+
+        const mainInput = versionChip(wrapper, 'MS-001').find('input[type="number"]');
+        const siblingInput = versionChip(wrapper, 'MS-002').find('input[type="number"]');
+        expect(mainInput.exists()).toBe(true);
+        expect(siblingInput.exists()).toBe(true);
+        expect(mainInput.attributes('aria-label')).toContain('MS-001');
+        expect(siblingInput.attributes('aria-label')).toContain('MS-002');
+
+        await mainInput.setValue('2');
+        await siblingInput.setValue('2');
+        expect(store.getVersionShot(MANUSCRIPT.id)).toBe(2);
+        expect(store.getVersionShot(SIBLING.id)).toBe(2);
+    });
+
     it('switches view modes and toggles compare mode from the action buttons', async () => {
         const wrapper = mountHeader();
         const listButton = wrapper.find('button[title="القراءة العمودية"]');

@@ -79,6 +79,16 @@ describe('ManuscriptFooter', () => {
         expect(updated[0]?.classes()).not.toContain('bg-blue-600');
     });
 
+    it('hides the shared filmstrip and page badge in compare mode but keeps zoom controls', () => {
+        store.setCompareMode(true);
+        const wrapper = mountFooter();
+
+        expect(filmstripButtons(wrapper)).toHaveLength(0);
+        expect(wrapper.text()).not.toContain('#1');
+        expect(wrapper.find('button[title="تكبير"]').exists()).toBe(true);
+        expect(wrapper.find('button[title="تصغير"]').exists()).toBe(true);
+    });
+
     it('zooms, resets and clamps the viewer zoom from the footer controls', async () => {
         const wrapper = mountFooter();
         const zoomOut = wrapper.find('button[title="تصغير"]');

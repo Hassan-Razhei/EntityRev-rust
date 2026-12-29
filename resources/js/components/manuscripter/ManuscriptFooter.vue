@@ -7,9 +7,11 @@ const store = useManuscriptStore();
 <template>
     <footer
         class="absolute inset-x-0 bottom-0 z-10 flex h-12 w-full items-center gap-4 bg-gradient-to-t from-black/80 to-transparent px-4 transition-all"
+        :class="{ 'justify-end': store.isCompareMode }"
     >
-        <!-- Filmstrip -->
+        <!-- Filmstrip (compare mode uses per-copy shot inputs in the header) -->
         <div
+            v-if="!store.isCompareMode"
             class="flex h-full flex-1 items-center justify-start gap-1.5 overflow-x-auto py-0.5 md:justify-center md:gap-2"
             dir="ltr"
         >
@@ -30,7 +32,10 @@ const store = useManuscriptStore();
         </div>
 
         <!-- Controls & info -->
-        <div class="flex h-8 shrink-0 items-center gap-3 border-l border-white/10 pl-3">
+        <div
+            class="flex h-8 shrink-0 items-center gap-3 border-l border-white/10 pl-3"
+            :class="{ 'border-l-0 pl-0': store.isCompareMode }"
+        >
             <!-- Zoom controls -->
             <div
                 class="flex items-center gap-1 rounded-full border border-white/5 bg-white/5 px-1.5 py-0.5 backdrop-blur-sm"
@@ -72,7 +77,7 @@ const store = useManuscriptStore();
             </div>
 
             <!-- Page number -->
-            <div class="flex flex-col items-end gap-0.5 leading-none">
+            <div v-if="!store.isCompareMode" class="flex flex-col items-end gap-0.5 leading-none">
                 <span class="text-[9px] font-bold uppercase tracking-wider text-stone-500">لقطة</span>
                 <span class="font-mono text-xs font-bold text-stone-300">#{{ store.shotNumber }}</span>
             </div>

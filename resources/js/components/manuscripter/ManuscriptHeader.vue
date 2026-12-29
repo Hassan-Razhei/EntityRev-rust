@@ -94,6 +94,8 @@ const setVersionShotFromInput = (versionId: string, event: Event): void => {
                     <input
                         v-if="store.selectedVersionIds.includes(version.id)"
                         :value="store.getVersionShot(version.id)"
+                        :aria-label="`رقم لقطة ${version.name}`"
+                        :title="`رقم لقطة ${version.name}`"
                         type="number"
                         min="1"
                         class="w-10 rounded border-none bg-black/20 px-1 py-0.5 text-center font-mono text-[10px] text-white outline-none placeholder:text-stone-500 focus:ring-1 focus:ring-white/30"
@@ -104,10 +106,10 @@ const setVersionShotFromInput = (versionId: string, event: Event): void => {
                 </div>
             </div>
 
-            <div class="hidden h-4 w-px bg-white/10 md:block" />
+            <div v-if="!store.isCompareMode" class="hidden h-4 w-px bg-white/10 md:block" />
 
-            <!-- Shot input -->
-            <div class="group flex shrink-0 cursor-text items-center gap-2">
+            <!-- Shot input (shared single-view control; compare mode uses per-copy inputs) -->
+            <div v-if="!store.isCompareMode" class="group flex shrink-0 cursor-text items-center gap-2">
                 <span class="hidden text-[12px] text-stone-400 transition-colors group-hover:text-stone-200 sm:inline">
                     لقطة
                 </span>
