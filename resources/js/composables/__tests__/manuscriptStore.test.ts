@@ -407,6 +407,28 @@ describe('manuscriptStore version labels', () => {
 
         expect(store.allVersions.map((version) => version.name)).toEqual(['1237 (1237-1)', '1237', '1237 (1237-2)']);
     });
+
+    it('prefers copy_symbol for copy labels and falls back to original_title without changing order', () => {
+        const main = {
+            ...makeManuscript('main-copy', '1237', ['p1']),
+            copy_symbol: '001',
+            original_title: 'العنوان الأصلي',
+        };
+        const copyA = {
+            ...makeManuscript('copy-a', '1237', ['p1']),
+            copy_symbol: null,
+            original_title: 'العنوان الأصلي',
+        };
+        const copyB = {
+            ...makeManuscript('copy-b', '1237', ['p1']),
+            copy_symbol: '   ',
+            original_title: '   ',
+        };
+
+        store.setResource(main, [copyA, copyB]);
+
+        expect(store.allVersions.map((version) => version.name)).toEqual(['001', 'العنوان الأصلي', '1237']);
+    });
 });
 
 describe('manuscriptStore panel width distribution', () => {

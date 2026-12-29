@@ -128,6 +128,50 @@ async fn the_editor_renders_the_entity_and_its_tree(app: Application) -> laravel
 }
 
 #[laravel::test]
+async fn studio_entity_props_include_original_title_for_books_and_manuscripts(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let mut book = Book::factory().titled("Al-Shifa").create().await?;
+    update!(book {
+        original_title: Some("كتاب الشفاء".to_owned())
+    })
+    .await?;
+    let mut manuscript = Manuscript::factory().titled("1503-2").create().await?;
+    update!(manuscript {
+        original_title: Some("مفتاح الفايض في علم الفرايض".to_owned())
+    })
+    .await?;
+    let audio = Audio::factory().create().await?;
+    let video = Video::factory().create().await?;
+
+    app.get(studio_url("book", &book.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entity.original_title", "كتاب الشفاء");
+    app.get(studio_url("manuscript", &manuscript.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entity.original_title", "مفتاح الفايض في علم الفرايض");
+    app.get(studio_url("audio", &audio.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entity.original_title", serde_json::Value::Null);
+    app.get(studio_url("video", &video.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("entity.original_title", serde_json::Value::Null);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn studio_props_include_the_visual_map_for_each_entity_type(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Editor).create().await?;
 

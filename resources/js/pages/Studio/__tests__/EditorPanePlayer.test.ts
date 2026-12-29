@@ -53,6 +53,7 @@ const ENTITY: StudioEntity = {
     id: 'entity-1',
     entity_type: 'audio',
     title: 'Lesson One',
+    original_title: null,
     slug: 'lesson-one',
     label: 'صوتي',
     is_media: true,

@@ -9,7 +9,7 @@ withDefaults(defineProps<{ backHref?: string | null }>(), {
 
 const store = useManuscriptStore();
 
-const workCode = computed(() => store.manuscript?.work_code?.trim() ?? '');
+const title = computed(() => store.manuscript?.original_title?.trim() || store.manuscript?.title || '');
 
 const toggleVersion = (id: string): void => {
     store.toggleVersionSelection(id);
@@ -57,13 +57,10 @@ const setVersionShotFromInput = (versionId: string, event: Event): void => {
                 <span class="hidden sm:inline">رجوع</span>
             </a>
 
-            <!-- Work title & work code -->
-            <div class="mr-2 flex min-w-0 flex-col text-white/90">
-                <span class="max-w-[42vw] truncate text-[14px] font-bold md:max-w-[200px]">
-                    {{ store.manuscript?.title }}
-                </span>
-                <span class="truncate font-mono text-[9px] uppercase tracking-widest text-white/40">
-                    {{ workCode }}
+            <!-- Work title -->
+            <div class="mr-2 flex min-w-0 items-center text-white/90">
+                <span class="max-w-[42vw] truncate text-[14px] font-bold md:max-w-[200px]" :title="title">
+                    {{ title }}
                 </span>
             </div>
 

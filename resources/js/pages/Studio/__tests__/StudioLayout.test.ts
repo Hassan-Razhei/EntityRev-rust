@@ -115,6 +115,7 @@ const ENTITY: StudioEntity = {
     id: 'entity-1',
     entity_type: 'audio',
     title: 'Audio One',
+    original_title: null,
     slug: 'audio-one',
     label: 'صوت',
     is_media: true,
@@ -246,6 +247,26 @@ afterEach(() => {
 });
 
 describe('StudioLayout', () => {
+    it('shows the original title in the header and falls back to the title when absent', async () => {
+        const withOriginal = mountLayout({
+            entity: { ...ENTITY, original_title: 'مفتاح الفايض في علم الفرايض' },
+        });
+        wrappers.push(withOriginal);
+        await flushPromises();
+        expect(withOriginal.find('h1').text()).toBe('مفتاح الفايض في علم الفرايض');
+        expect(withOriginal.find('header').text()).not.toContain('audio-one');
+
+        const fallback = mountLayout({ entity: { ...ENTITY, original_title: null } });
+        wrappers.push(fallback);
+        await flushPromises();
+        expect(fallback.find('h1').text()).toBe('Audio One');
+
+        const blank = mountLayout({ entity: { ...ENTITY, original_title: '   ' } });
+        wrappers.push(blank);
+        await flushPromises();
+        expect(blank.find('h1').text()).toBe('Audio One');
+    });
+
     it('loads the active node and acquires the node lock on mount', async () => {
         const wrapper = mountLayout();
         wrappers.push(wrapper);

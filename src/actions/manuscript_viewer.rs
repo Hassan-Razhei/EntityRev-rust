@@ -21,6 +21,7 @@ pub struct ViewerPage {
 pub struct ViewerManuscript {
     pub id: Uuid,
     pub title: String,
+    pub original_title: Option<String>,
     pub slug: String,
     pub work_code: Option<String>,
     pub copy_symbol: Option<String>,
@@ -35,6 +36,7 @@ impl ViewerManuscript {
         Self {
             id: manuscript.id,
             title: manuscript.title.clone(),
+            original_title: manuscript.original_title.clone(),
             slug: manuscript.slug.clone(),
             work_code: manuscript.work_code.clone(),
             copy_symbol: manuscript.copy_symbol.clone(),

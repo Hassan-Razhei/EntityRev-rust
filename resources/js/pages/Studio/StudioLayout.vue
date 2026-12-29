@@ -92,6 +92,7 @@ const ENTITY_PATH: Record<StudioEntityType, string> = {
     video: 'videos',
 };
 
+const entityTitle = computed(() => props.entity.original_title?.trim() || props.entity.title);
 const entityUrl = computed(() => `/${ENTITY_PATH[props.entity.entity_type] ?? 'dashboard'}/${props.entity.id}`);
 const fullViewUrl = computed(() => studioVisitUrl(props.entity.entity_type, props.entity.slug));
 const mediaType = computed<MediaType>(() => (props.entity.entity_type === 'video' ? 'video' : 'audio'));
@@ -944,12 +945,12 @@ onUnmounted(() => {
                 </span>
 
                 <div class="flex min-w-[7.5rem] flex-1 flex-col sm:min-w-0 sm:flex-none">
-                    <h1 class="max-w-full truncate text-sm font-medium text-white md:max-w-[200px] lg:max-w-md">
-                        {{ entity.title }}
+                    <h1
+                        class="max-w-full truncate text-sm font-medium text-white md:max-w-[200px] lg:max-w-md"
+                        :title="entityTitle"
+                    >
+                        {{ entityTitle }}
                     </h1>
-                    <span class="truncate font-mono text-[10px] tracking-wider text-gray-400" dir="ltr">
-                        {{ entity.slug }}
-                    </span>
                 </div>
 
                 <StudioLockStatus />

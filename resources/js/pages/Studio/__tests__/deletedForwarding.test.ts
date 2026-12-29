@@ -13,6 +13,7 @@ const ENTITY: StudioEntity = {
     id: 'entity-1',
     entity_type: 'video',
     title: 'Clip',
+    original_title: null,
     slug: 'clip',
     label: 'فيديو',
     is_media: true,

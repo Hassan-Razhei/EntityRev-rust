@@ -10,6 +10,7 @@ const MANUSCRIPT_ENTITY: StudioEntity = {
     id: 'manuscript-1',
     entity_type: 'manuscript',
     title: 'المخطوطة',
+    original_title: null,
     slug: 'manuscript-one',
     label: 'مخطوطة',
     is_media: false,

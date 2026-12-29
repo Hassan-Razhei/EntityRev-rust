@@ -95,12 +95,24 @@ describe('ManuscriptHeader', () => {
         expect(plain.find('[data-test="manuscript-back"]').exists()).toBe(false);
     });
 
-    it('renders the work title, full work code and version chips', () => {
+    it('prefers original_title in the title slot and falls back to title when absent', () => {
+        store.setResource({ ...MANUSCRIPT, original_title: 'العنوان الأصلي للمخطوط' }, [SIBLING]);
+        const wrapper = mountHeader();
+        expect(wrapper.text()).toContain('العنوان الأصلي للمخطوط');
+        expect(wrapper.text()).not.toContain('ديوان المخطوط');
+
+        store.setResource({ ...MANUSCRIPT, original_title: '   ' }, [SIBLING]);
+        const fallback = mountHeader();
+        expect(fallback.text()).toContain('ديوان المخطوط');
+    });
+
+    it('renders the title and version chips without the work code or slug', () => {
         const wrapper = mountHeader();
         const spans = wrapper.findAll('span').map((span) => span.text());
 
         expect(spans).toContain('ديوان المخطوط');
-        expect(spans).toContain('MS-001-x');
+        expect(spans).not.toContain('MS-001-x');
+        expect(spans).not.toContain('manuscript-header');
 
         const mainChip = versionChip(wrapper, 'MS-001');
         const siblingChip = versionChip(wrapper, 'MS-002');

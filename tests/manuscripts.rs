@@ -709,6 +709,7 @@ async fn the_manuscript_viewer_shows_ordered_pages_and_same_work_code_siblings(
     update!(manuscript {
         work_code: Some("SHIFA-1".to_owned()),
         copy_symbol: Some("أ".to_owned()),
+        original_title: Some("كتاب الشفاء الأصلي".to_owned()),
         cover_path: Some("covers/shifa.jpg".to_owned()),
     })
     .await?;
@@ -748,6 +749,7 @@ async fn the_manuscript_viewer_shows_ordered_pages_and_same_work_code_siblings(
     update!(sibling {
         work_code: Some("SHIFA-1".to_owned()),
         copy_symbol: Some("ب".to_owned()),
+        original_title: Some("نسخة الشفاء الأصلية".to_owned()),
     })
     .await?;
     ContentNode::factory()
@@ -777,6 +779,7 @@ async fn the_manuscript_viewer_shows_ordered_pages_and_same_work_code_siblings(
         .equals("manuscript.title", "Al-Shifa")
         .equals("manuscript.work_code", "SHIFA-1")
         .equals("manuscript.copy_symbol", "أ")
+        .equals("manuscript.original_title", "كتاب الشفاء الأصلي")
         .equals("manuscript.children.0.title", "Page 1")
         .equals("manuscript.children.1.title", "Page 2")
         .equals("manuscript.children.2.title", "Page 3")
@@ -789,6 +792,7 @@ async fn the_manuscript_viewer_shows_ordered_pages_and_same_work_code_siblings(
         .equals("siblings.0.title", "Al-Shifa copy")
         .equals("siblings.0.work_code", "SHIFA-1")
         .equals("siblings.0.copy_symbol", "ب")
+        .equals("siblings.0.original_title", "نسخة الشفاء الأصلية")
         .equals("siblings.0.children.0.title", "Copy page 1")
         .missing("siblings.1")
         .equals("active_child_id", serde_json::Value::Null);

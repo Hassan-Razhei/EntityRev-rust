@@ -41,6 +41,14 @@ impl StudioEntity {
         }
     }
 
+    pub fn original_title(&self) -> Option<&str> {
+        match self {
+            Self::Book(book) => book.original_title.as_deref(),
+            Self::Manuscript(manuscript) => manuscript.original_title.as_deref(),
+            Self::Audio(_) | Self::Video(_) => None,
+        }
+    }
+
     pub fn slug(&self) -> &str {
         match self {
             Self::Book(book) => &book.slug,
@@ -103,6 +111,7 @@ pub struct StudioEntityProps {
     pub id: Uuid,
     pub entity_type: StudioEntityType,
     pub title: String,
+    pub original_title: Option<String>,
     pub slug: String,
     pub label: &'static str,
     pub is_media: bool,
@@ -117,6 +126,7 @@ impl From<&StudioEntity> for StudioEntityProps {
             id: entity.id(),
             entity_type: entity.entity_type(),
             title: entity.title().to_owned(),
+            original_title: entity.original_title().map(str::to_owned),
             slug: entity.slug().to_owned(),
             label: entity.entity_type().label(),
             is_media: entity.entity_type().is_media(),

@@ -60,6 +60,7 @@ export interface StudioEntity {
     id: string;
     entity_type: StudioEntityType;
     title: string;
+    original_title: string | null;
     slug: string;
     label: string;
     is_media: boolean;

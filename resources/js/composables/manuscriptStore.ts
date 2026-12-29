@@ -24,6 +24,7 @@ export interface ManuscriptVersionData {
     catalog_number?: string;
     work_code?: string;
     copy_symbol?: string | null;
+    original_title?: string | null;
     title?: string;
     children?: ManuscriptPageData[];
     file_path?: string;
@@ -69,16 +70,27 @@ function createManuscriptStore() {
     const allVersions = computed<ManuscriptVersionEntry[]>(() => {
         if (!manuscript.value) return [];
 
+        const copyLabel = (version: ManuscriptVersionData): string => {
+            const copySymbol = version.copy_symbol?.trim();
+            if (copySymbol) return copySymbol;
+
+            return version.original_title?.trim() || '';
+        };
+
         const entries: ManuscriptVersionEntry[] = [
             {
                 id: manuscript.value.id,
-                name: manuscript.value.catalog_number || manuscript.value.work_code || 'الأصل',
+                name:
+                    copyLabel(manuscript.value) ||
+                    manuscript.value.catalog_number ||
+                    manuscript.value.work_code ||
+                    'الأصل',
                 manuscript: manuscript.value,
                 pages: manuscript.value.children || [],
             },
             ...(siblings.value || []).map((sibling) => ({
                 id: sibling.id,
-                name: sibling.catalog_number || sibling.work_code || sibling.title || 'نسخة أخرى',
+                name: copyLabel(sibling) || sibling.catalog_number || sibling.work_code || sibling.title || 'نسخة أخرى',
                 manuscript: sibling,
                 pages: sibling.children || [],
             })),
