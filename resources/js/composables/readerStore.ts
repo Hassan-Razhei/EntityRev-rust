@@ -5,6 +5,7 @@
 import { computed, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 
+import type { EventRecordingData } from './mediaContracts';
 import { requestJson } from './studioApi';
 import { createStore } from './store';
 
@@ -70,6 +71,7 @@ export interface ReaderPageProps {
     hierarchy: ReaderHierarchyNode[];
     reading_position: ReaderPosition | null;
     siblings_content: ReaderSibling[];
+    event_recordings: EventRecordingData[];
     title: string;
 }
 

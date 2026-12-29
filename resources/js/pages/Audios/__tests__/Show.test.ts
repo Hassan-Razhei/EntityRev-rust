@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const routerDelete = vi.hoisted(() => vi.fn());
+const routerVisit = vi.hoisted(() => vi.fn());
 const confirmMock = vi.hoisted(() => vi.fn());
 const page = vi.hoisted(() => ({
     props: {
@@ -19,7 +20,7 @@ vi.mock('@inertiajs/vue3', () => ({
         template: '<a :href="href"><slot /></a>',
     },
     usePage: () => page,
-    router: { delete: routerDelete },
+    router: { delete: routerDelete, visit: routerVisit },
 }));
 
 vi.mock('../../../composables/confirmDialog', () => ({
@@ -27,6 +28,7 @@ vi.mock('../../../composables/confirmDialog', () => ({
 }));
 
 import MediaPlayer from '../../../components/player/MediaPlayer.vue';
+import { MEDIA_AUTOPLAY_STORAGE_KEY, scheduleMediaAutoplay } from '../../../composables/mediaAutoplay';
 import { describeEmbeddedPlayerOperations } from '../../../components/player/__tests__/embeddedPlayerSuite';
 import AudiosShow from '../Show.vue';
 
@@ -74,9 +76,25 @@ const AppLayoutStub = { name: 'AppLayout', props: ['title'], template: '<div><sl
 
 const wrappers: Array<{ unmount: () => void }> = [];
 
-const mountPage = (audio = makeAudio()) => {
+const makeEventRecording = (overrides: Record<string, unknown> = {}) => ({
+    id: 'audio-2',
+    slug: 'audio-two',
+    title: 'Second Recording',
+    subtitle: null,
+    copy_symbol: '002',
+    stream_url: 'https://cdn.example.test/second.mp3',
+    file_path: null,
+    cover_path: null,
+    duration_ms: 30_000,
+    format: 'MP3',
+    channels: 'Mono',
+    sample_rate: 44_100,
+    ...overrides,
+});
+
+const mountPage = (audio = makeAudio(), eventRecordings: unknown[] = []) => {
     const wrapper = mount(AudiosShow, {
-        props: { audio: audio as never },
+        props: { audio: audio as never, event_recordings: eventRecordings as never },
         global: { stubs: { AppLayout: AppLayoutStub } },
     });
     wrappers.push(wrapper);
@@ -97,6 +115,8 @@ afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     routerDelete.mockReset();
+    routerVisit.mockReset();
+    sessionStorage.clear();
     confirmMock.mockReset();
     page.props.auth = { user: { can: { access_studio: false, curate_metadata: true, soft_delete: true } } };
     document.body.innerHTML = '';
@@ -141,6 +161,104 @@ describe('Audios/Show player integration', () => {
         expect(audio.exists()).toBe(true);
         expect(audio.attributes('src')).toBe('https://cdn.example.test/lecture.mp3');
         expect(wrapper.text()).not.toContain('لا يوجد ملف صوتي مرتبط بهذا التسجيل.');
+    });
+
+    it('passes event recordings and the current recording id to the player', () => {
+        const wrapper = mountPage(
+            makeAudio({
+                id: 'audio-1',
+                stream_url: 'https://cdn.example.test/lecture.mp3',
+                copy_symbol: '001',
+            }),
+            [
+                makeEventRecording({
+                    id: 'audio-1',
+                    slug: 'audio-one',
+                    copy_symbol: '001',
+                    title: 'Lesson One',
+                    subtitle: 'Introduction',
+                    stream_url: 'https://cdn.example.test/lecture.mp3',
+                    duration_ms: 65_000,
+                    channels: 'Stereo',
+                    sample_rate: 44_100,
+                }),
+                makeEventRecording(),
+            ],
+        );
+        const player = wrapper.findComponent(MediaPlayer);
+
+        expect(player.props('recordingId')).toBe('audio-1');
+        expect(player.props('eventRecordings')).toEqual([
+            expect.objectContaining({
+                id: 'audio-1',
+                copy_symbol: '001',
+                title: 'Lesson One',
+                stream_url: 'https://cdn.example.test/lecture.mp3',
+            }),
+            expect.objectContaining({
+                id: 'audio-2',
+                copy_symbol: '002',
+                stream_url: 'https://cdn.example.test/second.mp3',
+            }),
+        ]);
+    });
+
+    it('keeps the player available when another event recording has a source', () => {
+        const wrapper = mountPage(makeAudio({ file_path: null, stream_url: null, copy_symbol: '001' }), [
+            makeEventRecording(),
+        ]);
+
+        expect(wrapper.findComponent(MediaPlayer).exists()).toBe(true);
+        expect(wrapper.findComponent(MediaPlayer).props('src')).toBeNull();
+    });
+
+    it('shows the player switcher when the event has multiple copies even without a source', () => {
+        const wrapper = mountPage(makeAudio({ file_path: null, stream_url: null, copy_symbol: '001' }), [
+            makeEventRecording({ id: 'audio-1', copy_symbol: '001', stream_url: null, file_path: null }),
+            makeEventRecording({ stream_url: null, file_path: null }),
+        ]);
+
+        expect(wrapper.findComponent(MediaPlayer).exists()).toBe(true);
+        expect(wrapper.findComponent(MediaPlayer).props('src')).toBeNull();
+        expect(wrapper.findComponent(MediaPlayer).props('eventRecordings')).toHaveLength(2);
+    });
+
+    it('navigates to the selected recording and schedules autoplay', async () => {
+        const wrapper = mountPage(
+            makeAudio({ id: 'audio-1', stream_url: 'https://cdn.example.test/lecture.mp3', copy_symbol: '001' }),
+            [
+                makeEventRecording({
+                    id: 'audio-1',
+                    slug: 'audio-one',
+                    copy_symbol: '001',
+                    stream_url: 'https://cdn.example.test/lecture.mp3',
+                }),
+                makeEventRecording(),
+            ],
+        );
+
+        await wrapper.findAll('.recording-chip')[1]?.trigger('click');
+
+        expect(routerVisit).toHaveBeenCalledWith('/audios/audio-2');
+        expect(sessionStorage.getItem(MEDIA_AUTOPLAY_STORAGE_KEY)).toBe('audio-2');
+    });
+
+    it('consumes a scheduled autoplay for the page recording on mount', () => {
+        scheduleMediaAutoplay('audio-1');
+        const wrapper = mountPage(
+            makeAudio({ id: 'audio-1', stream_url: 'https://cdn.example.test/lecture.mp3', copy_symbol: '001' }),
+            [
+                makeEventRecording({
+                    id: 'audio-1',
+                    slug: 'audio-one',
+                    copy_symbol: '001',
+                    stream_url: 'https://cdn.example.test/lecture.mp3',
+                }),
+            ],
+        );
+
+        expect(wrapper.findComponent(MediaPlayer).props('autoplay')).toBe(true);
+        expect(sessionStorage.getItem(MEDIA_AUTOPLAY_STORAGE_KEY)).toBeNull();
     });
 
     it('builds the encoded audio stream route from the file path', () => {

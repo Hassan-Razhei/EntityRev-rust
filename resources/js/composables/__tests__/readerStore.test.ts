@@ -57,6 +57,7 @@ const makeProps = (overrides: Partial<ReaderPageProps> = {}): ReaderPageProps =>
     hierarchy: [node('node-1', { slug: 'one', title: 'One' }), node('node-2', { slug: 'two', title: 'Two' })],
     reading_position: null,
     siblings_content: [],
+    event_recordings: [],
     title: 'Book One',
     ...overrides,
 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import MediaPlayer from '../../components/player/MediaPlayer.vue';
@@ -10,6 +10,8 @@ import ReadingControls from '../../components/reader/ReadingControls.vue';
 import SearchPanel from '../../components/reader/SearchPanel.vue';
 import TableOfContents from '../../components/reader/TableOfContents.vue';
 import type { MediaSegment } from '../../composables/mediaStore';
+import { consumeMediaAutoplay, scheduleMediaAutoplay } from '../../composables/mediaAutoplay';
+import type { RecordingSelection } from '../../composables/mediaContracts';
 import { buildPlayerSource } from '../../composables/playerSource';
 import { createRafCoalescer } from '../../composables/rafCoalesce';
 import { normalizeTimeUpdate, type TimeUpdatePayload } from '../../composables/readerContract';
@@ -31,6 +33,24 @@ const pendingSeek = ref<number | null>(null);
 const showScrollTop = ref(false);
 
 const isMedia = computed(() => props.entity.is_media);
+const mediaType = computed<'audio' | 'video'>(() => (props.entity.entity_type === 'audio' ? 'audio' : 'video'));
+const autoplay = ref(props.entity.is_media && consumeMediaAutoplay(props.entity.id));
+
+watch(
+    () => props.entity.id,
+    (id) => {
+        autoplay.value = props.entity.is_media && consumeMediaAutoplay(id);
+    },
+);
+
+const selectRecording = (recording: RecordingSelection): void => {
+    if (recording.id === props.entity.id) {
+        return;
+    }
+
+    scheduleMediaAutoplay(recording.id);
+    router.visit(`/reader/${encodeURIComponent(props.entity.entity_type)}/${encodeURIComponent(recording.slug)}`);
+};
 
 const source = computed(() =>
     buildPlayerSource({
@@ -471,10 +491,14 @@ watch(
                         ref="playerRef"
                         embedded
                         :src="source.src"
-                        :type="entity.entity_type === 'audio' ? 'audio' : 'video'"
+                        :type="mediaType"
                         :title="entity.title"
                         :subtitle="entity.subtitle"
                         :copy-symbol="entity.copy_symbol"
+                        :event-recordings="event_recordings"
+                        :recording-id="entity.id"
+                        :autoplay="autoplay"
+                        @select-recording="selectRecording"
                         :segments="mediaSegments"
                         :can-manage-segments="false"
                         :duration-hint="entity.duration_ms !== null ? entity.duration_ms / 1000 : null"

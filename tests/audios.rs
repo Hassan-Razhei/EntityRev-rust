@@ -320,6 +320,51 @@ async fn the_show_page_exposes_audio_playback_fields(app: Application) -> larave
 }
 
 #[laravel::test]
+async fn the_show_page_lists_visible_event_recordings(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let mut first = Audio::factory().with_copy_symbol("002").create().await?;
+    let mut second = Audio::factory().with_copy_symbol("001").create().await?;
+    let mut restricted = Audio::factory().with_copy_symbol("003").create().await?;
+    let mut other = Audio::factory().with_copy_symbol("004").create().await?;
+    update!(first {
+        event_code: Some("EV-AUDIO".to_owned()),
+        file_path: Some("audio/two.mp3".to_owned()),
+        duration_ms: 42_000,
+    })
+    .await?;
+    update!(second {
+        event_code: Some("EV-AUDIO".to_owned()),
+        subtitle: Some("First Copy".to_owned()),
+    })
+    .await?;
+    update!(restricted {
+        event_code: Some("EV-AUDIO".to_owned()),
+        is_restricted: true,
+    })
+    .await?;
+    update!(other {
+        event_code: Some("EV-OTHER".to_owned())
+    })
+    .await?;
+
+    app.get(format!("/audios/{}", first.id))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Audios/Show")
+        .equals("event_recordings.0.id", second.id.to_string())
+        .equals("event_recordings.0.copy_symbol", "001")
+        .equals("event_recordings.0.subtitle", "First Copy")
+        .equals("event_recordings.1.id", first.id.to_string())
+        .equals("event_recordings.1.copy_symbol", "002")
+        .equals("event_recordings.1.file_path", "audio/two.mp3")
+        .missing("event_recordings.2");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_edit_form_is_filled_with_the_audio(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Cataloger).create().await?;
     let audio = Audio::factory()

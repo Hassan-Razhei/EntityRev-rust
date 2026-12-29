@@ -190,6 +190,69 @@ describe('Studio EditorPane media player hosting', () => {
         expect(wrapper.find('[role="status"]').exists()).toBe(false);
     });
 
+    it('maps event recordings for the player switcher with the current recording id', () => {
+        const wrapper = mountPane({
+            event_recordings: [
+                {
+                    id: 'entity-1',
+                    slug: 'lesson-one',
+                    title: 'Lesson One',
+                    subtitle: 'Lesson Subtitle',
+                    copy_symbol: '001',
+                    stream_url: null,
+                    file_path: 'audio/lesson one.mp3',
+                    cover_path: null,
+                    duration_ms: 120_000,
+                    format: 'mp3',
+                    channels: 'Stereo',
+                    sample_rate: 44_100,
+                },
+                {
+                    id: 'entity-2',
+                    slug: 'lesson-two',
+                    title: 'Lesson Two',
+                    subtitle: null,
+                    copy_symbol: '002',
+                    stream_url: 'https://cdn.example.test/second.mp3',
+                    file_path: null,
+                    cover_path: null,
+                    duration_ms: 0,
+                    format: 'wav',
+                    channels: 'Mono',
+                    sample_rate: null,
+                },
+            ],
+        });
+        const player = wrapper.findComponent(MediaPlayer);
+
+        expect(player.props('recordingId')).toBe('entity-1');
+        expect(player.props('autoplay')).toBe(false);
+        expect(player.props('eventRecordings')).toEqual([
+            expect.objectContaining({
+                id: 'entity-1',
+                copy_symbol: '001',
+                file_path: 'audio/lesson one.mp3',
+            }),
+            expect.objectContaining({
+                id: 'entity-2',
+                copy_symbol: '002',
+                stream_url: 'https://cdn.example.test/second.mp3',
+            }),
+        ]);
+    });
+
+    it('forwards autoplay and selected recordings to the studio layout', async () => {
+        const wrapper = mountPane({ autoplay: true });
+        const player = wrapper.findComponent(MediaPlayer);
+
+        expect(player.props('autoplay')).toBe(true);
+
+        player.vm.$emit('select-recording', { id: 'entity-2', slug: 'lesson-two' });
+        await nextTick();
+
+        expect(wrapper.emitted('select-recording')).toEqual([[{ id: 'entity-2', slug: 'lesson-two' }]]);
+    });
+
     it('uses the stream URL for video entities and shows the unavailable state without a source', async () => {
         const video = mountPane({
             entity: {

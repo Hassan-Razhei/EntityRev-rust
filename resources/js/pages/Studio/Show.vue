@@ -4,6 +4,7 @@
 // full-screen StudioLayout (no AppLayout).
 
 import type { ManuscriptVersionData } from '../../composables/manuscriptStore';
+import type { EventRecordingData } from '../../composables/mediaContracts';
 import type {
     ContentNode,
     NodeSummary,
@@ -29,6 +30,7 @@ defineProps<{
     visual_map: VisualMap;
     manuscript: ManuscriptVersionData | null;
     siblings: ManuscriptVersionData[];
+    event_recordings: EventRecordingData[];
     title: string;
 }>();
 </script>
@@ -48,6 +50,7 @@ defineProps<{
         :visual_map="visual_map"
         :manuscript="manuscript"
         :siblings="siblings"
+        :event_recordings="event_recordings"
         :title="title"
     />
 </template>

@@ -113,6 +113,8 @@ const PlayerHeaderStub = defineComponent({
         'title',
         'subtitle',
         'copySymbol',
+        'recordings',
+        'activeRecordingId',
         'isDocked',
         'isIntegrated',
         'isCollapsed',
@@ -120,7 +122,7 @@ const PlayerHeaderStub = defineComponent({
         'embedded',
         'formatLabel',
     ],
-    emits: ['start-drag', 'toggle-dock', 'cycle-size', 'toggle-collapse', 'close'],
+    emits: ['start-drag', 'toggle-dock', 'cycle-size', 'toggle-collapse', 'close', 'select-recording'],
     template: `
         <div data-test="header">
             <button data-test="header-drag" @click="$emit('start-drag', dragEvent)">drag</button>
@@ -385,6 +387,84 @@ describe('MediaPlayer source and child wiring', () => {
         await nextTick();
         await wrapper.setProps({ src: '/stream/audio/ok.mp3' });
         expect(wrapper.find('[role="status"]').exists()).toBe(false);
+    });
+
+    it('emits the selected event recording target for navigation and marks the current recording', async () => {
+        const media = createFakeMedia({ duration: Number.NaN });
+        const base = {
+            slug: 'recording',
+            cover_path: '/current.jpg',
+            duration_ms: 120_000,
+            format: 'MP3',
+            channels: 'Stereo',
+            sample_rate: 44_100,
+        };
+        const eventRecordings = [
+            {
+                ...base,
+                id: 'rec-current',
+                slug: 'current-slug',
+                copy_symbol: '001',
+                title: 'Current',
+                subtitle: 'Current subtitle',
+                stream_url: null,
+                file_path: 'audio/current.mp3',
+            },
+            {
+                ...base,
+                id: 'rec-other',
+                slug: 'other-slug',
+                copy_symbol: '002',
+                title: 'Other',
+                subtitle: 'Other subtitle',
+                stream_url: '/media/other.mp3',
+                file_path: null,
+            },
+        ];
+        const { wrapper } = mountPlayer(
+            {
+                recordingId: 'rec-current',
+                eventRecordings,
+                src: '/media/current.mp3',
+                title: 'Current',
+                subtitle: 'Current subtitle',
+                copySymbol: '001',
+                canManageSegments: true,
+            },
+            media,
+        );
+        const header = () => wrapper.findComponent(PlayerHeaderStub);
+        const mapped = header().props('recordings') as Array<{ id: string; slug: string }>;
+
+        expect(mapped.map((recording) => recording.id)).toEqual(['rec-current', 'rec-other']);
+        expect(header().props()).toMatchObject({
+            activeRecordingId: 'rec-current',
+            copySymbol: '001',
+        });
+        expect(mapped[1]?.slug).toBe('other-slug');
+
+        header().vm.$emit('select-recording', mapped[1]);
+        await nextTick();
+
+        expect(wrapper.emitted('select-recording')).toEqual([[{ id: 'rec-other', slug: 'other-slug' }]]);
+        expect(wrapper.findComponent({ name: 'VideoScreen' }).props('src')).toBe('/media/current.mp3');
+        expect(media.play).not.toHaveBeenCalled();
+    });
+
+    it('autoplays on mount when requested and resets when autoplay turns off', async () => {
+        const media = createFakeMedia({ duration: Number.NaN });
+        const { wrapper } = mountPlayer({ src: '/media/audio.mp3', autoplay: true }, media);
+
+        await nextTick();
+        await nextTick();
+        expect(media.play).toHaveBeenCalledTimes(1);
+
+        await wrapper.setProps({ autoplay: false });
+        await nextTick();
+        await wrapper.setProps({ autoplay: true, src: '/media/audio-2.mp3' });
+        await nextTick();
+        await nextTick();
+        expect(media.play).toHaveBeenCalledTimes(2);
     });
 
     it('passes media metadata and window flags to its children', async () => {

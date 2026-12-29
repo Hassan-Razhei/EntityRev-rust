@@ -8,6 +8,7 @@ use laravel::time::civil::Date;
 use laravel::validation::{Sometimes, ValidRequest, invalid};
 use serde::Serialize;
 
+use crate::actions::media_recordings::event_recordings_for_audio;
 use crate::http::handlers::options::{
     audio_options, author_options, book_options, category_options, series_options, status_options,
 };
@@ -194,7 +195,9 @@ pub async fn show(user: Authenticated<User>, mut audio: Audio) -> laravel::Resul
         ))
         .await?;
 
-    Ok(inertia::render("Audios/Show", props! { audio }))
+    let event_recordings = event_recordings_for_audio(&audio, user.can_view_restricted()).await?;
+
+    Ok(inertia::render("Audios/Show", props! { audio, event_recordings }))
 }
 
 pub async fn edit(user: Authenticated<User>, mut audio: Audio) -> laravel::Result<Page> {

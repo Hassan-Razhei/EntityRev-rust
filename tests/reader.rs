@@ -346,6 +346,43 @@ async fn media_readers_expose_playback_fields_and_timed_segments(app: Applicatio
 }
 
 #[laravel::test]
+async fn media_readers_list_public_event_recordings(app: Application) -> laravel::Result<()> {
+    let mut first = Audio::factory().with_copy_symbol("002").create().await?;
+    let mut second = Audio::factory().with_copy_symbol("001").create().await?;
+    let mut restricted = Audio::factory().with_copy_symbol("003").create().await?;
+    update!(first {
+        event_code: Some("EV-READER".to_owned()),
+        file_path: Some("audio/first.mp3".to_owned()),
+    })
+    .await?;
+    update!(second {
+        event_code: Some("EV-READER".to_owned()),
+        subtitle: Some("Second Copy".to_owned()),
+    })
+    .await?;
+    update!(restricted {
+        event_code: Some("EV-READER".to_owned()),
+        is_restricted: true,
+    })
+    .await?;
+
+    app.get(format!("/reader/audio/{}", first.slug))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Reader/Show")
+        .equals("event_recordings.0.id", second.id.to_string())
+        .equals("event_recordings.0.copy_symbol", "001")
+        .equals("event_recordings.0.subtitle", "Second Copy")
+        .equals("event_recordings.1.id", first.id.to_string())
+        .equals("event_recordings.1.copy_symbol", "002")
+        .equals("event_recordings.1.file_path", "audio/first.mp3")
+        .missing("event_recordings.2");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn manuscript_pages_strip_unsafe_html_from_stored_content(app: Application) -> laravel::Result<()> {
     let manuscript = Manuscript::factory().create().await?;
     let mut page = ContentNode::factory()

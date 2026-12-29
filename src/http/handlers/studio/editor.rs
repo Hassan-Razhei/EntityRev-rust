@@ -10,6 +10,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::actions::manuscript_viewer::{ViewerManuscript, siblings_for};
+use crate::actions::media_recordings::{EventRecording, event_recordings_for_entity};
 use crate::actions::studio::editor::{
     SaveFailure, SaveMode, SavePayload, StudioEntity, StudioEntityProps, VersionSummary, aggregate_content,
     branch_content, count_versions, find_node, find_version, nodes_for, resolve_entity_or_fail_for, restore_payload,
@@ -156,6 +157,7 @@ struct StudioPageProps {
     visual_map: BTreeMap<&'static str, VisualMapEntry>,
     manuscript: Option<ViewerManuscript>,
     siblings: Vec<ViewerManuscript>,
+    event_recordings: Vec<EventRecording>,
     title: String,
 }
 
@@ -167,6 +169,7 @@ pub async fn show(
     let entity_type = parse_entity_type(&entity_type)?;
     let entity = resolve_entity_or_fail_for(entity_type, &slug, &user).await?;
     let nodes = nodes_for(&entity).await?;
+    let event_recordings = event_recordings_for_entity(&entity, user.can_view_restricted()).await?;
 
     let (manuscript, siblings) = match &entity {
         StudioEntity::Manuscript(manuscript) => (
@@ -234,6 +237,7 @@ pub async fn show(
             visual_map: visual_map(entity_type),
             manuscript,
             siblings,
+            event_recordings,
             title: format!("{} | استوديو الكيان", entity.title()),
         },
     ))

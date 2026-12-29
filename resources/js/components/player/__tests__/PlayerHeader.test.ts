@@ -17,6 +17,21 @@ const MenuStub = {
     template: '<div data-test="menu" :data-open="String(isOpen)" />',
 };
 
+const makeRecording = (id: string, symbol: string, overrides: Record<string, unknown> = {}) => ({
+    id,
+    slug: id,
+    copy_symbol: symbol,
+    title: `Title ${symbol}`,
+    subtitle: `Subtitle ${symbol}`,
+    src: `/${id}.mp3`,
+    poster: null,
+    durationHint: 60,
+    formatLabel: 'MP3',
+    channelsLabel: null,
+    sampleRateLabel: null,
+    ...overrides,
+});
+
 const wrappers: Array<{ unmount: () => void }> = [];
 
 const mountHeader = (props: Record<string, unknown> = {}) => {
@@ -185,6 +200,25 @@ describe('PlayerHeader embedded variant and menu', () => {
         const expand = wrapper.find('button[aria-label="توسيع المشغّل"]');
         expect(expand.attributes('aria-pressed')).toBe('true');
         expect(expand.find('[data-icon]').attributes('data-icon')).toBe('plus');
+    });
+
+    it('lists every event copy symbol, marks the active one and emits selection', async () => {
+        const recordings = [
+            makeRecording('rec-1', '001'),
+            makeRecording('rec-2', '002', { title: 'Second Recording', subtitle: null }),
+        ];
+        const wrapper = mountHeader({ recordings, activeRecordingId: 'rec-1', copySymbol: '001' });
+        const chips = wrapper.findAll('.recording-chip');
+
+        expect(chips.map((chip) => chip.text())).toEqual(['001', '002']);
+        expect(chips[0]?.attributes('aria-pressed')).toBe('true');
+        expect(chips[1]?.attributes('aria-pressed')).toBe('false');
+        expect(chips[1]?.attributes('title')).toBe('Second Recording');
+
+        await chips[1]?.trigger('click');
+
+        expect(wrapper.emitted('select-recording')).toHaveLength(1);
+        expect(wrapper.emitted('select-recording')?.[0]?.[0]).toMatchObject({ id: 'rec-2', copy_symbol: '002' });
     });
 
     it('keeps the copy symbol badge in the embedded header when present', () => {

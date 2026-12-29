@@ -5,9 +5,11 @@
 // mode; the embedded variant keeps its own state so pages never leak layout
 // between each other.
 
-import { computed, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue';
 
 import { useMediaStore, type MediaSegment, type MediaSizeMode, type MediaType } from '../../composables/mediaStore';
+import type { EventRecordingData, RecordingSelection } from '../../composables/mediaContracts';
+import { toPlayerRecordings, type PlayerRecording } from '../../composables/playerRecordings';
 import { getPlayerShortcut } from '../../composables/playerShortcuts';
 import { useMedia } from '../../composables/useMedia';
 
@@ -30,6 +32,9 @@ const props = withDefaults(
         isStudioContext?: boolean;
         formatLabel?: string | null;
         copySymbol?: string | null;
+        eventRecordings?: EventRecordingData[];
+        recordingId?: string | null;
+        autoplay?: boolean;
         channelsLabel?: string | null;
         sampleRateLabel?: string | null;
         durationHint?: number | null;
@@ -46,6 +51,9 @@ const props = withDefaults(
         isStudioContext: false,
         formatLabel: null,
         copySymbol: null,
+        eventRecordings: () => [],
+        recordingId: null,
+        autoplay: false,
         channelsLabel: null,
         sampleRateLabel: null,
         durationHint: null,
@@ -64,6 +72,7 @@ const emit = defineEmits<{
     'delete-segment': [segment: MediaSegment];
     'update-segment': [segment: MediaSegment];
     'navigate-full': [];
+    'select-recording': [recording: RecordingSelection];
 }>();
 
 const store = useMediaStore();
@@ -120,6 +129,7 @@ const {
     playbackRate,
     loopRange,
     togglePlay,
+    play,
     pause,
     seek,
     setVolume,
@@ -137,6 +147,65 @@ const {
     ready: () => emit('ready'),
     ended: () => emit('ended'),
 });
+
+const playerRecordings = computed(() => toPlayerRecordings(props.eventRecordings, props.type));
+
+const handleSelectRecording = (recording: PlayerRecording): void => {
+    if (recording.id === props.recordingId) {
+        play();
+
+        return;
+    }
+
+    emit('select-recording', { id: recording.id, slug: recording.slug });
+};
+
+let lastAutoplayKey: string | null = null;
+
+const attemptAutoplay = (): void => {
+    if (!props.autoplay || !props.src) {
+        return;
+    }
+
+    const key = `${props.recordingId ?? ''}:${props.src}`;
+
+    if (lastAutoplayKey === key) {
+        return;
+    }
+
+    lastAutoplayKey = key;
+
+    void nextTick(() => {
+        const element = mediaElement.value;
+
+        if (!element) {
+            lastAutoplayKey = null;
+
+            return;
+        }
+
+        if (typeof element.load === 'function') {
+            element.load();
+        }
+
+        const result = element.play();
+
+        if (result && typeof result.catch === 'function') {
+            void result.catch(() => {});
+        }
+    });
+};
+
+watch(
+    () => [props.autoplay, props.recordingId, props.src] as const,
+    ([autoplay]) => {
+        if (autoplay) {
+            attemptAutoplay();
+        } else {
+            lastAutoplayKey = null;
+        }
+    },
+);
 
 const displayDuration = computed(() => duration.value || props.durationHint || 0);
 
@@ -316,6 +385,7 @@ onMounted(() => {
     }
 
     window.addEventListener('keydown', handleKeyDown);
+    attemptAutoplay();
 });
 
 onUnmounted(() => {
@@ -430,6 +500,9 @@ const playlistWrapperClass = computed(() =>
                         :embedded="!isWindowMode"
                         :format-label="formatLabel"
                         :copy-symbol="copySymbol"
+                        :recordings="playerRecordings"
+                        :active-recording-id="recordingId"
+                        @select-recording="handleSelectRecording"
                         @start-drag="startDrag"
                         @toggle-dock="handleToggleDock"
                         @cycle-size="cycleSize"

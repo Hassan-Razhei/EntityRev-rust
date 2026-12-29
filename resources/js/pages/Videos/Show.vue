@@ -78,12 +78,16 @@
 
                         <div class="mt-6">
                             <MediaPlayer
-                                v-if="source.src"
+                                v-if="hasPlayer"
                                 :src="source.src"
                                 :poster="posterUrl"
                                 :title="video.title"
                                 :subtitle="video.subtitle"
                                 :copy-symbol="video.copy_symbol"
+                                :event-recordings="event_recordings"
+                                :recording-id="video.id"
+                                :autoplay="autoplay"
+                                @select-recording="selectRecording"
                                 type="video"
                                 embedded
                                 :can-manage-segments="false"
@@ -273,11 +277,13 @@
 
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 import MediaPlayer from '../../components/player/MediaPlayer.vue';
 import { confirmAction } from '../../composables/confirmDialog';
 import { useResourceAuth } from '../../composables/resourceIndex';
+import { consumeMediaAutoplay, scheduleMediaAutoplay } from '../../composables/mediaAutoplay';
+import type { EventRecordingData, RecordingSelection } from '../../composables/mediaContracts';
 import { buildPlayerSource, mediaImageUrl } from '../../composables/playerSource';
 import AppLayout from '../../layouts/AppLayout.vue';
 
@@ -326,7 +332,9 @@ interface Video {
     file_last_modified_at?: string | null;
 }
 
-const props = defineProps<{ video: Video }>();
+const props = withDefaults(defineProps<{ video: Video; event_recordings?: EventRecordingData[] }>(), {
+    event_recordings: () => [],
+});
 
 const { canCurate, canSoftDelete } = useResourceAuth();
 
@@ -369,6 +377,30 @@ const source = computed(() =>
 );
 
 const posterUrl = computed(() => mediaImageUrl(props.video.cover_path) ?? mediaImageUrl(props.video.thumbnail_path));
+const autoplay = ref(consumeMediaAutoplay(props.video.id));
+watch(
+    () => props.video.id,
+    (id) => {
+        autoplay.value = consumeMediaAutoplay(id);
+    },
+);
+
+const selectRecording = (recording: RecordingSelection): void => {
+    if (recording.id === props.video.id) {
+        return;
+    }
+
+    scheduleMediaAutoplay(recording.id);
+    router.visit(`/videos/${encodeURIComponent(recording.id)}`);
+};
+
+const hasPlayer = computed(() =>
+    Boolean(
+        source.value.src ||
+        props.event_recordings.some((recording) => recording.stream_url || recording.file_path) ||
+        props.event_recordings.filter((recording) => recording.copy_symbol?.trim()).length > 1,
+    ),
+);
 
 const formatSerial = (value: number) => `#${String(value).padStart(5, '0')}`;
 

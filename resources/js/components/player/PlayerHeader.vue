@@ -6,6 +6,8 @@
 
 import { computed, ref } from 'vue';
 
+import type { PlayerRecording } from '../../composables/playerRecordings';
+
 import PlayerIcon from './PlayerIcon.vue';
 import PlayerMenu from './PlayerMenu.vue';
 
@@ -20,6 +22,8 @@ const props = withDefaults(
         embedded?: boolean;
         formatLabel?: string | null;
         copySymbol?: string | null;
+        recordings?: PlayerRecording[];
+        activeRecordingId?: string | null;
     }>(),
     {
         title: '',
@@ -31,6 +35,8 @@ const props = withDefaults(
         embedded: false,
         formatLabel: null,
         copySymbol: null,
+        recordings: () => [],
+        activeRecordingId: null,
     },
 );
 
@@ -40,10 +46,12 @@ const emit = defineEmits<{
     close: [];
     'start-drag': [event: PointerEvent];
     'toggle-collapse': [];
+    'select-recording': [recording: PlayerRecording];
 }>();
 
 const headerTitle = computed(() => props.subtitle?.trim() || props.title);
 const copySymbolLabel = computed(() => props.copySymbol?.trim() ?? '');
+const recordingBadges = computed(() => props.recordings.filter((recording) => recording.copy_symbol.trim().length > 0));
 
 const isMenuOpen = ref(false);
 const toggleMenu = (): void => {
@@ -164,8 +172,32 @@ const sizeIcon = (): string => {
             <div class="marquee-container flex min-w-0 items-center overflow-hidden whitespace-nowrap">
                 <div class="track-title truncate text-[11px] font-medium text-[#aaaaaa]">{{ headerTitle }}</div>
             </div>
+            <div
+                v-if="recordingBadges.length > 0"
+                class="copy-symbols pointer-events-auto flex min-w-0 max-w-[75%] shrink items-center gap-1 overflow-x-auto"
+                @pointerdown.stop
+            >
+                <button
+                    v-for="recording in recordingBadges"
+                    :key="recording.id"
+                    type="button"
+                    class="recording-chip shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] leading-none font-bold transition-colors"
+                    :class="
+                        recording.id === activeRecordingId
+                            ? 'border-yellow-400 bg-yellow-500/25 text-yellow-200'
+                            : 'border-yellow-500/25 bg-yellow-500/5 text-yellow-400 hover:bg-yellow-500/15'
+                    "
+                    :aria-pressed="recording.id === activeRecordingId"
+                    :aria-label="`تشغيل النسخة ${recording.copy_symbol}`"
+                    :title="recording.subtitle?.trim() || recording.title"
+                    dir="auto"
+                    @click.stop="$emit('select-recording', recording)"
+                >
+                    {{ recording.copy_symbol }}
+                </button>
+            </div>
             <span
-                v-if="copySymbolLabel"
+                v-else-if="copySymbolLabel"
                 class="copy-symbol shrink-0 rounded border border-yellow-500/30 bg-yellow-500/10 px-1.5 py-0.5 font-mono text-[9px] leading-none font-bold text-yellow-400"
                 dir="auto"
             >
@@ -212,5 +244,13 @@ const sizeIcon = (): string => {
 
 .track-title {
     min-width: 0;
+}
+
+.copy-symbols {
+    scrollbar-width: none;
+}
+
+.copy-symbols::-webkit-scrollbar {
+    display: none;
 }
 </style>

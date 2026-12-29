@@ -9,6 +9,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { confirmAction } from '../../composables/confirmDialog';
 import { useEditorStore, type SaveMode } from '../../composables/editorStore';
 import { useMediaStore, type MediaSegment } from '../../composables/mediaStore';
+import type { EventRecordingData, RecordingSelection } from '../../composables/mediaContracts';
 import { buildPlayerSource } from '../../composables/playerSource';
 import { failureMessage, requestJson } from '../../composables/studioApi';
 import type { ContentNode, ContentNodeType, StudioEntity } from '../../composables/studioContracts';
@@ -26,12 +27,16 @@ const props = withDefaults(
         saveMode?: SaveMode;
         changeSummary?: string;
         defaultNodeType?: ContentNodeType | null;
+        event_recordings?: EventRecordingData[];
+        autoplay?: boolean;
     }>(),
     {
         contentNode: null,
         saveMode: 'autosave',
         changeSummary: '',
         defaultNodeType: null,
+        event_recordings: () => [],
+        autoplay: false,
     },
 );
 
@@ -42,6 +47,7 @@ const emit = defineEmits<{
     deleted: [segment: MediaSegment];
     'update:saveMode': [mode: SaveMode];
     'update:changeSummary': [summary: string];
+    'select-recording': [recording: RecordingSelection];
 }>();
 
 const editorStore = useEditorStore();
@@ -265,6 +271,9 @@ const handlePlayerSegmentChange = (segment: MediaSegment): void => {
                     :title="entity.title"
                     :subtitle="entity.subtitle"
                     :copy-symbol="entity.copy_symbol"
+                    :event-recordings="event_recordings"
+                    :recording-id="entity.id"
+                    :autoplay="autoplay"
                     :type="mediaType"
                     :segments="mediaStore.segments"
                     :can-manage-segments="true"
@@ -278,6 +287,7 @@ const handlePlayerSegmentChange = (segment: MediaSegment): void => {
                     @update-segment="handlePlayerUpdateSegment"
                     @delete-segment="handlePlayerDeleteSegment"
                     @segment-change="handlePlayerSegmentChange"
+                    @select-recording="(recording) => emit('select-recording', recording)"
                     @navigate-full="emit('navigate-full')"
                 />
 

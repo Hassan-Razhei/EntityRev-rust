@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const routerDelete = vi.hoisted(() => vi.fn());
+const routerVisit = vi.hoisted(() => vi.fn());
 const confirmMock = vi.hoisted(() => vi.fn());
 const page = vi.hoisted(() => ({
     props: {
@@ -19,7 +20,7 @@ vi.mock('@inertiajs/vue3', () => ({
         template: '<a :href="href"><slot /></a>',
     },
     usePage: () => page,
-    router: { delete: routerDelete },
+    router: { delete: routerDelete, visit: routerVisit },
 }));
 
 vi.mock('../../../composables/confirmDialog', () => ({
@@ -27,6 +28,7 @@ vi.mock('../../../composables/confirmDialog', () => ({
 }));
 
 import MediaPlayer from '../../../components/player/MediaPlayer.vue';
+import { MEDIA_AUTOPLAY_STORAGE_KEY } from '../../../composables/mediaAutoplay';
 import { describeEmbeddedPlayerOperations } from '../../../components/player/__tests__/embeddedPlayerSuite';
 import VideosShow from '../Show.vue';
 
@@ -80,9 +82,25 @@ const AppLayoutStub = { name: 'AppLayout', props: ['title'], template: '<div><sl
 
 const wrappers: Array<{ unmount: () => void }> = [];
 
-const mountPage = (video = makeVideo()) => {
+const makeEventRecording = (overrides: Record<string, unknown> = {}) => ({
+    id: 'video-2',
+    slug: 'video-two',
+    title: 'Second Recording',
+    subtitle: null,
+    copy_symbol: '002',
+    stream_url: 'https://cdn.example.test/second.mp4',
+    file_path: null,
+    cover_path: null,
+    duration_ms: 30_000,
+    format: 'MP4',
+    channels: null,
+    sample_rate: null,
+    ...overrides,
+});
+
+const mountPage = (video = makeVideo(), eventRecordings: unknown[] = []) => {
     const wrapper = mount(VideosShow, {
-        props: { video: video as never },
+        props: { video: video as never, event_recordings: eventRecordings as never },
         global: { stubs: { AppLayout: AppLayoutStub } },
     });
     wrappers.push(wrapper);
@@ -103,6 +121,8 @@ afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     routerDelete.mockReset();
+    routerVisit.mockReset();
+    sessionStorage.clear();
     confirmMock.mockReset();
     page.props.auth = { user: { can: { access_studio: false, curate_metadata: true, soft_delete: true } } };
     document.body.innerHTML = '';
@@ -145,6 +165,64 @@ describe('Videos/Show player integration', () => {
         expect(video.exists()).toBe(true);
         expect(video.attributes('src')).toBe('https://cdn.example.test/lecture.mp4');
         expect(wrapper.text()).not.toContain('لا يوجد ملف مرئي مرتبط بهذه المرئية.');
+    });
+
+    it('passes event recordings and the current recording id to the player', () => {
+        const wrapper = mountPage(
+            makeVideo({
+                id: 'video-1',
+                stream_url: 'https://cdn.example.test/lecture.mp4',
+                copy_symbol: '001',
+            }),
+            [
+                makeEventRecording({
+                    id: 'video-1',
+                    slug: 'video-one',
+                    copy_symbol: '001',
+                    title: 'Lecture One',
+                    subtitle: 'Introduction',
+                    stream_url: 'https://cdn.example.test/lecture.mp4',
+                    duration_ms: 90_000,
+                }),
+                makeEventRecording(),
+            ],
+        );
+        const player = wrapper.findComponent(MediaPlayer);
+
+        expect(player.props('recordingId')).toBe('video-1');
+        expect(player.props('eventRecordings')).toEqual([
+            expect.objectContaining({
+                id: 'video-1',
+                copy_symbol: '001',
+                title: 'Lecture One',
+                stream_url: 'https://cdn.example.test/lecture.mp4',
+            }),
+            expect.objectContaining({
+                id: 'video-2',
+                copy_symbol: '002',
+                stream_url: 'https://cdn.example.test/second.mp4',
+            }),
+        ]);
+    });
+
+    it('navigates to the selected recording and schedules autoplay', async () => {
+        const wrapper = mountPage(
+            makeVideo({ id: 'video-1', stream_url: 'https://cdn.example.test/lecture.mp4', copy_symbol: '001' }),
+            [
+                makeEventRecording({
+                    id: 'video-1',
+                    slug: 'video-one',
+                    copy_symbol: '001',
+                    stream_url: 'https://cdn.example.test/lecture.mp4',
+                }),
+                makeEventRecording(),
+            ],
+        );
+
+        await wrapper.findAll('.recording-chip')[1]?.trigger('click');
+
+        expect(routerVisit).toHaveBeenCalledWith('/videos/video-2');
+        expect(sessionStorage.getItem(MEDIA_AUTOPLAY_STORAGE_KEY)).toBe('video-2');
     });
 
     it('builds the encoded video stream route from the file path', () => {

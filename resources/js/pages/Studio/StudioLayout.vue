@@ -11,6 +11,8 @@ import { confirmAction } from '../../composables/confirmDialog';
 import { useDocumentLock } from '../../composables/documentLock';
 import { useEditorStore, type SaveMode } from '../../composables/editorStore';
 import type { ManuscriptVersionData } from '../../composables/manuscriptStore';
+import type { EventRecordingData, RecordingSelection } from '../../composables/mediaContracts';
+import { consumeMediaAutoplay, scheduleMediaAutoplay } from '../../composables/mediaAutoplay';
 import { useMediaStore, type MediaSegment, type MediaType } from '../../composables/mediaStore';
 import { STUDIO_VISIT_OPTIONS, studioVisitUrl } from '../../composables/studioNavigation';
 import { reloadAfterMediaDeletion } from '../../composables/studioMediaDeletion';
@@ -52,6 +54,7 @@ const props = defineProps<{
     visual_map: VisualMap;
     manuscript?: ManuscriptVersionData | null;
     siblings?: ManuscriptVersionData[];
+    event_recordings?: EventRecordingData[];
     title: string;
 }>();
 
@@ -76,6 +79,14 @@ const {
 } = useDocumentLock();
 
 const localFullView = ref(props.is_full_view);
+const autoplay = ref(props.entity.is_media && consumeMediaAutoplay(props.entity.id));
+
+watch(
+    () => props.entity.id,
+    (id) => {
+        autoplay.value = props.entity.is_media && consumeMediaAutoplay(id);
+    },
+);
 const lockReleaseError = ref<string | null>(null);
 const insertionError = ref<string | null>(null);
 const saveMode = ref<SaveMode>('autosave');
@@ -607,6 +618,19 @@ const navigateToEntity = async (): Promise<void> => {
     }
 
     router.get(entityUrl.value);
+};
+
+const selectRecording = async (recording: RecordingSelection): Promise<void> => {
+    if (!props.entity.is_media || recording.id === props.entity.id) {
+        return;
+    }
+
+    if (!(await flushBeforeNavigation())) {
+        return;
+    }
+
+    scheduleMediaAutoplay(recording.id);
+    router.get(studioVisitUrl(props.entity.entity_type, recording.slug));
 };
 
 function cockpitReturnTarget(): string | null {
@@ -1205,6 +1229,9 @@ onUnmounted(() => {
                         :entity="entity"
                         :content-node="content_node"
                         :default-node-type="node_types[0]?.value ?? null"
+                        :event_recordings="event_recordings ?? []"
+                        :autoplay="autoplay"
+                        @select-recording="selectRecording"
                         @navigate="navigateToChild"
                         @navigate-full="navigateToFull"
                         @add-node="handleInsertNode"
@@ -1236,6 +1263,9 @@ onUnmounted(() => {
                     :entity="entity"
                     :content-node="content_node"
                     :default-node-type="node_types[0]?.value ?? null"
+                    :event_recordings="event_recordings ?? []"
+                    :autoplay="autoplay"
+                    @select-recording="selectRecording"
                     @navigate="navigateToChild"
                     @navigate-full="navigateToFull"
                     @add-node="handleInsertNode"

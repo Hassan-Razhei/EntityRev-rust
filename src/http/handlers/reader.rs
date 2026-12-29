@@ -7,6 +7,7 @@ use laravel::validation::invalid;
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::actions::media_recordings::{EventRecording, event_recordings_for_entity};
 use crate::actions::reader::{self, ReaderNode, ReaderSibling, can_read, hierarchy, manuscript_pages, position_for};
 use crate::actions::studio::editor::{
     StudioEntity, aggregate_content, find_node, nodes_for, resolve_entity, resolve_entity_by_id,
@@ -71,6 +72,7 @@ struct ReaderPageProps {
     hierarchy: Vec<ReaderNode>,
     reading_position: Option<ReadingPosition>,
     siblings_content: Vec<ReaderSibling>,
+    event_recordings: Vec<EventRecording>,
     title: String,
 }
 
@@ -230,6 +232,10 @@ async fn render_reader(
     } else {
         Vec::new()
     };
+    let can_view_restricted = user
+        .as_ref()
+        .is_some_and(|user| user.is_active && user.can_view_restricted());
+    let event_recordings = event_recordings_for_entity(&entity, can_view_restricted).await?;
 
     Ok(inertia::render(
         "Reader/Show",
@@ -245,6 +251,7 @@ async fn render_reader(
             hierarchy: hierarchy(&nodes),
             reading_position,
             siblings_content,
+            event_recordings,
         },
     ))
 }

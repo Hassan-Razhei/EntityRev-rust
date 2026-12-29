@@ -256,6 +256,58 @@ async fn studio_entity_props_include_subtitle_for_books_and_media(app: Applicati
 }
 
 #[laravel::test]
+async fn studio_event_recordings_list_other_copies_of_the_same_event(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Editor).create().await?;
+    let mut first = Audio::factory().with_copy_symbol("002").create().await?;
+    let mut second = Audio::factory().with_copy_symbol("001").create().await?;
+    let mut restricted = Audio::factory().with_copy_symbol("003").create().await?;
+    let mut other = Audio::factory().with_copy_symbol("004").create().await?;
+    update!(first {
+        event_code: Some("EV-STUDIO".to_owned()),
+        file_path: Some("audio/two.mp3".to_owned()),
+        duration_ms: 42_000,
+        format: "mp3".to_owned(),
+        sample_rate: Some(44_100),
+        channels: "Stereo".to_owned(),
+        cover_path: Some("covers/two.jpg".to_owned()),
+    })
+    .await?;
+    update!(second {
+        event_code: Some("EV-STUDIO".to_owned())
+    })
+    .await?;
+    update!(restricted {
+        event_code: Some("EV-STUDIO".to_owned()),
+        is_restricted: true,
+    })
+    .await?;
+    update!(other {
+        event_code: Some("EV-OTHER".to_owned())
+    })
+    .await?;
+
+    app.get(studio_url("audio", &first.slug))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("event_recordings.0.id", second.id.to_string())
+        .equals("event_recordings.0.copy_symbol", "001")
+        .equals("event_recordings.1.id", first.id.to_string())
+        .equals("event_recordings.1.copy_symbol", "002")
+        .equals("event_recordings.1.file_path", "audio/two.mp3")
+        .equals("event_recordings.1.duration_ms", 42_000)
+        .equals("event_recordings.1.format", "mp3")
+        .equals("event_recordings.1.channels", "Stereo")
+        .equals("event_recordings.1.sample_rate", 44_100)
+        .equals("event_recordings.1.cover_path", "covers/two.jpg")
+        .equals("event_recordings.2.id", restricted.id.to_string())
+        .equals("event_recordings.2.copy_symbol", "003");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn studio_props_include_the_visual_map_for_each_entity_type(app: Application) -> laravel::Result<()> {
     let user = User::factory().with_role(UserRole::Editor).create().await?;
 

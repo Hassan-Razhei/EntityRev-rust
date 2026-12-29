@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { useEditorStore } from '../../../composables/editorStore';
 import { useMediaStore } from '../../../composables/mediaStore';
+import { consumeMediaAutoplay, scheduleMediaAutoplay } from '../../../composables/mediaAutoplay';
 import type { StudioEntity } from '../../../composables/studioContracts';
 import StudioLayout from '../StudioLayout.vue';
 
@@ -154,7 +155,16 @@ const SplitPaneStub = defineComponent({
 
 const EditorPaneStub = defineComponent({
     name: 'EditorPane',
-    emits: ['navigate', 'navigate-full', 'add-node', 'deleted', 'update:saveMode', 'update:changeSummary'],
+    props: ['event_recordings', 'autoplay'],
+    emits: [
+        'navigate',
+        'navigate-full',
+        'add-node',
+        'deleted',
+        'select-recording',
+        'update:saveMode',
+        'update:changeSummary',
+    ],
     template: `
         <div data-test="editor-pane">
             <button data-test="editor-add" @click="$emit('add-node', { type: 'segment', title: 'New', time: 5 })">add</button>
@@ -229,6 +239,7 @@ beforeEach(() => {
     vi.mocked(router.get).mockClear();
     vi.mocked(router.reload).mockClear();
     vi.mocked(router.visit).mockClear();
+    sessionStorage.clear();
     window.history.replaceState(null, '', '/studio/audio/audio-one');
 
     const store = useEditorStore();
@@ -246,9 +257,56 @@ beforeEach(() => {
 afterEach(() => {
     wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
     vi.restoreAllMocks();
+    sessionStorage.clear();
 });
 
 describe('StudioLayout', () => {
+    it('forwards event recordings to the editor pane', async () => {
+        const eventRecordings = [
+            {
+                id: 'entity-1',
+                slug: 'audio-one',
+                title: 'Audio One',
+                subtitle: null,
+                copy_symbol: '001',
+                stream_url: null,
+                file_path: 'audio/one.mp3',
+                cover_path: null,
+                duration_ms: 120_000,
+                format: 'mp3',
+                channels: 'Mono',
+                sample_rate: 44_100,
+            },
+        ];
+        const wrapper = mountLayout({ event_recordings: eventRecordings });
+        wrappers.push(wrapper);
+        await flushPromises();
+
+        expect(wrapper.findComponent(EditorPaneStub).props('event_recordings')).toEqual(eventRecordings);
+    });
+
+    it('navigates to the selected event recording and schedules autoplay', async () => {
+        const wrapper = mountLayout();
+        wrappers.push(wrapper);
+        await flushPromises();
+
+        wrapper.findComponent(EditorPaneStub).vm.$emit('select-recording', { id: 'entity-2', slug: 'audio-two' });
+        await flushPromises();
+
+        expect(router.get).toHaveBeenCalledWith('/studio/audio/audio-two');
+        expect(sessionStorage.getItem('media:autoplay-recording')).toBe('entity-2');
+    });
+
+    it('passes autoplay to the editor pane when its recording is scheduled', async () => {
+        scheduleMediaAutoplay('entity-1');
+        const wrapper = mountLayout();
+        wrappers.push(wrapper);
+        await flushPromises();
+
+        expect(wrapper.findComponent(EditorPaneStub).props('autoplay')).toBe(true);
+        expect(consumeMediaAutoplay('entity-1')).toBe(false);
+    });
+
     it('shows the original title in the header and falls back to the title when absent', async () => {
         const withOriginal = mountLayout({
             entity: { ...ENTITY, original_title: 'مفتاح الفايض في علم الفرايض' },

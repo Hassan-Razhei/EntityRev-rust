@@ -26,6 +26,7 @@ vi.mock('@inertiajs/vue3', () => ({
 }));
 
 import MediaPlayer from '../../../components/player/MediaPlayer.vue';
+import { MEDIA_AUTOPLAY_STORAGE_KEY, scheduleMediaAutoplay } from '../../../composables/mediaAutoplay';
 import {
     createClock,
     dispatchTimeUpdate,
@@ -100,6 +101,7 @@ const baseProps = (overrides: Partial<ReaderPageProps> = {}): ReaderPageProps =>
     ],
     reading_position: null,
     siblings_content: [],
+    event_recordings: [],
     title: 'Lesson One | القارئ',
     ...overrides,
 });
@@ -196,6 +198,8 @@ afterEach(() => {
     document.documentElement.className = '';
     resetReaderState();
     page.props.auth = { user: { id: 'user-1' } };
+    routerVisit.mockReset();
+    sessionStorage.clear();
 });
 
 describe('Reader hosting the player', () => {
@@ -237,6 +241,104 @@ describe('Reader hosting the player', () => {
         await nextTick();
 
         expect(wrapper.findComponent(MediaSyncStub).props('currentTime')).toBe(12);
+    });
+
+    it('passes event recordings and the current recording id to the player', () => {
+        const wrapper = mountReader({
+            event_recordings: [
+                {
+                    id: 'audio-1',
+                    slug: 'lesson-one',
+                    title: 'Lesson One',
+                    subtitle: 'Lesson Subtitle',
+                    copy_symbol: '001',
+                    stream_url: null,
+                    file_path: 'audio/lesson one.mp3',
+                    cover_path: null,
+                    duration_ms: 65_000,
+                    format: 'mp3',
+                    channels: 'Mono',
+                    sample_rate: 44_100,
+                },
+                {
+                    id: 'audio-2',
+                    slug: 'lesson-two',
+                    title: 'Lesson Two',
+                    subtitle: null,
+                    copy_symbol: '002',
+                    stream_url: 'https://cdn.example.test/two.mp3',
+                    file_path: null,
+                    cover_path: null,
+                    duration_ms: 30_000,
+                    format: 'mp3',
+                    channels: 'Stereo',
+                    sample_rate: null,
+                },
+            ],
+        });
+        const player = wrapper.findComponent(MediaPlayer);
+
+        expect(player.props('recordingId')).toBe('audio-1');
+        expect(player.props('eventRecordings')).toEqual([
+            expect.objectContaining({
+                id: 'audio-1',
+                copy_symbol: '001',
+                file_path: 'audio/lesson one.mp3',
+            }),
+            expect.objectContaining({
+                id: 'audio-2',
+                copy_symbol: '002',
+                stream_url: 'https://cdn.example.test/two.mp3',
+            }),
+        ]);
+    });
+
+    it('navigates to the selected event recording and schedules autoplay', async () => {
+        const wrapper = mountReader({
+            event_recordings: [
+                {
+                    id: 'audio-1',
+                    slug: 'lesson-one',
+                    title: 'Lesson One',
+                    subtitle: 'Lesson Subtitle',
+                    copy_symbol: '001',
+                    stream_url: null,
+                    file_path: 'audio/lesson one.mp3',
+                    cover_path: null,
+                    duration_ms: 65_000,
+                    format: 'mp3',
+                    channels: 'Mono',
+                    sample_rate: 44_100,
+                },
+                {
+                    id: 'audio-2',
+                    slug: 'lesson-two',
+                    title: 'Lesson Two',
+                    subtitle: null,
+                    copy_symbol: '002',
+                    stream_url: 'https://cdn.example.test/two.mp3',
+                    file_path: null,
+                    cover_path: null,
+                    duration_ms: 30_000,
+                    format: 'mp3',
+                    channels: 'Stereo',
+                    sample_rate: null,
+                },
+            ],
+        });
+
+        await wrapper.findAll('.recording-chip')[1]?.trigger('click');
+
+        expect(routerVisit).toHaveBeenCalledWith('/reader/audio/lesson-two');
+        expect(sessionStorage.getItem(MEDIA_AUTOPLAY_STORAGE_KEY)).toBe('audio-2');
+    });
+
+    it('consumes a scheduled autoplay for the reader recording on mount', () => {
+        scheduleMediaAutoplay('audio-1');
+        const wrapper = mountReader();
+
+        expect(wrapper.findComponent(MediaPlayer).props('autoplay')).toBe(true);
+        expect(sessionStorage.getItem(MEDIA_AUTOPLAY_STORAGE_KEY)).toBeNull();
     });
 
     it('uses the stream URL for video entities and passes no segments when empty', () => {
