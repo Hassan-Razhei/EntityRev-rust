@@ -115,7 +115,9 @@ describe('Search/Index', () => {
         }));
         const wrapper = mountPage('الشفاء', { ...emptyResults, books: fiveBooks }, { ...emptyTotals, books: 8 });
 
-        expect(wrapper.find('section h2').text()).toBe('الكتب (8)');
+        const section = wrapper.find('[data-test="search-group-books"]');
+        expect(section.find('h2').text()).toBe('الكتب');
+        expect(section.find('[data-test="group-count"]').text()).toBe('8');
         const link = wrapper.find(`a[href="/books?q=${encodeURIComponent('الشفاء')}"]`);
         expect(link.exists()).toBe(true);
         expect(link.text()).toContain('عرض كل النتائج (8)');
@@ -246,8 +248,10 @@ describe('Search/Index', () => {
         const wrapper = mountPage('الشفاء', searchResults, searchTotals);
 
         for (const [key, [href, label]] of Object.entries(groups)) {
-            expect(wrapper.find(`a[href="${href}/${key}-1"]`).exists()).toBe(true);
-            expect(wrapper.text()).toContain(`${label} (${key === 'activities' ? 3 : 1})`);
+            const section = wrapper.find(`[data-test="search-group-${key}"]`);
+            expect(section.find('h2').text()).toBe(label);
+            expect(section.find('[data-test="group-count"]').text()).toBe(key === 'activities' ? '3' : '1');
+            expect(section.find(`a[href="${href}/${key}-1"]`).exists()).toBe(true);
         }
         expect(wrapper.find(`a[href="/activities?search=${encodeURIComponent('الشفاء')}"]`).text()).toContain(
             'عرض كل النتائج (3)',
