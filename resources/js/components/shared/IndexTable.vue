@@ -1,7 +1,14 @@
 <template>
-    <div class="overflow-x-auto rounded-2xl border border-white/10 bg-white/5">
-        <table class="w-full min-w-[48rem] text-right text-sm">
-            <thead class="border-b border-white/10 bg-black/20 text-xs tracking-wider text-gray-500 uppercase">
+    <div
+        v-if="rows.length === 0"
+        role="status"
+        class="rounded-2xl border border-white/10 bg-white/5 px-5 py-12 text-center text-sm text-gray-500 dark:text-zinc-400"
+    >
+        {{ empty }}
+    </div>
+    <div v-else class="overflow-x-auto rounded-2xl border border-white/10 bg-white/5">
+        <table :class="['w-full text-right text-sm', minWidthClass ?? 'min-w-[48rem]']">
+            <thead class="border-b border-white/10 bg-black/20 text-xs text-gray-500 dark:text-zinc-400">
                 <tr>
                     <th v-for="column in columns" :key="column.key" :class="column.headerClass ?? 'px-5 py-4'">
                         <slot :name="`header-${column.key}`">{{ column.label }}</slot>
@@ -16,11 +23,6 @@
                         </slot>
                     </td>
                 </tr>
-                <tr v-if="rows.length === 0">
-                    <td :colspan="columns.length" class="px-5 py-12 text-center text-gray-500">
-                        {{ empty }}
-                    </td>
-                </tr>
             </tbody>
         </table>
     </div>
@@ -33,6 +35,7 @@ defineProps<{
     columns: IndexColumn[];
     rows: T[];
     empty: string;
+    minWidthClass?: string;
 }>();
 
 function cellValue(row: T, key: string): unknown {

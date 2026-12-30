@@ -1,6 +1,7 @@
 use app::models::{Audio, Book, Category, Manuscript, User, UserRole, Video};
 use laravel::model::update;
 use laravel::testing::prelude::*;
+use serde_json::json;
 
 #[laravel::test]
 async fn a_guest_is_redirected_to_login_from_categories(app: Application) {
@@ -37,6 +38,36 @@ async fn the_index_lists_visible_categories_with_their_parent(app: Application) 
         .assert_inertia()
         .equals("categories.total", 1)
         .equals("categories.data.0.name", "Parent");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_overlong_category_search_is_reported_instead_of_being_dropped(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Researcher).create().await?;
+    Category::factory().named("Rust").create().await?;
+    let overlong = "a".repeat(101);
+
+    app.get(format!("/categories?q={overlong}"))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Categories/Index")
+        .equals("filters.q", overlong.as_str())
+        .equals("validation_error", "كلمة البحث طويلة جدًا. الحد الأقصى 100 حرف.")
+        .equals("categories.total", 0)
+        .missing("categories.data.0");
+
+    let limit = "a".repeat(100);
+    app.get(format!("/categories?q={limit}"))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Categories/Index")
+        .equals("filters.q", limit.as_str())
+        .equals("validation_error", json!(null));
 
     Ok(())
 }

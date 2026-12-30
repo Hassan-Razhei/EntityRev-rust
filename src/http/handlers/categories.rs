@@ -9,19 +9,26 @@ use serde::Serialize;
 use crate::http::handlers::redirect_to_origin;
 use crate::models::{Audio, Book, Category, Manuscript, User, UserPolicy, Video};
 
+const MAX_QUERY_LENGTH: usize = 100;
+const QUERY_TOO_LONG: &str = "كلمة البحث طويلة جدًا. الحد الأقصى 100 حرف.";
+
 #[laravel::query]
 #[derive(Serialize)]
 pub struct CategoryFilters {
     #[default]
-    #[validate(max_length(100))]
+    // Keep overlong terms so the page can explain why they were not searched.
     pub q: String,
 }
 
 pub async fn index(Query(filters): Query<CategoryFilters>) -> laravel::Result<Page> {
+    let term = filters.q.trim();
+    let validation_error = (term.chars().count() > MAX_QUERY_LENGTH).then(|| QUERY_TOO_LONG.to_owned());
     let mut query = Category::query().filter(Category::is_visible()).with(Category::parent);
 
-    if !filters.q.is_empty() {
-        query = query.filter(Category::name.contains(&filters.q) | Category::description.contains(&filters.q));
+    if validation_error.is_some() {
+        query = query.filter(Category::id.eq(Uuid::nil()));
+    } else if !term.is_empty() {
+        query = query.filter(Category::name.contains(term) | Category::description.contains(term));
     }
 
     let categories = query
@@ -30,7 +37,14 @@ pub async fn index(Query(filters): Query<CategoryFilters>) -> laravel::Result<Pa
         .paginate(20)
         .await?;
 
-    Ok(inertia::render("Categories/Index", props! { categories, filters }))
+    Ok(inertia::render(
+        "Categories/Index",
+        props! {
+            categories,
+            filters => CategoryFilters { q: term.to_owned() },
+            validation_error,
+        },
+    ))
 }
 
 pub async fn create(user: Authenticated<User>) -> laravel::Result<Page> {

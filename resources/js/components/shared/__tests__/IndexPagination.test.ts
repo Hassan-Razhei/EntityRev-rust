@@ -48,7 +48,9 @@ describe('IndexPagination', () => {
         expect(links).toHaveLength(3);
         expect(links[0]!.attributes('href')).toBe('/books?page=1');
         expect(links[0]!.classes()).toContain('text-emerald-400');
+        expect(links[0]!.attributes('aria-current')).toBe('page');
         expect(links[1]!.attributes('href')).toBe('/books?page=3');
+        expect(links[1]!.attributes('aria-current')).toBeUndefined();
     });
 
     it('hides the nav when there are no links', () => {

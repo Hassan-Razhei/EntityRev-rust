@@ -8,6 +8,7 @@
             <Link
                 v-if="link.url"
                 :href="link.url"
+                :aria-current="link.active ? 'page' : undefined"
                 preserve-scroll
                 class="rounded-lg border px-4 py-2 text-xs font-bold transition"
                 :class="
@@ -20,7 +21,7 @@
             </Link>
             <span
                 v-else
-                class="rounded-lg border border-white/5 px-4 py-2 text-xs font-bold text-gray-600"
+                class="rounded-lg border border-white/5 px-4 py-2 text-xs font-bold text-gray-600 dark:text-zinc-400"
             >
                 {{ paginatorLabel(link.label) }}
             </span>

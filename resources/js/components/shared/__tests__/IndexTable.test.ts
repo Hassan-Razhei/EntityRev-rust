@@ -32,7 +32,7 @@ describe('IndexTable', () => {
         expect(wrapper.find('tbody').text()).toContain('إجراء');
     });
 
-    it('renders the empty row with the full column span and default cell values', () => {
+    it('renders the empty state outside the table so it stays visible on narrow screens', () => {
         const columns = [
             { key: 'title', label: 'العنوان' },
             { key: 'total', label: 'العدد' },
@@ -42,8 +42,26 @@ describe('IndexTable', () => {
         });
         wrappers.push(wrapper);
 
-        const cell = wrapper.find('tbody td');
-        expect(cell.attributes('colspan')).toBe('2');
-        expect(cell.text()).toBe('لا توجد بيانات.');
+        expect(wrapper.find('table').exists()).toBe(false);
+        const empty = wrapper.find('[role="status"]');
+        expect(empty.text()).toBe('لا توجد بيانات.');
+        expect(empty.classes()).not.toContain('min-w-[48rem]');
+    });
+
+    it('applies a custom minimum table width when provided', () => {
+        const wrapper = mount(IndexTable, {
+            props: {
+                columns: [{ key: 'title', label: 'العنوان' }],
+                rows: [{ id: 'row-1', title: 'كتاب' }],
+                empty: 'لا توجد بيانات.',
+                minWidthClass: 'min-w-[36rem]',
+            },
+        });
+        wrappers.push(wrapper);
+
+        expect(wrapper.find('table').classes()).toContain('min-w-[36rem]');
+        expect(wrapper.find('table').classes()).not.toContain('min-w-[48rem]');
+        expect(wrapper.find('thead').classes()).not.toContain('tracking-wider');
+        expect(wrapper.find('thead').classes()).not.toContain('uppercase');
     });
 });
