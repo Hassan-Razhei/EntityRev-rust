@@ -150,6 +150,26 @@ describe('ManuscriptClient route navigation', () => {
         wrapper.unmount();
     });
 
+    it('updates only the main copy shot from activeChildId in compare mode', async () => {
+        const wrapper = mountClient({ activeChildId: ENTITY_A.children?.[0]?.id ?? null });
+        await nextTick();
+
+        store.setCompareMode(true);
+        store.setVersionShot(SIBLING_A.id, 2);
+
+        expect(store.shotNumber).toBe(1);
+
+        await wrapper.setProps({ activeChildId: ENTITY_A.children?.[1]?.id ?? null });
+        await nextTick();
+
+        expect(store.getVersionShot(ENTITY_A.id)).toBe(2);
+        expect(store.getVersionShot(SIBLING_A.id)).toBe(2);
+        expect(store.shotNumber).toBe(1);
+        expect(wrapper.emitted('navigate')).toBeUndefined();
+
+        wrapper.unmount();
+    });
+
     it('does not navigate when compare mode excludes the main manuscript', async () => {
         const siblingA = makeManuscript('sibling-a', 'A-2', ['s1', 's2']);
         const siblingB = makeManuscript('sibling-b', 'A-3', ['t1', 't2']);

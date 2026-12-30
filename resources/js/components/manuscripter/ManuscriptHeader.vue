@@ -16,11 +16,14 @@ const toggleVersion = (id: string): void => {
 };
 
 const setShotFromInput = (event: Event): void => {
-    const value = Number((event.target as HTMLInputElement).value);
+    const target = event.target as HTMLInputElement;
+    const value = Number(target.value);
 
     if (Number.isFinite(value)) {
         store.setShot(value);
     }
+
+    target.value = String(store.shotNumber);
 };
 
 const setVersionShotFromInput = (versionId: string, event: Event): void => {
@@ -119,6 +122,8 @@ const setVersionShotFromInput = (versionId: string, event: Event): void => {
                         type="number"
                         :max="store.totalPages"
                         min="1"
+                        aria-label="رقم اللقطة"
+                        title="رقم اللقطة"
                         class="w-12 border-b border-white/20 bg-transparent p-0 text-center text-[14px] font-bold text-stone-200 outline-none transition-colors placeholder:text-stone-600 focus:border-blue-400"
                         placeholder="#"
                         @change="setShotFromInput"
@@ -134,7 +139,8 @@ const setVersionShotFromInput = (versionId: string, event: Event): void => {
             <div class="flex items-center rounded-full border border-white/5 bg-white/5 p-1 backdrop-blur-sm">
                 <button
                     type="button"
-                    class="flex h-8 w-8 items-center justify-center rounded-full transition-all"
+                    class="flex h-8 w-8 items-center justify-center rounded-full transition-all focus-visible:ring-2 focus-visible:ring-indigo-400/60 focus-visible:outline-none"
+                    :aria-pressed="store.viewMode === 'list'"
                     :class="
                         store.viewMode === 'list'
                             ? 'bg-indigo-500 text-white shadow-sm'
@@ -150,7 +156,8 @@ const setVersionShotFromInput = (versionId: string, event: Event): void => {
 
                 <button
                     type="button"
-                    class="flex h-8 w-8 items-center justify-center rounded-full transition-all"
+                    class="flex h-8 w-8 items-center justify-center rounded-full transition-all focus-visible:ring-2 focus-visible:ring-indigo-400/60 focus-visible:outline-none"
+                    :aria-pressed="store.viewMode === 'grid'"
                     :class="
                         store.viewMode === 'grid'
                             ? 'bg-indigo-500 text-white shadow-sm'
@@ -169,7 +176,8 @@ const setVersionShotFromInput = (versionId: string, event: Event): void => {
 
                 <button
                     type="button"
-                    class="flex h-8 w-8 items-center justify-center rounded-full transition-all"
+                    class="flex h-8 w-8 items-center justify-center rounded-full transition-all focus-visible:ring-2 focus-visible:ring-indigo-400/60 focus-visible:outline-none"
+                    :aria-pressed="store.viewMode === 'default'"
                     :class="
                         store.viewMode === 'default'
                             ? 'bg-indigo-500 text-white shadow-sm'
@@ -195,7 +203,8 @@ const setVersionShotFromInput = (versionId: string, event: Event): void => {
             <div class="flex items-center gap-2 md:gap-3">
                 <button
                     type="button"
-                    class="text-[13px] transition-colors focus:outline-none"
+                    class="text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-indigo-400/60 focus-visible:outline-none"
+                    :aria-pressed="!store.isCompareMode"
                     :class="
                         !store.isCompareMode
                             ? 'font-bold text-stone-200'
@@ -207,7 +216,8 @@ const setVersionShotFromInput = (versionId: string, event: Event): void => {
                 </button>
                 <button
                     type="button"
-                    class="text-[13px] transition-colors focus:outline-none"
+                    class="text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-indigo-400/60 focus-visible:outline-none"
+                    :aria-pressed="store.isCompareMode"
                     :class="
                         store.isCompareMode
                             ? 'font-bold text-indigo-400'

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue';
 
-import { useManuscriptStore } from '../../composables/manuscriptStore';
+import { useManuscriptStore, type ManuscriptVersionEntry } from '../../composables/manuscriptStore';
 import { calculateResize, parseFilename } from '../../composables/useManuscript';
 
 const store = useManuscriptStore();
@@ -16,6 +16,37 @@ const pageUrl = (versionId: string): string => {
 
 const panelWidth = (index: number): number =>
     store.panelWidths[index] ?? 100 / Math.max(1, store.displayedVersions.length);
+
+const versionPageCount = (version: ManuscriptVersionEntry): number => version.pages.length;
+
+const goToPreviousPage = (version: ManuscriptVersionEntry): void => {
+    const maxPages = versionPageCount(version);
+
+    if (maxPages === 0) return;
+
+    const current = store.getVersionShot(version.id);
+
+    if (current > maxPages) {
+        store.setVersionShot(version.id, maxPages);
+        return;
+    }
+
+    if (current > 1) {
+        store.setVersionShot(version.id, current - 1);
+    }
+};
+
+const goToNextPage = (version: ManuscriptVersionEntry): void => {
+    const maxPages = versionPageCount(version);
+
+    if (maxPages === 0) return;
+
+    const current = store.getVersionShot(version.id);
+
+    if (current < maxPages) {
+        store.setVersionShot(version.id, current + 1);
+    }
+};
 
 const handleResizeMove = (event: MouseEvent): void => {
     if (!isResizing.value) {
@@ -73,21 +104,28 @@ onUnmounted(stopResizing);
     <div id="compare-container" class="flex h-full w-full overflow-hidden">
         <template v-for="(version, index) in store.displayedVersions" :key="version.id">
             <div
-                class="relative flex flex-col items-center justify-center overflow-hidden border-white/5 bg-black/40"
+                class="relative flex h-full flex-col items-center overflow-hidden border-white/5 bg-black/40 pb-12"
                 :class="{ 'border-l': index > 0 }"
                 :style="{ width: `${panelWidth(index)}%` }"
             >
                 <!-- Version badge -->
                 <div
-                    class="pointer-events-none absolute right-4 top-14 z-10 flex items-center gap-2 rounded-lg border border-white/10 bg-black/70 px-3 py-1 text-white shadow-md backdrop-blur-md"
+                    class="pointer-events-none absolute top-14 right-4 z-10 flex items-center gap-2 rounded-lg border border-white/10 bg-black/70 px-3 py-1 text-white shadow-md backdrop-blur-md"
                 >
                     <span class="h-2 w-2 rounded-full bg-blue-500" />
                     <span class="text-xs font-bold">{{ version.name }}</span>
                     <span class="font-mono text-[10px] text-white/50">لوحة {{ store.getVersionShot(version.id) }}</span>
                 </div>
 
+                <!-- Filename overlay -->
+                <div
+                    class="pointer-events-none absolute top-14 left-4 z-10 rounded bg-black/40 px-2 py-1 font-mono text-[10px] text-white/50 backdrop-blur"
+                >
+                    {{ parseFilename(pageUrl(version.id)) }}
+                </div>
+
                 <!-- Image -->
-                <div class="flex h-full w-full items-center justify-center p-4">
+                <div class="flex min-h-0 w-full flex-1 items-center justify-center p-4 pt-14">
                     <img
                         v-if="pageUrl(version.id)"
                         :src="pageUrl(version.id)"
@@ -97,11 +135,54 @@ onUnmounted(stopResizing);
                     <span v-else class="font-mono text-sm text-white/30">لا توجد صورة</span>
                 </div>
 
-                <!-- Filename -->
-                <div
-                    class="pointer-events-none absolute bottom-4 right-4 rounded bg-black/40 px-2 py-1 font-mono text-[10px] text-white/50 backdrop-blur"
-                >
-                    {{ parseFilename(pageUrl(version.id)) }}
+                <!-- Per-copy page filmstrip -->
+                <div class="panel-filmstrip relative z-20 flex w-full shrink-0 items-center gap-2 px-3 pb-1">
+                    <button
+                        type="button"
+                        class="panel-prev-button shrink-0 rounded border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-bold text-stone-300 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                        :disabled="versionPageCount(version) === 0 || store.getVersionShot(version.id) <= 1"
+                        :aria-label="`اللقطة السابقة - ${version.name}`"
+                        title="السابق"
+                        @click="goToPreviousPage(version)"
+                    >
+                        السابق
+                    </button>
+                    <span class="panel-shot-number shrink-0 font-mono text-[10px] font-bold text-stone-300">
+                        #{{ store.getVersionShot(version.id) }}
+                    </span>
+                    <div class="panel-pages-viewport custom-scrollbar min-w-0 flex-1 overflow-x-auto">
+                        <div class="panel-pages flex shrink-0 items-center gap-1">
+                            <button
+                                v-for="page in versionPageCount(version)"
+                                :key="page"
+                                type="button"
+                                class="panel-filmstrip-button h-6 w-5 shrink-0 rounded-sm border border-white/10 text-[9px] font-bold transition-all"
+                                :class="
+                                    page === store.getVersionShot(version.id)
+                                        ? 'bg-blue-600 text-white'
+                                        : 'bg-white/5 text-stone-400 hover:bg-white/10 hover:text-stone-200'
+                                "
+                                :title="`لقطة ${page}`"
+                                :aria-label="`لقطة ${page} - ${version.name}`"
+                                @click="store.setVersionShot(version.id, page)"
+                            >
+                                {{ page }}
+                            </button>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        class="panel-next-button shrink-0 rounded border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-bold text-stone-300 transition-colors hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                        :disabled="
+                            versionPageCount(version) === 0 ||
+                            store.getVersionShot(version.id) >= versionPageCount(version)
+                        "
+                        :aria-label="`اللقطة التالية - ${version.name}`"
+                        title="التالي"
+                        @click="goToNextPage(version)"
+                    >
+                        التالي
+                    </button>
                 </div>
             </div>
 
@@ -123,3 +204,19 @@ onUnmounted(stopResizing);
         </template>
     </div>
 </template>
+
+<style scoped>
+.custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+    height: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.2);
+}
+</style>

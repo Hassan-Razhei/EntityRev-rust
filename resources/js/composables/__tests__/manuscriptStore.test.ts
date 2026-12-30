@@ -311,6 +311,68 @@ describe('manuscriptStore compare mode', () => {
     });
 });
 
+describe('manuscriptStore compare mode shots', () => {
+    let store: ManuscriptStore;
+
+    beforeEach(() => {
+        store = useManuscriptStore();
+        store.reset();
+        store.windowWidth = 1024;
+    });
+
+    it('initializes a shot per selected version, preserving saved shots and clamping to each copy page count', () => {
+        store.setResource(ENTITY_A, [SIBLING_A, SIBLING_A_SECOND]);
+        store.setShot(4);
+        store.versionShots = { [SIBLING_A_SECOND.id]: 1 };
+
+        store.setCompareMode(true);
+
+        expect(store.versionShots[ENTITY_A.id]).toBe(4);
+        expect(store.versionShots[SIBLING_A.id]).toBe(2);
+        expect(store.versionShots[SIBLING_A_SECOND.id]).toBe(1);
+    });
+
+    it('initializes a version shot when it is added later in compare mode', () => {
+        store.setResource(ENTITY_A, [SIBLING_A, SIBLING_A_SECOND]);
+        store.setShot(4);
+        store.setCompareMode(true);
+        store.toggleVersionSelection(SIBLING_A_SECOND.id);
+
+        expect(store.versionShots[SIBLING_A_SECOND.id]).toBe(3);
+    });
+
+    it('restores the kept version shot when leaving compare mode and clears compare shots', () => {
+        store.setResource(ENTITY_A, [SIBLING_A]);
+        store.setShot(2);
+        store.setCompareMode(true);
+        store.setVersionShot(ENTITY_A.id, 1);
+        store.setVersionShot(SIBLING_A.id, 2);
+
+        store.toggleVersionSelection(ENTITY_A.id);
+        expect(store.selectedVersionIds).toEqual([SIBLING_A.id]);
+
+        store.setCompareMode(false);
+
+        expect(store.isCompareMode).toBe(false);
+        expect(store.selectedVersionIds).toEqual([SIBLING_A.id]);
+        expect(store.shotNumber).toBe(2);
+        expect(store.versionShots).toEqual({});
+    });
+
+    it('clamps the fallback shot to the kept version pages when leaving compare without a stored shot', () => {
+        store.setResource(ENTITY_A, [SIBLING_A]);
+        store.setShot(4);
+        store.setCompareMode(true);
+        store.selectedVersionIds = [SIBLING_A.id];
+        store.versionShots = {};
+
+        store.setCompareMode(false);
+
+        expect(store.selectedVersionIds).toEqual([SIBLING_A.id]);
+        expect(store.shotNumber).toBe(2);
+    });
+});
+
 describe('manuscriptStore shots', () => {
     let store: ManuscriptStore;
 

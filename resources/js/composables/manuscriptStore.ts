@@ -218,10 +218,28 @@ function createManuscriptStore() {
     };
 
     const setShot = (number: number) => {
-        if (number < 1 || number > totalPages.value) return;
+        if (!Number.isFinite(number) || number < 1 || number > totalPages.value) return;
         shotNumber.value = number;
         // Sync all version shots to global shot number
         versionShots.value = {};
+    };
+
+    const maxPagesForVersion = (versionId: string): number => {
+        const version = allVersions.value.find((entry) => entry.id === versionId);
+        return version?.pages?.length || totalPages.value || 1;
+    };
+
+    const clampShotForVersion = (versionId: string, shot: number | string): number => {
+        const parsed = Number(shot);
+        if (!Number.isFinite(parsed)) return 1;
+        const maxPages = maxPagesForVersion(versionId);
+        return Math.min(Math.max(1, Math.trunc(parsed)), maxPages);
+    };
+
+    const ensureVersionShot = (versionId: string): void => {
+        if (versionShots.value[versionId] === undefined) {
+            versionShots.value[versionId] = clampShotForVersion(versionId, shotNumber.value);
+        }
     };
 
     const MIN_ZOOM = 0.5;
@@ -265,6 +283,7 @@ function createManuscriptStore() {
             const index = selectedVersionIds.value.indexOf(versionId);
             if (index === -1) {
                 selectedVersionIds.value.push(versionId);
+                ensureVersionShot(versionId);
             } else if (selectedVersionIds.value.length > 1) {
                 // Prevent deselecting last one
                 selectedVersionIds.value.splice(index, 1);
@@ -276,20 +295,32 @@ function createManuscriptStore() {
     };
 
     const setCompareMode = (value: boolean) => {
-        isCompareMode.value = value;
         if (!value) {
-            // Determine which version to keep (usually the first selected or main)
             const toKeep = selectedVersionIds.value[0] || manuscript.value?.id;
-            selectedVersionIds.value = toKeep ? [toKeep] : [];
-        } else {
-            // Automatically select first 2 versions if only 1 was selected
-            if (selectedVersionIds.value.length <= 1 && allVersions.value.length > 1) {
-                selectedVersionIds.value = allVersions.value.slice(0, 2).map((entry) => entry.id);
+            isCompareMode.value = false;
+            if (toKeep) {
+                const keptShot = versionShots.value[toKeep];
+                selectedVersionIds.value = [toKeep];
+                shotNumber.value =
+                    keptShot !== undefined
+                        ? clampShotForVersion(toKeep, keptShot)
+                        : clampShotForVersion(toKeep, shotNumber.value);
+            } else {
+                selectedVersionIds.value = [];
             }
-            // Automatically switch viewMode to 'list' so CompareView is immediately displayed
-            viewMode.value = 'list';
-            distributeWidths();
+            versionShots.value = {};
+            return;
         }
+
+        isCompareMode.value = true;
+        // Automatically select first 2 versions if only 1 was selected
+        if (selectedVersionIds.value.length <= 1 && allVersions.value.length > 1) {
+            selectedVersionIds.value = allVersions.value.slice(0, 2).map((entry) => entry.id);
+        }
+        selectedVersionIds.value.forEach((id) => ensureVersionShot(id));
+        // Automatically switch viewMode to 'list' so CompareView is immediately displayed
+        viewMode.value = 'list';
+        distributeWidths();
     };
 
     return createStore({
@@ -326,6 +357,9 @@ function createManuscriptStore() {
         reset,
         setResource,
         setShot,
+        maxPagesForVersion,
+        clampShotForVersion,
+        ensureVersionShot,
         setVersionShot,
         setZoom,
         zoomIn,

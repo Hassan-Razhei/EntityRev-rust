@@ -55,11 +55,22 @@ watch(
             return;
         }
 
-        const pages = store.allVersions[0]?.pages ?? [];
+        const version = store.allVersions[0];
+
+        if (!version) {
+            return;
+        }
+
+        const pages = version.pages ?? [];
         const index = pages.findIndex((page) => (page._id || page.id) === newId || page.slug === newId);
 
         if (index !== -1) {
-            store.shotNumber = index + 1;
+            if (store.isCompareMode) {
+                // Compare mode keeps a shot per copy: only update the main copy's shot.
+                store.setVersionShot(version.id, index + 1);
+            } else {
+                store.shotNumber = index + 1;
+            }
         }
     },
 );

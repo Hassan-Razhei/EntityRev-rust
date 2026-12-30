@@ -196,6 +196,8 @@ describe('ManuscriptHeader', () => {
         expect(shotInput.attributes('min')).toBe('1');
         expect(shotInput.attributes('max')).toBe('4');
         expect(shotInput.attributes('placeholder')).toBe('#');
+        expect(shotInput.attributes('aria-label')).toBe('رقم اللقطة');
+        expect(shotInput.attributes('title')).toBe('رقم اللقطة');
         expect(element.value).toBe('1');
         expect(wrapper.text()).toContain('/ 4');
 
@@ -208,11 +210,13 @@ describe('ManuscriptHeader', () => {
         await shotInput.trigger('change');
 
         expect(store.shotNumber).toBe(3);
+        expect(element.value).toBe('3');
 
         element.value = '0';
         await shotInput.trigger('change');
 
         expect(store.shotNumber).toBe(3);
+        expect(element.value).toBe('3');
     });
 
     it('hides the shared shot control in compare mode and keeps independent per-version shot inputs', async () => {
@@ -267,6 +271,12 @@ describe('ManuscriptHeader', () => {
 
         expect(compareButton.attributes('type')).toBe('button');
         expect(singleButton.attributes('type')).toBe('button');
+        expect(listButton.attributes('aria-pressed')).toBe('true');
+        expect(gridButton.attributes('aria-pressed')).toBe('false');
+        expect(defaultButton.attributes('aria-pressed')).toBe('false');
+        expect(compareButton.attributes('aria-pressed')).toBe('false');
+        expect(singleButton.attributes('aria-pressed')).toBe('true');
+        expect(compareButton.classes()).toContain('focus-visible:ring-indigo-400/60');
 
         await compareButton.trigger('click');
         await nextTick();
@@ -275,10 +285,14 @@ describe('ManuscriptHeader', () => {
         expect(store.selectedVersionIds).toEqual([MANUSCRIPT.id, SIBLING.id]);
         expect(store.panelWidths).toEqual([50, 50]);
         expect(store.viewMode).toBe('list');
+        expect(compareButton.attributes('aria-pressed')).toBe('true');
+        expect(singleButton.attributes('aria-pressed')).toBe('false');
 
         await singleButton.trigger('click');
 
         expect(store.isCompareMode).toBe(false);
         expect(store.selectedVersionIds).toEqual([MANUSCRIPT.id]);
+        expect(compareButton.attributes('aria-pressed')).toBe('false');
+        expect(singleButton.attributes('aria-pressed')).toBe('true');
     });
 });
