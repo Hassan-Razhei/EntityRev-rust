@@ -16,7 +16,7 @@
                 <span class="block max-w-[120px] truncate text-[11px] font-extrabold text-gray-900 dark:text-white">
                     {{ user.name }}
                 </span>
-                <span class="block max-w-[120px] truncate text-[10px] text-gray-500 dark:text-zinc-500">
+                <span class="block max-w-[120px] truncate text-[10px] text-gray-600 dark:text-zinc-500">
                     {{ roleLabel }}
                 </span>
             </span>

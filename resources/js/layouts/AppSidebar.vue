@@ -30,7 +30,7 @@
                     class="text-xl font-black tracking-tight text-gray-900 dark:text-white"
                     :class="isOpen ? '' : 'lg:hidden'"
                 >
-                    Entity<span class="text-emerald-500 dark:text-emerald-400">Rev</span>
+                    Entity<span class="text-emerald-600 dark:text-emerald-400">Rev</span>
                 </span>
             </Link>
 
@@ -60,7 +60,7 @@
                 :class="isOpen ? '' : 'lg:hidden'"
             >
                 <span
-                    class="flex items-center gap-1.5 text-[10px] font-extrabold tracking-wide text-gray-400 dark:text-zinc-500"
+                    class="flex items-center gap-1.5 text-[10px] font-extrabold tracking-wide text-gray-500 dark:text-zinc-500"
                 >
                     <svg
                         class="h-3 w-3"
@@ -111,7 +111,7 @@
                     class="flex w-full items-center justify-between rounded-xl px-2 py-1.5 text-[11px] font-extrabold transition"
                     :class="[
                         group.sovereign
-                            ? 'text-red-500 hover:bg-red-500/10 dark:text-red-400/80 dark:hover:text-red-300'
+                            ? 'text-red-600 hover:bg-red-500/10 dark:text-red-400/80 dark:hover:text-red-300'
                             : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-white',
                         isOpen ? '' : 'lg:hidden',
                     ]"
@@ -154,7 +154,7 @@
                                     :class="[
                                         'flex items-center gap-2.5 rounded-xl border-s-2 px-2.5 py-2 text-xs font-bold transition',
                                         isActive(item.href)
-                                            ? 'border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                            ? 'border-emerald-500 bg-emerald-500/10 text-emerald-800 dark:text-emerald-400'
                                             : 'border-transparent text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-zinc-400 dark:hover:bg-white/5 dark:hover:text-white',
                                         isOpen ? '' : 'lg:justify-center lg:px-0',
                                     ]"

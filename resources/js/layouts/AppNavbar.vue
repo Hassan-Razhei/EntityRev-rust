@@ -50,7 +50,7 @@
             <button
                 type="button"
                 data-test="back-button"
-                class="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-gray-100 px-2.5 text-gray-500 transition hover:bg-gray-200 hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none dark:border-white/10 dark:bg-white/5 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
+                class="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-gray-100 px-2.5 text-gray-600 transition hover:bg-gray-200 hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none dark:border-white/10 dark:bg-white/5 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
                 title="رجوع"
                 aria-label="رجوع"
                 @click="goBack"
@@ -69,7 +69,7 @@
             </button>
 
             <nav
-                class="hidden min-w-0 items-center gap-1.5 text-xs font-bold text-gray-400 sm:flex dark:text-zinc-500"
+                class="hidden min-w-0 items-center gap-1.5 text-xs font-bold text-gray-500 sm:flex dark:text-zinc-500"
                 aria-label="مسار الصفحة"
             >
                 <Link

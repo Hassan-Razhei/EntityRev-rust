@@ -137,6 +137,21 @@ afterEach(() => {
     localStorage.clear();
 });
 
+describe('AppLayout content surface', () => {
+    it('uses a theme-aware content surface for light and dark modes', async () => {
+        const wrapper = mountLayout();
+        await nextTick();
+
+        const panel = wrapper.find('main > div');
+
+        expect(panel.classes()).toContain('app-surface');
+        expect(panel.classes()).toContain('bg-[#ffffff]');
+        expect(panel.classes()).toContain('text-gray-900');
+        expect(panel.classes()).toContain('dark:bg-transparent');
+        expect(panel.classes()).toContain('dark:text-[#EDEDEC]');
+    });
+});
+
 describe('AppLayout theme toggle', () => {
     it('defaults to light when no preference is stored and the system prefers light', async () => {
         const wrapper = mountLayout();

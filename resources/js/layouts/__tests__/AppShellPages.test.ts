@@ -122,6 +122,16 @@ describe('standalone pages inside AppLayout', () => {
         expect(wrapper.find('[data-test="global-search-input"]').exists()).toBe(true);
         expect(wrapper.find('[data-test="app-sidebar"]').text()).toContain('المكتبة');
         expect(wrapper.find('h1').text()).toContain('مدير النظام الشامل');
+
+        const panel = wrapper.find('main > div');
+        const card = wrapper.find('main .grid a');
+
+        expect(panel.classes()).toContain('app-surface');
+        expect(panel.classes()).toContain('bg-[#ffffff]');
+        expect(panel.classes()).toContain('text-gray-900');
+        expect(panel.classes()).toContain('dark:bg-transparent');
+        expect(card.classes()).toContain('bg-white/5');
+        expect(card.classes()).toContain('border-white/10');
     });
 
     it('renders the search page inside the shared app shell and submits the page form', async () => {

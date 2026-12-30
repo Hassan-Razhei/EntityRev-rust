@@ -13,8 +13,8 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* The cockpit keeps its own surfaces and remaps the shared palette when the
-   document switches to light mode. */
+/* The cockpit keeps its own surfaces; its palette is remapped with the shared
+   light-surface rules below. */
 .admin-cockpit {
     --cockpit-bg: #09090b;
     --cockpit-surface: #0d0d10;
@@ -29,33 +29,6 @@ html:not(.dark) .admin-cockpit {
     --cockpit-surface-glass: rgb(255 255 255 / 0.88);
     --cockpit-popover: #ffffff;
     --cockpit-popover-alt: #ffffff;
-
-    --color-white: #18181b;
-    --color-zinc-100: #18181b;
-    --color-zinc-200: #27272a;
-    --color-zinc-300: #3f3f46;
-    --color-zinc-400: #52525b;
-    --color-zinc-500: #71717a;
-    --color-zinc-600: #a1a1aa;
-    --color-zinc-700: #d4d4d8;
-    --color-zinc-800: #e4e4e7;
-    --color-zinc-900: #f4f4f5;
-
-    --color-emerald-200: #065f46;
-    --color-emerald-300: #047857;
-    --color-emerald-400: #059669;
-    --color-sky-300: #0369a1;
-    --color-sky-400: #0284c7;
-    --color-amber-200: #92400e;
-    --color-amber-300: #b45309;
-    --color-amber-400: #d97706;
-    --color-red-300: #b91c1c;
-    --color-red-400: #dc2626;
-    --color-red-500: #dc2626;
-    --color-indigo-300: #4338ca;
-    --color-indigo-400: #4f46e5;
-    --color-violet-300: #6d28d9;
-    --color-violet-400: #7c3aed;
 }
 
 html:not(.dark) .admin-cockpit .bg-black\/20,
@@ -65,4 +38,169 @@ html:not(.dark) .admin-cockpit .bg-black\/40 {
 
 html:not(.dark) .admin-cockpit .bg-black\/50 {
     background-color: #fafafa;
+}
+
+/* Main app pages were authored against a dark content panel. Remap their
+   palette variables inside the content surfaces when light mode is active so
+   existing dark-first components stay legible without duplicating variants. */
+html:not(.dark) .app-surface,
+html:not(.dark) .admin-cockpit {
+    --color-white: #18181b;
+
+    --color-gray-100: #18181b;
+    --color-gray-200: #27272a;
+    --color-gray-300: #374151;
+    --color-gray-400: #4b5563;
+    --color-gray-500: #5b6472;
+    --color-gray-600: #5b6472;
+
+    --color-zinc-100: #18181b;
+    --color-zinc-200: #27272a;
+    --color-zinc-300: #3f3f46;
+    --color-zinc-400: #52525b;
+    --color-zinc-500: #5f6672;
+    --color-zinc-600: #5f6672;
+    --color-zinc-700: #d4d4d8;
+    --color-zinc-800: #e4e4e7;
+    --color-zinc-900: #f4f4f5;
+
+    --color-slate-300: #374151;
+    --color-slate-400: #4b5563;
+    --color-slate-600: #5b6472;
+    --color-slate-700: #374151;
+
+    --color-emerald-100: #064e3b;
+    --color-emerald-200: #065f46;
+    --color-emerald-300: #065f46;
+    --color-emerald-400: #065f46;
+    --color-emerald-500: #065f46;
+    --color-emerald-600: #047857;
+
+    --color-red-200: #991b1b;
+    --color-red-300: #991b1b;
+    --color-red-400: #b91c1c;
+    --color-red-500: #b91c1c;
+    --color-red-600: #991b1b;
+
+    --color-amber-200: #78350f;
+    --color-amber-300: #92400e;
+    --color-amber-400: #92400e;
+    --color-amber-500: #92400e;
+
+    --color-yellow-200: #713f12;
+    --color-yellow-300: #854d0e;
+    --color-yellow-400: #854d0e;
+    --color-yellow-500: #854d0e;
+
+    --color-lime-300: #3f6212;
+    --color-lime-400: #3f6212;
+    --color-lime-500: #3f6212;
+
+    --color-green-500: #166534;
+    --color-green-600: #166534;
+
+    --color-sky-300: #075985;
+    --color-sky-400: #075985;
+    --color-sky-500: #075985;
+    --color-sky-600: #075985;
+
+    --color-blue-300: #1e40af;
+    --color-blue-400: #1d4ed8;
+    --color-blue-500: #1d4ed8;
+    --color-blue-600: #2563eb;
+
+    --color-indigo-300: #3730a3;
+    --color-indigo-400: #4338ca;
+    --color-indigo-500: #4338ca;
+    --color-indigo-600: #4338ca;
+
+    --color-violet-300: #5b21b6;
+    --color-violet-400: #6d28d9;
+    --color-violet-500: #6d28d9;
+
+    --color-purple-300: #6b21a8;
+    --color-purple-400: #7e22ce;
+    --color-purple-500: #7e22ce;
+    --color-purple-600: #7e22ce;
+
+    --color-teal-400: #115e59;
+    --color-teal-500: #0f766e;
+    --color-teal-600: #0f766e;
+
+    --color-cyan-400: #155e75;
+    --color-cyan-500: #155e75;
+
+    --color-orange-300: #9a3412;
+    --color-orange-400: #9a3412;
+    --color-orange-500: #9a3412;
+
+    --color-pink-500: #be185d;
+    --color-rose-500: #be123c;
+
+    --cockpit-surface: #ffffff;
+    --cockpit-popover: #ffffff;
+    --cockpit-popover-alt: #ffffff;
+}
+
+html:not(.dark) .app-surface .bg-black\/20,
+html:not(.dark) .app-surface .bg-black\/40 {
+    background-color: #f4f4f5;
+}
+
+html:not(.dark) .app-surface .bg-black\/30 {
+    background-color: #eceef1;
+}
+
+html:not(.dark) .app-surface .bg-black\/50 {
+    background-color: #fafafa;
+}
+
+html:not(.dark) .app-surface .border-\[\#0a0a0a\] {
+    border-color: #ffffff;
+}
+
+/* Solid colored buttons keep white text in light mode. */
+html:not(.dark)
+    .app-surface
+    [class~='text-white']:is(
+        [class~='bg-emerald-500'],
+        [class~='bg-emerald-600'],
+        [class~='bg-red-500'],
+        [class~='bg-red-600'],
+        [class~='bg-blue-500'],
+        [class~='bg-blue-600'],
+        [class~='bg-indigo-500'],
+        [class~='bg-indigo-600'],
+        [class~='bg-purple-600'],
+        [class~='bg-teal-600'],
+        [class~='bg-sky-600'],
+        [class~='from-blue-600']
+    ) {
+    color: #ffffff;
+}
+
+/* Embedded media players stay dark even on light pages. */
+html:not(.dark) .app-surface .pot-window-v2 {
+    --color-white: #ffffff;
+    --color-amber-200: #fde68a;
+    --color-blue-300: #93c5fd;
+    --color-blue-400: #60a5fa;
+    --color-emerald-400: #34d399;
+    --color-emerald-500: #10b981;
+    --color-gray-200: #e5e7eb;
+    --color-gray-300: #d1d5db;
+    --color-gray-400: #9ca3af;
+    --color-gray-500: #6b7280;
+    --color-gray-600: #4b5563;
+    --color-lime-300: #bef264;
+    --color-lime-400: #a3e635;
+    --color-lime-500: #84cc16;
+    --color-red-300: #fca5a5;
+    --color-red-400: #f87171;
+    --color-red-500: #ef4444;
+    --color-yellow-200: #fef08a;
+    --color-yellow-300: #fde047;
+    --color-yellow-400: #facc15;
+    --color-yellow-500: #eab308;
+    --color-yellow-600: #ca8a04;
 }

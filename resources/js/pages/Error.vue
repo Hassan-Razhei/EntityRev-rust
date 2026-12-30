@@ -1,12 +1,23 @@
 <template>
-    <div dir="rtl" class="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#0a0a0a] p-6 font-sans text-[#EDEDEC]">
+    <div
+        dir="rtl"
+        class="app-surface relative flex min-h-screen items-center justify-center overflow-hidden bg-gray-50 p-6 font-sans text-gray-900 dark:bg-[#0a0a0a] dark:text-[#EDEDEC]"
+    >
         <Head :title="`${error.status} · ${error.message}`" />
 
-        <div class="pointer-events-none absolute -top-40 -right-40 h-96 w-96 rounded-full bg-emerald-600/15 blur-[130px]" />
-        <div class="pointer-events-none absolute -bottom-40 -left-40 h-96 w-96 rounded-full bg-teal-500/10 blur-[130px]" />
+        <div
+            class="pointer-events-none absolute -top-40 -right-40 h-96 w-96 rounded-full bg-emerald-600/15 blur-[130px]"
+        />
+        <div
+            class="pointer-events-none absolute -bottom-40 -left-40 h-96 w-96 rounded-full bg-teal-500/10 blur-[130px]"
+        />
 
-        <main class="relative w-full max-w-xl rounded-3xl border border-emerald-500/20 bg-zinc-900/80 p-8 text-center shadow-2xl shadow-emerald-950/40 backdrop-blur-2xl md:p-10">
-            <div class="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+        <main
+            class="relative w-full max-w-xl rounded-3xl border border-emerald-500/20 bg-zinc-900/80 p-8 text-center shadow-2xl shadow-emerald-950/40 backdrop-blur-2xl md:p-10"
+        >
+            <div
+                class="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+            >
                 <svg class="h-10 w-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path
                         stroke-linecap="round"
@@ -17,7 +28,9 @@
                 </svg>
             </div>
 
-            <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-semibold tracking-wider text-emerald-300 uppercase">
+            <div
+                class="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-semibold tracking-wider text-emerald-300 uppercase"
+            >
                 <span>رمز الاستجابة</span>
                 <span class="h-1 w-1 rounded-full bg-emerald-400" aria-hidden="true" />
                 <span class="font-mono font-bold text-emerald-200" dir="ltr">{{ error.status }}</span>
@@ -25,9 +38,17 @@
 
             <h1 class="text-3xl font-extrabold tracking-tight text-white md:text-4xl">{{ heading }}</h1>
 
-            <div class="mt-5 rounded-2xl border border-emerald-500/25 bg-emerald-950/40 p-4 text-right text-sm leading-relaxed text-emerald-100/90">
+            <div
+                class="mt-5 rounded-2xl border border-emerald-500/25 bg-emerald-50 p-4 text-right text-sm leading-relaxed text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100/90"
+            >
                 <div class="flex items-start gap-3">
-                    <svg class="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <svg
+                        class="mt-0.5 h-5 w-5 shrink-0 text-emerald-400"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                    >
                         <path
                             stroke-linecap="round"
                             stroke-linejoin="round"
@@ -45,7 +66,9 @@
                 data-test="error-identity"
             >
                 <div class="flex min-w-0 items-center gap-3">
-                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-sm font-bold text-emerald-300">
+                    <div
+                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-sm font-bold text-emerald-300"
+                    >
                         {{ userInitial }}
                     </div>
                     <div class="min-w-0">

@@ -31,7 +31,7 @@
 
             <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
                 <div
-                    class="rounded-2xl bg-[#0a0a0a] px-6 py-8 text-[#EDEDEC] shadow-sm dark:bg-transparent dark:shadow-none"
+                    class="app-surface rounded-2xl border border-[#e5e7eb] bg-[#ffffff] px-6 py-8 text-gray-900 shadow-sm dark:border-transparent dark:bg-transparent dark:text-[#EDEDEC] dark:shadow-none"
                 >
                     <div
                         v-if="status"
