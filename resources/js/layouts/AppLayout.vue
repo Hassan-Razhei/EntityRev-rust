@@ -5,6 +5,14 @@
     >
         <Head :title="title" />
 
+        <a
+            href="#main-content"
+            data-test="skip-link"
+            class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:right-3 focus:z-[100] focus:rounded-xl focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-emerald-700 focus:shadow-lg dark:focus:bg-zinc-900 dark:focus:text-emerald-300"
+        >
+            تخطَّ إلى المحتوى
+        </a>
+
         <AppSidebar :is-open="isSidebarOpen" :is-mobile-open="isMobileOpen" @close-mobile="isMobileOpen = false" />
 
         <div
@@ -29,7 +37,7 @@
                 @toggle-mobile-sidebar="isMobileOpen = !isMobileOpen"
             />
 
-            <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+            <main id="main-content" tabindex="-1" class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
                 <div
                     class="app-surface rounded-2xl border border-[#e5e7eb] bg-[#ffffff] px-6 py-8 text-gray-900 shadow-sm dark:border-transparent dark:bg-transparent dark:text-[#EDEDEC] dark:shadow-none"
                 >

@@ -144,7 +144,39 @@ describe('standalone pages inside AppLayout', () => {
                     audios: [],
                     videos: [],
                     authors: [],
+                    publishers: [],
+                    bookers: [],
+                    categories: [],
+                    topics: [],
                     series: [],
+                    collections: [],
+                    tags: [],
+                    languages: [],
+                    shelves: [],
+                    comments: [],
+                    notes: [],
+                    activities: [],
+                    deletions: [],
+                },
+                totals: {
+                    books: 1,
+                    manuscripts: 0,
+                    audios: 0,
+                    videos: 0,
+                    authors: 0,
+                    publishers: 0,
+                    bookers: 0,
+                    categories: 0,
+                    topics: 0,
+                    series: 0,
+                    collections: 0,
+                    tags: 0,
+                    languages: 0,
+                    shelves: 0,
+                    comments: 0,
+                    notes: 0,
+                    activities: 0,
+                    deletions: 0,
                 },
             },
         });
@@ -161,6 +193,10 @@ describe('standalone pages inside AppLayout', () => {
         await wrapper.find('main form').trigger('submit');
         await flushPromises();
 
-        expect(mock.routerGet).toHaveBeenCalledWith('/search', { q: 'الكتب' });
+        expect(mock.routerGet).toHaveBeenCalledWith(
+            '/search',
+            { q: 'الكتب' },
+            expect.objectContaining({ preserveState: true }),
+        );
     });
 });

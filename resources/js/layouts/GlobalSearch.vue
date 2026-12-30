@@ -20,7 +20,7 @@
             type="search"
             aria-label="البحث الشامل"
             placeholder="بحث سريع..."
-            class="w-24 min-w-0 border-none bg-transparent p-0 text-xs text-gray-900 placeholder-gray-400 outline-none focus:ring-0 sm:w-40 md:w-52 dark:text-white dark:placeholder-zinc-500"
+            class="w-24 min-w-0 border-none bg-transparent p-0 text-xs text-gray-900 placeholder-gray-400 outline-none focus:ring-0 sm:w-40 md:w-52 dark:text-white dark:placeholder-zinc-400"
             @keydown.enter.prevent="submit"
         />
         <button

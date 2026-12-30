@@ -69,7 +69,7 @@
             </button>
 
             <nav
-                class="hidden min-w-0 items-center gap-1.5 text-xs font-bold text-gray-500 sm:flex dark:text-zinc-500"
+                class="hidden min-w-0 items-center gap-1.5 text-xs font-bold text-gray-500 sm:flex dark:text-zinc-400"
                 aria-label="مسار الصفحة"
             >
                 <Link

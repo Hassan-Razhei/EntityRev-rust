@@ -16,7 +16,7 @@
                 <span class="block max-w-[120px] truncate text-[11px] font-extrabold text-gray-900 dark:text-white">
                     {{ user.name }}
                 </span>
-                <span class="block max-w-[120px] truncate text-[10px] text-gray-600 dark:text-zinc-500">
+                <span class="block max-w-[120px] truncate text-[10px] text-gray-600 dark:text-zinc-400">
                     {{ roleLabel }}
                 </span>
             </span>
@@ -37,7 +37,7 @@
         >
             <div class="border-b border-gray-100 px-3 pb-2.5 pt-1.5 dark:border-white/5">
                 <p class="truncate text-sm font-extrabold text-gray-900 dark:text-white">{{ user.name }}</p>
-                <p v-if="user.email" class="mt-0.5 truncate text-[11px] text-gray-500 dark:text-zinc-500" dir="ltr">
+                <p v-if="user.email" class="mt-0.5 truncate text-[11px] text-gray-500 dark:text-zinc-400" dir="ltr">
                     {{ user.email }}
                 </p>
                 <span

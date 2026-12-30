@@ -484,6 +484,22 @@ describe('AppLayout top-bar search', () => {
     });
 });
 
+describe('AppLayout skip link', () => {
+    it('links keyboard users to the main content', async () => {
+        const wrapper = mountLayout();
+        await nextTick();
+
+        const skip = wrapper.find('[data-test="skip-link"]');
+        expect(skip.exists()).toBe(true);
+        expect(skip.attributes('href')).toBe('#main-content');
+        expect(skip.text()).toBe('تخطَّ إلى المحتوى');
+
+        const main = wrapper.find('main');
+        expect(main.attributes('id')).toBe('main-content');
+        expect(main.attributes('tabindex')).toBe('-1');
+    });
+});
+
 describe('AppLayout shell', () => {
     it('renders the shared status flash', async () => {
         mock.page.props.status = 'تم حفظ التغييرات';

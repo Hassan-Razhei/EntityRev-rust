@@ -60,7 +60,7 @@
                 :class="isOpen ? '' : 'lg:hidden'"
             >
                 <span
-                    class="flex items-center gap-1.5 text-[10px] font-extrabold tracking-wide text-gray-500 dark:text-zinc-500"
+                    class="flex items-center gap-1.5 text-[10px] font-extrabold tracking-wide text-gray-500 dark:text-zinc-400"
                 >
                     <svg
                         class="h-3 w-3"
