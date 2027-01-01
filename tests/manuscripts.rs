@@ -1,6 +1,7 @@
 use app::models::{Author, Category, ContentNode, Manuscript, ManuscriptStatus, StudioEntityType, User, UserRole};
 use laravel::model::update;
 use laravel::testing::prelude::*;
+use serde_json::json;
 
 #[laravel::test]
 async fn a_guest_is_redirected_to_login_from_manuscripts(app: Application) {
@@ -49,6 +50,36 @@ async fn the_index_lists_visible_manuscripts_and_filters_by_search_and_status(ap
         .assert_inertia()
         .equals("manuscripts.total", 1)
         .equals("manuscripts.data.0.title", "Al-Qanun");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_overlong_manuscript_search_is_reported_instead_of_being_dropped(app: Application) -> laravel::Result<()> {
+    let user = User::factory().with_role(UserRole::Researcher).create().await?;
+    Manuscript::factory().titled("Al-Shifa").create().await?;
+    let overlong = "a".repeat(101);
+
+    app.get(format!("/manuscripts?q={overlong}"))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Manuscripts/Index")
+        .equals("filters.q", overlong.as_str())
+        .equals("validation_error", "كلمة البحث طويلة جدًا. الحد الأقصى 100 حرف.")
+        .equals("manuscripts.total", 0)
+        .missing("manuscripts.data.0");
+
+    let limit = "a".repeat(100);
+    app.get(format!("/manuscripts?q={limit}"))
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Manuscripts/Index")
+        .equals("filters.q", limit.as_str())
+        .equals("validation_error", json!(null));
 
     Ok(())
 }

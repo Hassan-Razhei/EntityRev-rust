@@ -10,6 +10,7 @@ afterEach(() => {
     vi.restoreAllMocks();
     if (typeof document !== 'undefined') {
         document.body.innerHTML = '';
+        document.documentElement.classList.remove('dark');
     }
 });
 
@@ -67,6 +68,25 @@ describe('confirmAction', () => {
         await expect(promise).resolves.toBe(false);
         expect(removeListener).toHaveBeenCalledWith('keydown', expect.any(Function));
         expect(getOverlay()).toBeNull();
+    });
+
+    it('links the description, uses dark surfaces in dark mode and keeps touch-sized buttons', async () => {
+        document.documentElement.classList.add('dark');
+        const promise = confirmAction({ title: 'حذف', message: 'هل تريد الحذف؟' });
+        const overlay = getOverlay()!;
+        const dialog = overlay.querySelector('[role="dialog"]') as HTMLElement;
+        const description = dialog.querySelector('p') as HTMLElement;
+
+        expect(description.id).toBeTruthy();
+        expect(dialog.getAttribute('aria-describedby')).toBe(description.id);
+        expect(dialog.style.background).toMatch(/#18181b|rgb\(24, 24, 27\)/);
+
+        const buttons = Array.from(dialog.querySelectorAll('button')) as HTMLButtonElement[];
+        expect(buttons.every((button) => button.style.minHeight === '44px')).toBe(true);
+
+        buttons[1].click();
+        document.documentElement.classList.remove('dark');
+        await expect(promise).resolves.toBe(true);
     });
 
     it('resolves false when the overlay is clicked but not when the dialog is clicked', async () => {

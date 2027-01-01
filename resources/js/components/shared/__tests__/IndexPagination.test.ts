@@ -58,4 +58,14 @@ describe('IndexPagination', () => {
 
         expect(wrapper.find('nav').exists()).toBe(false);
     });
+
+    it('hides the nav when there is only a single active page', () => {
+        const wrapper = mountPagination([
+            { url: null, label: '&laquo; Previous', active: false },
+            { url: '/manuscripts?page=1', label: '1', active: true },
+            { url: null, label: 'Next &raquo;', active: false },
+        ]);
+
+        expect(wrapper.find('nav').exists()).toBe(false);
+    });
 });

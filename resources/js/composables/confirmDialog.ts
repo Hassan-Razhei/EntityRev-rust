@@ -27,6 +27,25 @@ export function confirmAction({
 
     return new Promise((resolve) => {
         const id = `confirm-dialog-${++dialogId}`;
+        const descriptionId = `${id}-description`;
+        const isDark = document.documentElement.classList.contains('dark');
+        const palette = isDark
+            ? {
+                  surface: '#18181b',
+                  border: '#3f3f46',
+                  heading: '#fafafa',
+                  body: '#d4d4d8',
+                  cancelBackground: '#27272a',
+                  cancelText: '#f4f4f5',
+              }
+            : {
+                  surface: '#fff',
+                  border: '#d1d5db',
+                  heading: '#111827',
+                  body: '#374151',
+                  cancelBackground: '#fff',
+                  cancelText: '#374151',
+              };
         const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         const overlay = document.createElement('div');
         overlay.setAttribute('role', 'presentation');
@@ -45,11 +64,12 @@ export function confirmAction({
         dialog.setAttribute('role', 'dialog');
         dialog.setAttribute('aria-modal', 'true');
         dialog.setAttribute('aria-labelledby', id);
+        dialog.setAttribute('aria-describedby', descriptionId);
         dialog.setAttribute('tabindex', '-1');
         Object.assign(dialog.style, {
             width: '100%',
             maxWidth: '420px',
-            background: '#fff',
+            background: palette.surface,
             borderRadius: '12px',
             boxShadow: '0 20px 60px rgba(0, 0, 0, 0.35)',
             padding: '20px',
@@ -64,16 +84,17 @@ export function confirmAction({
             margin: '0 0 8px',
             fontSize: '16px',
             fontWeight: '700',
-            color: '#111827',
+            color: palette.heading,
         });
 
         const body = document.createElement('p');
+        body.id = descriptionId;
         body.textContent = message;
         Object.assign(body.style, {
             margin: '0 0 18px',
             fontSize: '13px',
             lineHeight: '1.7',
-            color: '#374151',
+            color: palette.body,
         });
 
         const actions = document.createElement('div');
@@ -87,11 +108,12 @@ export function confirmAction({
         cancelButton.type = 'button';
         cancelButton.textContent = cancelLabel;
         Object.assign(cancelButton.style, {
+            minHeight: '44px',
             padding: '7px 14px',
             borderRadius: '7px',
-            border: '1px solid #d1d5db',
-            background: '#fff',
-            color: '#374151',
+            border: `1px solid ${palette.border}`,
+            background: palette.cancelBackground,
+            color: palette.cancelText,
             cursor: 'pointer',
             fontSize: '12px',
         });
@@ -100,6 +122,7 @@ export function confirmAction({
         confirmButton.type = 'button';
         confirmButton.textContent = confirmLabel;
         Object.assign(confirmButton.style, {
+            minHeight: '44px',
             padding: '7px 14px',
             borderRadius: '7px',
             border: '1px solid #dc2626',

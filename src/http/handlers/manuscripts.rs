@@ -13,11 +13,14 @@ use crate::models::{
     Author, Book, Category, CompletenessStatus, Manuscript, ManuscriptStatus, User, UserPolicy, Version,
 };
 
+const MAX_QUERY_LENGTH: usize = 100;
+const QUERY_TOO_LONG: &str = "كلمة البحث طويلة جدًا. الحد الأقصى 100 حرف.";
+
 #[laravel::query]
 #[derive(Serialize)]
 pub struct ManuscriptFilters {
     #[default]
-    #[validate(max_length(100))]
+    // Keep overlong terms so the page can explain why they were not searched.
     pub q: String,
     pub status: Option<ManuscriptStatus>,
 }
@@ -26,24 +29,29 @@ pub async fn index(
     Authenticated(user): Authenticated<User>,
     Query(filters): Query<ManuscriptFilters>,
 ) -> laravel::Result<Page> {
+    let term = filters.q.trim();
+    let status = filters.status;
+    let validation_error = (term.chars().count() > MAX_QUERY_LENGTH).then(|| QUERY_TOO_LONG.to_owned());
     let mut query = Manuscript::query().filter(Manuscript::is_visible());
     if !user.can_view_restricted() {
         query = query.filter(Manuscript::is_restricted.eq(false));
     }
 
-    if !filters.q.is_empty() {
+    if validation_error.is_some() {
+        query = query.filter(Manuscript::id.eq(Uuid::nil()));
+    } else if !term.is_empty() {
         query = query.filter(
-            Manuscript::title.contains(&filters.q)
-                | Manuscript::original_title.contains(&filters.q)
-                | Manuscript::work_code.contains(&filters.q)
-                | Manuscript::catalog_number.contains(&filters.q)
-                | Manuscript::scribe.contains(&filters.q)
-                | Manuscript::repository.contains(&filters.q)
-                | Manuscript::shelf_mark.contains(&filters.q),
+            Manuscript::title.contains(term)
+                | Manuscript::original_title.contains(term)
+                | Manuscript::work_code.contains(term)
+                | Manuscript::catalog_number.contains(term)
+                | Manuscript::scribe.contains(term)
+                | Manuscript::repository.contains(term)
+                | Manuscript::shelf_mark.contains(term),
         );
     }
 
-    if let Some(status) = filters.status {
+    if let Some(status) = status {
         query = query.filter(Manuscript::status.eq(status));
     }
 
@@ -57,7 +65,8 @@ pub async fn index(
         "Manuscripts/Index",
         props! {
             manuscripts,
-            filters,
+            filters => ManuscriptFilters { q: term.to_owned(), status },
+            validation_error,
             statuses => status_options(ManuscriptStatus::ALL, ManuscriptStatus::label),
         },
     ))

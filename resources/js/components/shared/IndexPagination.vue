@@ -1,6 +1,6 @@
 <template>
     <nav
-        v-if="links.length > 0"
+        v-if="hasMultiplePages"
         class="mt-6 flex flex-wrap items-center justify-center gap-2"
         aria-label="ترقيم الصفحات"
     >
@@ -31,8 +31,13 @@
 
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
 
 import { paginatorLabel, type PaginatorLink } from '../../composables/resourceIndex';
 
-defineProps<{ links: PaginatorLink[] }>();
+const props = defineProps<{ links: PaginatorLink[] }>();
+
+// A single page still yields previous/current/next links, so only show the nav
+// when there is somewhere else to navigate.
+const hasMultiplePages = computed(() => props.links.some((link) => Boolean(link.url) && !link.active));
 </script>
