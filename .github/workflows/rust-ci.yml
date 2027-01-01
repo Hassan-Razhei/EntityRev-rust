@@ -82,6 +82,8 @@ jobs:
         run: npm run types:check
 
       - name: Run the frontend test suite
+        env:
+          LARAVEL_BYPASS_ENV_CHECK: "1"
         run: npx vp test --run
 
       - name: Build the frontend
