@@ -578,7 +578,7 @@ function reloadAfterAttach(): void {
             </div>
 
             <div class="relative flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:gap-4 lg:px-6 lg:py-4">
-                <div class="flex min-w-0 items-start gap-3 lg:w-64 lg:shrink-0">
+                <div class="flex min-w-0 items-start gap-3 lg:max-w-[42%] lg:flex-none">
                     <span
                         v-if="config.icon"
                         class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-lg"

@@ -97,7 +97,7 @@ function onPerPageChange(event: Event): void {
         "
     >
         <div class="flex flex-wrap items-center gap-2" :class="embedded ? 'lg:flex-nowrap' : ''">
-            <div v-if="showSearch" class="relative flex-1" :class="embedded ? 'min-w-32' : 'min-w-48'">
+            <div v-if="showSearch" class="relative flex-1" :class="embedded ? 'min-w-20' : 'min-w-48'">
                 <span
                     class="pointer-events-none absolute inset-y-0 start-3 flex items-center text-zinc-500"
                     aria-hidden="true"
