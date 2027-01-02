@@ -16,7 +16,7 @@ Annotated map of application files outside dependencies and build output. Use th
 | `.cargo/config.toml` | Optionally includes `config.local.toml` |
 | `.env.example` | Documented environment template (app, logging/OTLP comment, DB, sessions, cache, queues, broadcast/Reverb, mail/SMS/Slack/AWS, `INERTIA_SSR`) |
 | `.env.testing` | Test environment values (`entity_rust_test` DB, memory session/cache, sync queue, log/discard drivers, OTLP disabled) |
-| `.github/workflows/rust-ci.yml` | CI: Postgres pgvector service, fmt/clippy, npm ci, types check, client build, cargo test |
+| `.github/workflows/rust-ci.yml` | CI: Postgres pgvector service, fmt/clippy, npm ci, types check, frontend tests (`LARAVEL_BYPASS_ENV_CHECK=1`), client build, cargo test |
 | `AGENTS.md` / `CLAUDE.md` | Contributor/agent conventions and skill map |
 | `README.md` | Project landing and quick start, links to `docs/` |
 | `docs/` | This documentation set |
@@ -120,7 +120,7 @@ Each file holds model struct, enums/factories and (for user/comment/note) polici
 - `resources/js/pages/` — page components by feature; `AdminDashboard/` cockpit shell/views/assets; `Studio/` workspace; `Reader/Show.vue`; `Manuscripts/Viewer.vue`; auth/dashboard/search/error and resource CRUD pages.
 - `resources/js/components/` — `editor/` (Tiptap surface/extensions/toolbar/footnotes/heritage/drag/commands/export/fullView), `player/`, `reader/`, `manuscripter/`, `table/`, `shared/`, `resources/`.
 - `resources/js/composables/` — shared store/HTTP/table helpers and domain stores/contracts for studio/editor/player/reader/manuscripter/cockpit.
-- Tests alongside modules under `__tests__/` (184 files) plus `resources/js/__tests__/architecture.test.ts`.
+- Tests alongside modules under `__tests__/` (186 files) plus `resources/js/__tests__/architecture.test.ts`.
 
 ## Tests map (`tests/`)
 

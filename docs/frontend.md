@@ -37,7 +37,7 @@ When adding/moving modules: update `ownershipMap.ts`, keep imports within allowe
 | --- | --- | --- |
 | Auth | `Auth/Login.vue`, `Auth/Register.vue` | Inertia `useForm`, Arabic RTL styling, shared URL props |
 | Main | `Dashboard.vue`, `Search/Index.vue`, `Error.vue` | Dashboard uses shared auth; Search submits GET `/search?q=`; Error renders Inertia error props |
-| Library CRUD | `Books/`, `Manuscripts/` (Index/Create/Edit/Show + Viewer), `Audios/`, `Videos/` | Server-paginated Index with `filters`; forms receive option arrays (including base audio/video options) and provenance fields; Show renders relations/counts/playback fields and read-only provenance metadata |
+| Library CRUD | `Books/`, `Manuscripts/` (Index/Create/Edit/Show + Viewer), `Audios/`, `Videos/` | Server-paginated Index with `filters`; `Manuscripts/Index` renders an `xl+` table and mobile cards with accessible search controls, local/server validation errors and processing state; forms receive option arrays (including base audio/video options) and provenance fields; Show renders relations/counts/playback fields and read-only provenance metadata |
 | Supporting CRUD | `Authors/`, `Publishers/`, `Bookers/`, `Categories/`, `Topics/`, `Series/`, `Collections/`, `Tags/`, `Languages/`, `Shelves/` | Standard Inertia pages; category/topic/series forms get parent options; series/collections show attach modal/options; series Show shows parent/kind/children |
 | Interactions | `Comments/`, `Notes/` | CRUD pages with entity/status/color options; private notes filtered server-side |
 | Audit | `Activities/`, `Deletions/` | Read-only index/show |
@@ -72,7 +72,7 @@ No Pinia; stores use `createStore()` (`composables/store.ts`) which wraps ref pr
 - `useStudioLock()` / `useDocumentLock()`: shared module-level lease state + heartbeat timers (30s heartbeat, 45s TTL, 1500ms release timeout, conflict payloads, late-token release); `resolveStudioLockNodeId` rejects `full`/non-UUID.
 - `useAdminCockpit()`: hash routing (`#stats`, `#books`, `#library/books` etc.), sidebar/accordion state, query parsing, typed row/meta helpers.
 - Shared HTTP: `useHttp.ts` (`request`, `csrfToken`, `failureMessage`), `studioApi.ts` (`requestJson`, `StudioApiError`, `xsrfToken`, `failureMessage`), `systemApi.ts` re-exports.
-- Shared UI helpers: `confirmDialog.ts` (accessible Promise modal), `useTableQuery.ts` (query string navigation + page reset, debounced callback), `useBulkSelection.ts` (soft-delete gated), `resourceIndex.ts` (safe paginator labels), `resourceUpload.ts` (XHR upload with progress/CSRF and client validation matching server limits).
+- Shared UI helpers: `confirmDialog.ts` (accessible Promise modal with theme-aware surfaces, `aria-describedby` wiring and 44px action buttons), `useTableQuery.ts` (query string navigation + page reset, debounced callback), `useBulkSelection.ts` (soft-delete gated), `resourceIndex.ts` (safe paginator labels), `resourceUpload.ts` (XHR upload with progress/CSRF and client validation matching server limits).
 - Navigation back controls: `AppNavbar.vue` shows a back button on layout pages (cockpit return target or history fallback), `StudioLayout.vue` has a header back button, and `ManuscriptHeader.vue` shows a back link in the standalone viewer; cockpit views preserve Inertia history state across hash changes and restore it on `popstate`.
 - Shared contracts: `studioContracts.ts` mirrors Rust studio types/enums/lock payloads; `useAdminCockpit.ts` mirrors cockpit rows/pages/filters; `tableContracts.ts` defines column/card/filter/bulk/asset-table configs; `readerContract.ts`/`mediaSyncBounds.ts` normalize player/segment data.
 
@@ -82,7 +82,7 @@ No Pinia; stores use `createStore()` (`composables/store.ts`) which wraps ref pr
 - **Player (`components/player/`):** `MediaPlayer.vue` floating/embedded, controls/header/playlist/icon/video screen/resize handles; source resolution `buildPlayerSource`; shortcuts.
 - **Reader (`components/reader/`):** `ContentView`, `MediaSync`, `ProgressBar`, `ReadingControls`, `SearchPanel`, `TableOfContents`.
 - **Manuscripter (`components/manuscripter/`):** `ManuscriptClient` dispatcher, `DefaultView`, `GridView`, `SingleView`, `CompareView`, header/footer; RTL resize math and filename parsing.
-- **Table (`components/table/`):** generic `AssetTable.vue` orchestrator + `DataTable` primitives (`TableShell`, head/body/row/cell, toolbar, filters, status/sort/column picker, bulk actions, pagination, empty/loading, cards, taxonomy attach modal, cell registry/cells, local static table helpers).
+- **Table (`components/table/`):** generic `AssetTable.vue` orchestrator (title block beside one embedded `TableToolbar` inside a unified header card: primary row = search/page size/view toggle/count/create, secondary row = statuses/category/sort/columns) + `DataTable` primitives (`TableShell`, head/body/row/cell, toolbar, filters, status/sort/column picker, bulk actions, pagination, empty/loading, cards, taxonomy attach modal, cell registry/cells, local static table helpers).
 - **Shared/resources (`components/shared/`, `components/resources/`):** `IndexTable.vue`, `IndexPagination.vue`, `FileUploadField.vue`, `AttachEntityModal.vue`.
 
 ## Styling and RTL
@@ -107,4 +107,4 @@ SSR: set `INERTIA_SSR=true`, build with `npm run build:ssr`, run `node bootstrap
 
 ## Test coverage overview
 
-184 frontend test files mirror source modules: `resources/js/__tests__/architecture.test.ts` plus `__tests__` beside layouts, composables, components (editor/player/reader/manuscripter/table/shared/resources), and pages (CRUD/Auth/AdminDashboard/Studio/Reader/Search/etc.). See [Testing](testing.md) and [Frontend reference](frontend-reference.md#test-coverage-map-frontend).
+186 frontend test files mirror source modules: `resources/js/__tests__/architecture.test.ts` plus `__tests__` beside layouts, composables, components (editor/player/reader/manuscripter/table/shared/resources), and pages (CRUD/Auth/AdminDashboard/Studio/Reader/Search/etc.). See [Testing](testing.md) and [Frontend reference](frontend-reference.md#test-coverage-map-frontend).

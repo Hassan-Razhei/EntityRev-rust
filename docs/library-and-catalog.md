@@ -26,6 +26,8 @@ All library routes are in the authenticated + active account group (`Authenticat
 
 ### Form-input boundaries
 
+The manuscripts index trims `q`; a term longer than 100 characters is returned in `validation_error` with an empty result page instead of being rejected or silently dropped. The last searched term is echoed in `filters.q`.
+
 The model/database contain more fields than create/update handlers expose. Examples (verified from input structs):
 
 - Books: handlers accept title/subtitle/original_title, isbn, free-text author & death year, volumes/pages, status, restricted/featured, DDC/LC, abstract/description, cover/file paths, author_ids/category_ids. They do **not** accept language IDs, license/copyright, metadata, counters, created/reviewed user IDs. `volumes_count` defaults 1 (`one_volume`).

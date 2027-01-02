@@ -132,8 +132,8 @@ Operational checklist:
 
 - `ubuntu-latest` job `rust` with PostgreSQL service image `pgvector/pgvector:pg17`, DB `entity_rust_test`, user/password `entity_adapter`, port 5432, `pg_isready` health check.
 - Job env: `APP_ENV=testing`, `DATABASE_URL=postgres://entity_adapter:entity_adapter@127.0.0.1:5432/entity_rust_test`, `OTEL_SDK_DISABLED=true`, `RUST_BACKTRACE=1`.
-- Steps: checkout; install `postgresql-client` if missing; Rust stable toolchain with `rustfmt`/`clippy`; `Swatinem/rust-cache@v2`; `cargo fmt --check`; `cargo clippy --all-targets -- -D warnings`; Node 24 setup with npm cache; `npm ci`; `npm run types:check`; `npm run build`; `cargo test`.
-- Not in CI: `npm run check`, `npx vp test` (run locally or extend workflow).
+- Steps: checkout; install `postgresql-client` if missing; Rust stable toolchain with `rustfmt`/`clippy`; `Swatinem/rust-cache@v2`; `cargo fmt --check`; `cargo clippy --all-targets -- -D warnings`; Node 24 setup with npm cache; `npm ci`; `npm run types:check`; `npx vp test --run` (step env `LARAVEL_BYPASS_ENV_CHECK=1` to bypass the `laravel-vite-plugin` CI HMR guard); `npm run build`; `cargo test`.
+- Not in CI: `npm run check`, `npm run build:ssr` (run locally or extend the workflow); frontend tests run from the workflow via `npx vp test --run`.
 
 ## Development conventions
 

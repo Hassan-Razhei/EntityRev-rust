@@ -21,6 +21,8 @@ const props = withDefaults(
         /** View-mode toggle is only offered when the asset has cards. */
         cardsAvailable?: boolean;
         viewMode?: TableViewMode;
+        /** Rendered inside a parent card: keep the controls, drop the standalone card chrome. */
+        embedded?: boolean;
     }>(),
     {
         placeholder: 'ابحث…',
@@ -30,6 +32,7 @@ const props = withDefaults(
         activeFilters: false,
         cardsAvailable: false,
         viewMode: 'table',
+        embedded: false,
     },
 );
 
@@ -86,9 +89,15 @@ function onPerPageChange(event: Event): void {
 </script>
 
 <template>
-    <div class="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-        <div class="flex flex-wrap items-center gap-2">
-            <div v-if="showSearch" class="relative min-w-48 flex-1">
+    <div
+        :class="
+            embedded
+                ? 'min-w-0 space-y-2 lg:space-y-1.5'
+                : 'space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3'
+        "
+    >
+        <div class="flex flex-wrap items-center gap-2" :class="embedded ? 'lg:flex-nowrap' : ''">
+            <div v-if="showSearch" class="relative flex-1" :class="embedded ? 'min-w-32' : 'min-w-48'">
                 <span
                     class="pointer-events-none absolute inset-y-0 start-3 flex items-center text-zinc-500"
                     aria-hidden="true"
@@ -141,7 +150,10 @@ function onPerPageChange(event: Event): void {
                 </select>
             </label>
 
-            <div v-if="cardsAvailable || activeFilters" class="ms-auto flex flex-wrap items-center gap-2">
+            <div
+                v-if="cardsAvailable || activeFilters || $slots['toolbar-actions']"
+                class="ms-auto flex shrink-0 flex-wrap items-center gap-2"
+            >
                 <div
                     v-if="cardsAvailable"
                     role="group"
@@ -184,12 +196,20 @@ function onPerPageChange(event: Event): void {
                 >
                     مسح الفلاتر
                 </button>
+
+                <template v-if="$slots['toolbar-actions']">
+                    <slot name="toolbar-actions" />
+                </template>
             </div>
         </div>
 
         <div
             v-if="$slots.default || $slots.actions"
-            class="flex flex-wrap items-center gap-2 border-t border-white/5 pt-3"
+            :class="
+                embedded
+                    ? 'flex min-w-0 flex-col gap-2 lg:gap-1.5'
+                    : 'flex flex-wrap items-center gap-2 border-t border-white/5 pt-3'
+            "
         >
             <slot />
             <div v-if="$slots.actions" class="ms-auto flex flex-wrap items-center gap-2">

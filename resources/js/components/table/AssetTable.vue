@@ -572,16 +572,13 @@ function reloadAfterAttach(): void {
 
 <template>
     <section class="space-y-5">
-        <header
-            class="relative overflow-hidden rounded-3xl border border-emerald-500/20 bg-[var(--cockpit-surface)] p-6 sm:p-7"
-        >
-            <div
-                class="pointer-events-none absolute -left-24 -top-28 h-64 w-64 rounded-full bg-emerald-500/10 blur-3xl"
-                aria-hidden="true"
-            />
+        <header class="relative rounded-3xl border border-emerald-500/20 bg-[var(--cockpit-surface)]">
+            <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl" aria-hidden="true">
+                <div class="absolute -left-24 -top-28 h-64 w-64 rounded-full bg-emerald-500/10 blur-3xl" />
+            </div>
 
-            <div class="relative flex flex-wrap items-start justify-between gap-4">
-                <div class="flex min-w-0 items-start gap-3">
+            <div class="relative flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:gap-4 lg:px-6 lg:py-4">
+                <div class="flex min-w-0 items-start gap-3 lg:w-64 lg:shrink-0">
                     <span
                         v-if="config.icon"
                         class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-lg"
@@ -597,82 +594,103 @@ function reloadAfterAttach(): void {
                     </div>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2">
-                    <span
-                        class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-extrabold text-zinc-300"
+                <div class="min-w-0 flex-1 border-t border-white/5 pt-4 lg:border-t-0 lg:pt-0">
+                    <TableToolbar
+                        :key="config.key"
+                        embedded
+                        :search="isClientSearch ? localSearch : (filters.search ?? '')"
+                        :per-page="isStatic ? localPerPage : filters.per_page"
+                        :show-search="!isStatic || isClientSearch"
+                        :show-per-page="true"
+                        :placeholder="config.searchPlaceholder"
+                        :active-filters="visibleActiveFilters"
+                        :cards-available="cardsAvailable"
+                        :view-mode="activeViewMode"
+                        @search="onSearch"
+                        @update:per-page="onPerPage"
+                        @update:view-mode="onViewMode"
+                        @clear="onClear"
                     >
-                        {{ displayedMeta.total.toLocaleString() }} سجلاً
-                    </span>
-                    <Link
-                        v-if="config.createUrl"
-                        :href="config.createUrl"
-                        class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-black text-emerald-300 transition hover:bg-emerald-500/20 focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
-                    >
-                        + {{ config.createLabel ?? 'إضافة جديد' }}
-                    </Link>
+                        <template #toolbar-actions>
+                            <span
+                                class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-extrabold text-zinc-300"
+                            >
+                                {{ displayedMeta.total.toLocaleString() }} سجلاً
+                            </span>
+                            <Link
+                                v-if="config.createUrl"
+                                :href="config.createUrl"
+                                class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-black text-emerald-300 transition hover:bg-emerald-500/20 focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none"
+                            >
+                                + {{ config.createLabel ?? 'إضافة جديد' }}
+                            </Link>
+                        </template>
+
+                        <div class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-nowrap">
+                            <template v-if="isStatic">
+                                <div
+                                    v-if="clientFilterSelects.length > 0"
+                                    class="flex min-w-0 w-full items-center gap-2 overflow-x-auto pb-0.5 lg:w-auto lg:flex-1"
+                                >
+                                    <FilterSelect
+                                        v-for="select in clientFilterSelects"
+                                        :key="select.filter.key"
+                                        :label="select.filter.label"
+                                        :model-value="localFilters[select.filter.key] ?? null"
+                                        :options="select.options"
+                                        :placeholder="select.filter.placeholder"
+                                        @update:model-value="onLocalFilter(select.filter.key, $event)"
+                                    />
+                                </div>
+                            </template>
+
+                            <template v-else>
+                                <div
+                                    v-if="statusOptions.length > 0"
+                                    class="min-w-0 w-full overflow-x-auto pb-0.5 lg:w-auto lg:flex-1"
+                                >
+                                    <StatusFilter
+                                        :statuses="statusOptions"
+                                        :model-value="filters.status"
+                                        :status-meta="statusMeta"
+                                        :stats="stats"
+                                        :asset-key="config.key"
+                                        :total="total"
+                                        :wrap="false"
+                                        @update:model-value="onStatus"
+                                    />
+                                </div>
+                            </template>
+
+                            <div class="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
+                                <FilterSelect
+                                    v-if="!isStatic && config.categoryOptions"
+                                    label="التصنيف"
+                                    :model-value="filters.category"
+                                    :options="config.categoryOptions"
+                                    placeholder="كل التصنيفات"
+                                    @update:model-value="onCategory"
+                                />
+
+                                <SortSelect
+                                    v-if="config.sortOptions"
+                                    :options="config.sortOptions"
+                                    :sort="sortSelectState.sort"
+                                    :direction="sortSelectState.direction"
+                                    @update:sort="onSort"
+                                />
+
+                                <ColumnPicker
+                                    :columns="config.columns"
+                                    :visible-keys="visibleKeys"
+                                    @update:visible="onVisibleColumns"
+                                />
+                            </div>
+                        </div>
+                    </TableToolbar>
                 </div>
             </div>
         </header>
-
-        <TableToolbar
-            :key="config.key"
-            :search="isClientSearch ? localSearch : (filters.search ?? '')"
-            :per-page="isStatic ? localPerPage : filters.per_page"
-            :show-search="!isStatic || isClientSearch"
-            :show-per-page="true"
-            :placeholder="config.searchPlaceholder"
-            :active-filters="visibleActiveFilters"
-            :cards-available="cardsAvailable"
-            :view-mode="activeViewMode"
-            @search="onSearch"
-            @update:per-page="onPerPage"
-            @update:view-mode="onViewMode"
-            @clear="onClear"
-        >
-            <template v-if="isStatic">
-                <FilterSelect
-                    v-for="select in clientFilterSelects"
-                    :key="select.filter.key"
-                    :label="select.filter.label"
-                    :model-value="localFilters[select.filter.key] ?? null"
-                    :options="select.options"
-                    :placeholder="select.filter.placeholder"
-                    @update:model-value="onLocalFilter(select.filter.key, $event)"
-                />
-            </template>
-
-            <template v-if="!isStatic">
-                <StatusFilter
-                    v-if="statusOptions.length > 0"
-                    :statuses="statusOptions"
-                    :model-value="filters.status"
-                    :status-meta="statusMeta"
-                    :stats="stats"
-                    :asset-key="config.key"
-                    :total="total"
-                    @update:model-value="onStatus"
-                />
-
-                <FilterSelect
-                    v-if="config.categoryOptions"
-                    label="التصنيف"
-                    :model-value="filters.category"
-                    :options="config.categoryOptions"
-                    placeholder="كل التصنيفات"
-                    @update:model-value="onCategory"
-                />
-            </template>
-
-            <SortSelect
-                v-if="config.sortOptions"
-                :options="config.sortOptions"
-                :sort="sortSelectState.sort"
-                :direction="sortSelectState.direction"
-                @update:sort="onSort"
-            />
-
-            <ColumnPicker :columns="config.columns" :visible-keys="visibleKeys" @update:visible="onVisibleColumns" />
-        </TableToolbar>
 
         <BulkActions
             v-if="config.bulkActions?.length && selectedIds.length > 0"

@@ -7,17 +7,24 @@
 
 import type { CockpitStats, StatusMeta, StatusMetaEntry } from '../../composables/useAdminCockpit';
 
-const props = defineProps<{
-    statuses: string[];
-    modelValue: string | null;
-    statusMeta: StatusMeta;
-    /** Flat KPI map (`{asset}_{status}` counters); optional. */
-    stats?: CockpitStats;
-    /** Asset key used to read counters out of `stats` (e.g. `books`). */
-    assetKey?: string;
-    /** Optional count shown on the "الكل" chip. */
-    total?: number | null;
-}>();
+const props = withDefaults(
+    defineProps<{
+        statuses: string[];
+        modelValue: string | null;
+        statusMeta: StatusMeta;
+        /** Flat KPI map (`{asset}_{status}` counters); optional. */
+        stats?: CockpitStats;
+        /** Asset key used to read counters out of `stats` (e.g. `books`). */
+        assetKey?: string;
+        /** Optional count shown on the "الكل" chip. */
+        total?: number | null;
+        /** When false, chips stay on one line for an overflow-x-auto container. */
+        wrap?: boolean;
+    }>(),
+    {
+        wrap: true,
+    },
+);
 
 const emit = defineEmits<{ 'update:modelValue': [value: string | null] }>();
 
@@ -47,7 +54,11 @@ function dotStyle(status: string): Record<string, string> {
 </script>
 
 <template>
-    <div class="flex max-w-full flex-wrap items-center gap-1.5" role="group" aria-label="تصفية حسب الحالة">
+    <div
+        :class="wrap ? 'flex max-w-full flex-wrap items-center gap-1.5' : 'flex w-max items-center gap-1.5'"
+        role="group"
+        aria-label="تصفية حسب الحالة"
+    >
         <button
             type="button"
             class="inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-extrabold transition focus-visible:ring-2 focus-visible:ring-emerald-500/40 focus-visible:outline-none"

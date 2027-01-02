@@ -373,6 +373,22 @@ async function switchToView(wrapper: ReturnType<typeof mountTable>, label: strin
     await nextTick();
 }
 
+describe('AssetTable unified header card', () => {
+    it('renders the title, header actions and toolbar controls inside one header card', () => {
+        const wrapper = mountTable({
+            config: { ...config, createUrl: '/books/create', createLabel: 'إضافة كتاب' },
+        });
+        const header = wrapper.find('section > header');
+
+        expect(header.exists()).toBe(true);
+        expect(header.text()).toContain('الكتب');
+        expect(header.find('a[href="/books/create"]').text()).toContain('إضافة كتاب');
+        expect(header.find('input[role="searchbox"]').exists()).toBe(true);
+        expect(header.find('select[aria-label="عدد الصفوف لكل صفحة"]').exists()).toBe(true);
+        expect(wrapper.findAll('input[role="searchbox"]')).toHaveLength(1);
+    });
+});
+
 describe('AssetTable attach row action', () => {
     it('hides the attach button when the ability is denied', async () => {
         mock.page.props.auth.user.can = { curate_metadata: false };

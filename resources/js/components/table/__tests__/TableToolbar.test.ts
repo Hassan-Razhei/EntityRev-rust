@@ -11,13 +11,14 @@ afterEach(() => {
     while (wrappers.length > 0) wrappers.pop()?.unmount();
 });
 
-function mountToolbar(props: Record<string, unknown> = {}) {
+function mountToolbar(props: Record<string, unknown> = {}, slots: Record<string, string> = {}) {
     const wrapper = mount(TableToolbar, {
         props: {
             search: '',
             perPage: 25,
             ...props,
         } as never,
+        slots,
     });
     wrappers.push(wrapper);
 
@@ -77,6 +78,33 @@ describe('TableToolbar', () => {
         const wrapper = mountToolbar();
 
         expect(wrapper.find('[role="group"][aria-label="طريقة العرض"]').exists()).toBe(false);
+    });
+
+    it('drops its standalone card chrome when embedded while keeping the controls', () => {
+        const standalone = mountToolbar();
+
+        expect(standalone.classes()).toContain('rounded-2xl');
+        expect(standalone.classes()).toContain('border');
+        expect(standalone.classes()).toContain('p-3');
+
+        const embedded = mountToolbar({ embedded: true });
+
+        expect(embedded.classes()).not.toContain('rounded-2xl');
+        expect(embedded.classes()).not.toContain('border');
+        expect(embedded.classes()).not.toContain('p-3');
+        expect(embedded.find('input[role="searchbox"]').exists()).toBe(true);
+        expect(embedded.find('select[aria-label="عدد الصفوف لكل صفحة"]').exists()).toBe(true);
+    });
+
+    it('renders the toolbar-actions slot next to the primary controls', () => {
+        const wrapper = mountToolbar(
+            { embedded: true },
+            { 'toolbar-actions': '<button data-test="toolbar-action">إضافة</button>' },
+        );
+        const primaryRow = wrapper.element.querySelector(':scope > div');
+
+        expect(primaryRow?.querySelector('input[role="searchbox"]')).toBeTruthy();
+        expect(primaryRow?.querySelector('[data-test="toolbar-action"]')).toBeTruthy();
     });
 
     it('offers an accessible table/cards toggle and emits the chosen mode', async () => {
